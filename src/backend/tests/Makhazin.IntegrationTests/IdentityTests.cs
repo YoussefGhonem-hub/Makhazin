@@ -175,6 +175,28 @@ public sealed class IdentityTests(ApiHostFixture host)
         var seen = await viewer.GetAsync($"/api/samples/requests/{request.GetProperty("id").GetGuid()}").OkJson();
         Assert.False(seen.GetProperty("lines")[0].TryGetProperty("unitCost", out _));
         Assert.Equal(100, seen.GetProperty("lines")[0].GetProperty("unitPrice").GetDecimal());
+
+        // An editor who cannot see costs cannot change them: the edited line keeps its cost, a new line gets zero.
+        var editorRole = await tenant.Owner.PostJson("/api/roles", new
+        {
+            nameAr = "محرر", nameEn = "Editor", requiresTwoFactor = false, permissions = new[] { "samples.requests.view", "samples.requests.edit" },
+        }).OkJson();
+        var (_, editor) = await InviteAndLoginAsync(tenant, [editorRole.GetProperty("id").GetGuid()]);
+        var id = request.GetProperty("id").GetGuid();
+        var lineId = request.GetProperty("lines")[0].GetProperty("id").GetGuid();
+        await editor.PutJson($"/api/samples/requests/{id}", new
+        {
+            documentDate = "2026-11-22", branchId = branch, partnerName = "Cost check",
+            lines = new object[]
+            {
+                new { id = lineId, description = "Item", quantity = 2, unitPrice = 100, discountPercent = 0, unitCost = 0 },
+                new { id = (Guid?)null, description = "New", quantity = 1, unitPrice = 10, discountPercent = 0, unitCost = 999 },
+            },
+        }).OkJson();
+        var stored = await tenant.Owner.GetAsync($"/api/samples/requests/{id}").OkJson();
+        Assert.Equal(60, stored.GetProperty("lines")[0].GetProperty("unitCost").GetDecimal());
+        Assert.Equal(2, stored.GetProperty("lines")[0].GetProperty("quantity").GetDecimal());
+        Assert.Equal(0, stored.GetProperty("lines")[1].GetProperty("unitCost").GetDecimal());
     }
 
     [Fact]

@@ -177,6 +177,12 @@ public sealed class AuditingInterceptor(
             }
         }
 
-        return changes.Count == 0 ? null : JsonSerializer.Serialize(changes, OutboxExtensions.Json);
+        return changes.Count == 0 ? null : JsonSerializer.Serialize(changes, AuditJson);
     }
+
+    /// <summary>Enums are written by name, so the audit log reads "Paper" rather than 2.</summary>
+    private static readonly JsonSerializerOptions AuditJson = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
+    };
 }

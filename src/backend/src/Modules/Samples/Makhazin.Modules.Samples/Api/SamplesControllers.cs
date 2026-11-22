@@ -40,7 +40,11 @@ public sealed record SampleRequestDto(
     IReadOnlyList<SampleLineDto> Lines,
     string RowVersion);
 
-public sealed record SaveSampleLine(string Description, decimal Quantity, decimal UnitPrice, decimal DiscountPercent, decimal UnitCost);
+/// <summary>
+/// A line to save. <see cref="Id"/> is the existing line's id when editing. <see cref="UnitCost"/> is a
+/// sensitive field: users without <c>sensitive.viewCost</c> cannot set it, so the line keeps its stored cost.
+/// </summary>
+public sealed record SaveSampleLine(string Description, decimal Quantity, decimal UnitPrice, decimal DiscountPercent, decimal? UnitCost = null, Guid? Id = null);
 
 public sealed record SaveSampleRequest(DateOnly DocumentDate, Guid BranchId, string PartnerName, string? Reference, string? Notes,
     IReadOnlyList<SaveSampleLine> Lines, string? RowVersion = null);
@@ -70,7 +74,8 @@ public sealed record SampleRequestListItem(Guid Id, string? Number, string Draft
 
 [ApiController]
 [Route("api/samples/requests")]
-public sealed class SampleRequestsController(SamplesDbContext db, IDocumentNumbering numbering, IOrganizationDirectory organization, IDataScopeProvider scopes)
+public sealed class SampleRequestsController(SamplesDbContext db, IDocumentNumbering numbering, IOrganizationDirectory organization, IDataScopeProvider scopes,
+        IPermissionChecker permissions)
     : ControllerBase
 {
     [HttpGet]
@@ -112,7 +117,7 @@ public sealed class SampleRequestsController(SamplesDbContext db, IDocumentNumbe
             CurrencyCode = company?.BaseCurrency ?? "EGP",
             DraftReference = await numbering.NextDraftReferenceAsync(SampleRequest.Type, ct),
         };
-        Apply(document, request);
+        Apply(document, request, await permissions.HasAsync(Permissions.Sensitive.ViewCost, ct), new Dictionary<Guid, decimal>());
         db.Requests.Add(document);
         await db.SaveChangesAsync(ct);
         return ToDto(document);
@@ -131,9 +136,10 @@ public sealed class SampleRequestsController(SamplesDbContext db, IDocumentNumbe
             db.Entry(document).Property(d => d.RowVersion).OriginalValue = Convert.FromBase64String(request.RowVersion);
         }
 
+        var storedCosts = document.Lines.ToDictionary(l => l.Id, l => l.UnitCost);
         db.RequestLines.RemoveRange(document.Lines);
         document.Lines.Clear();
-        Apply(document, request);
+        Apply(document, request, await permissions.HasAsync(Permissions.Sensitive.ViewCost, ct), storedCosts);
         await db.SaveChangesAsync(ct);
         return ToDto(document);
     }
@@ -161,7 +167,12 @@ public sealed class SampleRequestsController(SamplesDbContext db, IDocumentNumbe
         return document;
     }
 
-    private void Apply(SampleRequest document, SaveSampleRequest request)
+    /// <summary>
+    /// Users who may not see costs may not set them either: such a user's lines keep the cost stored on
+    /// the line with the same id (zero for a new line). Users who may see costs keep the stored one by
+    /// leaving <c>unitCost</c> out.
+    /// </summary>
+    private void Apply(SampleRequest document, SaveSampleRequest request, bool canSetCost, IReadOnlyDictionary<Guid, decimal> storedCosts)
     {
         document.DocumentDate = request.DocumentDate;
         document.BranchId = request.BranchId;
@@ -170,6 +181,7 @@ public sealed class SampleRequestsController(SamplesDbContext db, IDocumentNumbe
         document.Notes = request.Notes;
         foreach (var line in request.Lines)
         {
+            decimal? stored = line.Id is { } id && storedCosts.TryGetValue(id, out var cost) ? cost : null;
             var entity = new SampleRequestLine
             {
                 DocumentId = document.Id,
@@ -177,7 +189,7 @@ public sealed class SampleRequestsController(SamplesDbContext db, IDocumentNumbe
                 Quantity = line.Quantity,
                 UnitPrice = line.UnitPrice,
                 DiscountPercent = line.DiscountPercent,
-                UnitCost = line.UnitCost,
+                UnitCost = (canSetCost ? line.UnitCost : null) ?? stored ?? 0,
             };
             document.Lines.Add(entity);
             db.RequestLines.Add(entity);

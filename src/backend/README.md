@@ -84,7 +84,9 @@ tests/
   - The Core module then provides `/api/documents/{type}/{id}/submit|approve|reject|post|cancel|links|approvals`, the timeline and attachments.
   - Posted documents are immutable (`PostedDocumentGuard`).
 - **Lists and other services:** register `ListSource<TRow>`, `IImportDefinition`, `ISearchProvider`, `IRecyclable`, `IPrintModelProvider` and `CustomizableEntity` from `Workspace.Contracts`.
-- **Hiding sensitive fields:** mark a DTO property `[SensitiveField(Permissions.Sensitive.ViewCost)]` and it disappears from the JSON for users without that permission.
+- **Hiding sensitive fields:**
+  - Mark a DTO property `[SensitiveField(Permissions.Sensitive.ViewCost)]` and it disappears from the JSON for users without that permission.
+  - On writes, a user who cannot see a field cannot set it either. Make the field nullable in the save request, check the permission, and keep the stored value (matched by line id), as `SampleRequestsController.Apply` does.
 - **Migrations:** every context has its own history table. Add one with:
 
 ```bash

@@ -205,6 +205,8 @@ public sealed class ApprovalEngine(
                 ["typeEn"] = definition.NameEn,
                 ["amount"] = request.Amount?.ToString("0.##") ?? "",
                 ["rule"] = request.RuleNameEn,
+                ["ruleAr"] = request.RuleNameAr,
+                ["ruleEn"] = request.RuleNameEn,
             };
             await notifications.SendAsync(new NotificationRequest([approver], RequestedAlert, parameters, link, definition.Key, request.DocumentId.ToString(),
                 CoreEmails.ApprovalRequested(definition, request, emailLink)), ct);
