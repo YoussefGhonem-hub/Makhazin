@@ -1,0 +1,334 @@
+/*
+ * Makhazin design tokens for the web app (Angular, own component kit).
+ *
+ * Ported from the Doctory (el3yada) Flutter app so web and mobile share one design:
+ *   colours    D:\freelancer\Doctory\app\lib\core\theme\app_theme.dart
+ *   motion     D:\freelancer\Doctory\app\lib\core\theme\motion.dart
+ * See DESIGN.md for how each token is used.
+ *
+ * The app sets two attributes on <html>:
+ *   data-theme   = "light" | "dark"       resolved from the user's choice (Light, Dark, System = default)
+ *   data-density = "touch" | "desktop"    "desktop" when the main pointer is fine (mouse), else "touch"
+ *                                         (Doctory picks by platform, never by window width)
+ * Components read only these variables; no colour is typed anywhere else.
+ */
+
+/* ------------------------------------------------------------------ */
+/* Light (all densities)                                               */
+/* ------------------------------------------------------------------ */
+:root {
+  color-scheme: light;
+
+  /* Brand */
+  --mk-pine: #0F4C45;
+  --mk-mint: #7CE0C3;
+  --mk-mint-ground: #E6F2EC;
+  --mk-coral: #FF6B5A;
+  --mk-ink: #12312C;
+
+  /* Material 3 colour roles */
+  --mk-primary: #0F4C45;
+  --mk-on-primary: #FFFFFF;
+  --mk-primary-container: #CFE7DF;
+  --mk-on-primary-container: #0A3530;
+  --mk-secondary: #1F7A6C;
+  --mk-on-secondary: #FFFFFF;
+  --mk-secondary-container: #7CE0C3;
+  --mk-on-secondary-container: #06231C;
+  --mk-tertiary: #B0402F;
+  --mk-on-tertiary: #FFFFFF;
+  --mk-tertiary-container: #FFE3DF;
+  --mk-on-tertiary-container: #9E2A1C;
+  --mk-error: #BA1A1A;
+  --mk-on-error: #FFFFFF;
+  --mk-error-container: #FFDAD6;
+  --mk-on-error-container: #93000A;
+  --mk-surface: #E6F2EC;
+  --mk-on-surface: #12312C;
+  --mk-on-surface-variant: #4C6964;
+  --mk-surface-dim: #D5E5DD;
+  --mk-surface-bright: #F2F8F5;
+  --mk-surface-container-lowest: #FFFFFF;
+  --mk-surface-container-low: #FFFFFF;
+  --mk-surface-container: #F4FAF7;
+  --mk-surface-container-high: #DCEBE4;
+  --mk-surface-container-highest: #D2E4DC;
+  --mk-outline: #6F8C86;
+  --mk-outline-variant: #C9DED5;
+  --mk-inverse-surface: #12312C;
+  --mk-on-inverse-surface: #E3F1EC;
+  --mk-inverse-primary: #7CE0C3;
+  --mk-shadow: #000000;
+  --mk-scrim: #000000;
+
+  /* Meaning colours (Doctory: examination / consultation / allergy) */
+  --mk-info: #D6E4FF;
+  --mk-on-info: #0B3D91;
+  --mk-success: #D3F2E1;
+  --mk-on-success: #0B5A33;
+  --mk-danger: #FFDAD6;
+  --mk-on-danger: #8C1D18;
+  --mk-attention: #FF6B5A;
+  --mk-on-attention: #12312C;
+  --mk-brand-accent: #2BB594;
+
+  /* Navigation */
+  --mk-nav-bar: #0F4C45;
+  --mk-on-nav-bar: #BFE3D8;
+  --mk-nav-indicator: #7CE0C3;
+  --mk-on-nav-indicator: #0F4C45;
+
+  /* Loading */
+  --mk-skeleton: #DCEBE4;
+  --mk-skeleton-highlight: #F2F8F5;
+
+  /* Surfaces built from the roles */
+  --mk-card: var(--mk-surface-container-low);
+  --mk-raised: var(--mk-surface-container-lowest);      /* menus, dialogs, sheets */
+  --mk-field: var(--mk-surface-container-lowest);
+  --mk-canvas: var(--mk-surface-container-lowest);      /* desktop page canvas */
+  --mk-panel: #F0F7F4;                                  /* lerp(canvas, surface, 0.6) */
+  --mk-desktop-card: var(--mk-surface-container-lowest);
+
+  /* Brand backdrop (splash, login, language) */
+  --mk-backdrop-gradient: linear-gradient(180deg, #15604F 0%, #0F4C45 50%, #0A3732 100%);
+  --mk-backdrop-light: rgb(43 181 148 / 0.22);
+
+  /* State layers (Material 3) */
+  --mk-state-hover: 0.08;
+  --mk-state-focus: 0.10;
+  --mk-state-pressed: 0.10;
+  --mk-on-pine-hover: rgb(255 255 255 / 0.08);
+  --mk-on-pine-highlight: rgb(255 255 255 / 0.14);
+}
+
+/* ------------------------------------------------------------------ */
+/* Dark, touch devices (green-tinted surfaces)                         */
+/* ------------------------------------------------------------------ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --mk-primary: #7CE0C3;
+  --mk-on-primary: #06231C;
+  --mk-primary-container: #12403A;
+  --mk-on-primary-container: #BFF0E1;
+  --mk-secondary: #8FD5C4;
+  --mk-on-secondary: #06231C;
+  --mk-secondary-container: #1F4A43;
+  --mk-on-secondary-container: #C5EDE3;
+  --mk-tertiary: #FF9A8C;
+  --mk-on-tertiary: #4A100A;
+  --mk-tertiary-container: #6B1E15;
+  --mk-on-tertiary-container: #FFDAD5;
+  --mk-error: #FFB4AB;
+  --mk-on-error: #690005;
+  --mk-error-container: #93000A;
+  --mk-on-error-container: #FFDAD6;
+  --mk-surface: #0B1F1C;
+  --mk-on-surface: #E3F1EC;
+  --mk-on-surface-variant: #A5C4BC;
+  --mk-surface-dim: #0B1F1C;
+  --mk-surface-bright: #2A4842;
+  --mk-surface-container-lowest: #071613;
+  --mk-surface-container-low: #102824;
+  --mk-surface-container: #132E2A;
+  --mk-surface-container-high: #1A3833;
+  --mk-surface-container-highest: #22423C;
+  --mk-outline: #6E8F88;
+  --mk-outline-variant: #2C4B45;
+  --mk-inverse-surface: #E3F1EC;
+  --mk-on-inverse-surface: #12312C;
+  --mk-inverse-primary: #0F4C45;
+
+  --mk-info: #1E3A66;
+  --mk-on-info: #D6E4FF;
+  --mk-success: #15452E;
+  --mk-on-success: #C2EDD5;
+  --mk-danger: #5C1712;
+  --mk-on-danger: #FFDAD6;
+  --mk-attention: #FF8A7D;
+  --mk-on-attention: #12312C;
+  --mk-brand-accent: #E3F1EC;
+
+  --mk-nav-bar: #22423C;
+  --mk-on-nav-bar: #A5C4BC;
+  --mk-nav-indicator: #7CE0C3;
+  --mk-on-nav-indicator: #0F4C45;
+
+  --mk-skeleton: #1A3833;
+  --mk-skeleton-highlight: #2A4842;
+
+  --mk-canvas: var(--mk-surface-container-low);
+  --mk-panel: var(--mk-surface-container-high);
+  --mk-desktop-card: var(--mk-surface-container-highest);
+
+  --mk-backdrop-gradient: linear-gradient(180deg, #0F3A35 0%, #0B2622 50%, #061412 100%);
+  --mk-backdrop-light: rgb(43 181 148 / 0.14);
+}
+
+/* ------------------------------------------------------------------ */
+/* Dark, desktop (graphite surfaces; green only on actions and focus)  */
+/* ------------------------------------------------------------------ */
+:root[data-theme="dark"][data-density="desktop"] {
+  --mk-primary-container: #1C3631;
+  --mk-secondary-container: #234640;
+  --mk-tertiary-container: #5E241D;
+  --mk-error-container: #8C1D18;
+  --mk-surface: #141817;
+  --mk-on-surface: #E7ECEA;
+  --mk-on-surface-variant: #A6B0AD;
+  --mk-surface-dim: #141817;
+  --mk-surface-bright: #353C3A;
+  --mk-surface-container-lowest: #101413;
+  --mk-surface-container-low: #1C2120;
+  --mk-surface-container: #202625;
+  --mk-surface-container-high: #272D2C;
+  --mk-surface-container-highest: #2F3634;
+  --mk-outline: #7E8A87;
+  --mk-outline-variant: #323A38;
+  --mk-inverse-surface: #E7ECEA;
+  --mk-on-inverse-surface: #1C2120;
+
+  --mk-nav-bar: #0E2D28;
+  --mk-on-nav-bar: #AFCCC4;
+  --mk-skeleton: #232928;
+  --mk-skeleton-highlight: #2F3634;
+
+  --mk-raised: var(--mk-surface-container-high);
+}
+
+/* ------------------------------------------------------------------ */
+/* Type, shape and size: touch (phones, tablets, touch screens)        */
+/* ------------------------------------------------------------------ */
+:root {
+  /* Alexandria covers Arabic and Latin; self-hosted so the offline PWA keeps it. No letter spacing (breaks Arabic joins). */
+  --mk-font: "Alexandria", "Noto Sans Arabic", system-ui, sans-serif;
+
+  --mk-display-l: 600 44px/1.2 var(--mk-font);
+  --mk-display-m: 600 36px/1.2 var(--mk-font);
+  --mk-display-s: 600 30px/1.25 var(--mk-font);
+  --mk-headline-l: 600 26px/1.3 var(--mk-font);
+  --mk-headline-m: 600 23px/1.3 var(--mk-font);
+  --mk-headline-s: 600 20px/1.3 var(--mk-font);   /* screen titles */
+  --mk-title-l: 600 18px/1.3 var(--mk-font);      /* top-bar title */
+  --mk-title-m: 500 15px/1.4 var(--mk-font);
+  --mk-title-s: 500 13.5px/1.4 var(--mk-font);
+  --mk-body-l: 400 15px/1.5 var(--mk-font);       /* body text */
+  --mk-body-m: 400 13.5px/1.5 var(--mk-font);
+  --mk-body-s: 400 12px/1.45 var(--mk-font);
+  --mk-label-l: 500 13.5px/1.3 var(--mk-font);
+  --mk-label-m: 500 12px/1.3 var(--mk-font);
+  --mk-label-s: 500 11px/1.3 var(--mk-font);
+  --mk-button-text: 600 14px/1 var(--mk-font);
+
+  --mk-button-height: 44px;
+  --mk-button-radius: 999px;          /* pill */
+  --mk-button-padding-x: 20px;
+  --mk-text-button-height: 40px;
+  --mk-field-radius: 14px;
+  --mk-field-padding: 14px 16px;
+  --mk-field-border: 1.2px;
+  --mk-card-radius: 18px;
+  --mk-ticket-radius: 20px;
+  --mk-fab-radius: 18px;
+  --mk-dialog-radius: 28px;
+  --mk-sheet-radius: 28px;            /* top corners */
+  --mk-menu-radius: 16px;
+  --mk-snackbar-radius: 16px;
+  --mk-tooltip-radius: 10px;
+  --mk-icon-size: 18px;               /* inside buttons */
+  --mk-touch-target: 48px;
+  --mk-menu-tile-height: 60px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Type, shape and size: desktop (mouse), Fluent 2 medium as in Teams  */
+/* ------------------------------------------------------------------ */
+:root[data-density="desktop"] {
+  --mk-font: "Segoe UI", system-ui, -apple-system, "Noto Sans Arabic", sans-serif;
+
+  --mk-display-l: 600 40px/1.2 var(--mk-font);
+  --mk-display-m: 600 32px/1.25 var(--mk-font);
+  --mk-display-s: 600 28px/1.3 var(--mk-font);
+  --mk-headline-l: 600 28px/1.3 var(--mk-font);
+  --mk-headline-m: 600 24px/1.3 var(--mk-font);
+  --mk-headline-s: 600 20px/1.35 var(--mk-font);
+  --mk-title-l: 600 18px/1.35 var(--mk-font);
+  --mk-title-m: 600 15px/1.4 var(--mk-font);
+  --mk-title-s: 600 14px/1.4 var(--mk-font);
+  --mk-body-l: 400 15px/1.5 var(--mk-font);
+  --mk-body-m: 400 14px/1.45 var(--mk-font);     /* body text */
+  --mk-body-s: 400 12px/1.4 var(--mk-font);      /* captions */
+  --mk-label-l: 600 14px/1.3 var(--mk-font);
+  --mk-label-m: 600 12px/1.3 var(--mk-font);
+  --mk-label-s: 400 11px/1.3 var(--mk-font);
+  --mk-button-text: 600 14px/1 var(--mk-font);
+
+  --mk-button-height: 32px;
+  --mk-button-radius: 6px;
+  --mk-button-padding-x: 12px;
+  --mk-text-button-height: 32px;
+  --mk-field-radius: 6px;
+  --mk-field-padding: 10px 12px;      /* about 36px tall */
+  --mk-field-border: 1px;
+  --mk-card-radius: 10px;             /* with a hairline outline-variant border */
+  --mk-dialog-radius: 12px;
+  --mk-menu-radius: 8px;
+  --mk-snackbar-radius: 8px;
+  --mk-tooltip-radius: 6px;
+  --mk-icon-size: 16px;
+  --mk-icon-button-size: 32px;        /* 20px icon, 6px radius */
+  --mk-canvas-radius: 12px;
+  --mk-panel-radius: 10px;
+  --mk-scrollbar-size: 6px;
+  --mk-tooltip-delay: 400ms;
+}
+
+/* ------------------------------------------------------------------ */
+/* Motion (motion.dart). Never type a duration or easing inline.       */
+/* ------------------------------------------------------------------ */
+:root {
+  --mk-fast: 150ms;           /* presses, toggles */
+  --mk-normal: 250ms;         /* state changes, navigation bar */
+  --mk-slow: 400ms;           /* screen entrances, signature moments */
+  --mk-fast-exit: 100ms;      /* exits are about 65% of the entrance */
+  --mk-normal-exit: 160ms;
+  --mk-slow-exit: 260ms;
+  --mk-press: 100ms;          /* pressed feedback lands within 100 ms */
+  --mk-stagger-step: 40ms;    /* only the first 8 items stagger */
+  --mk-loader-delay: 300ms;   /* faster actions show no loader */
+  --mk-entrance-distance: 12px;
+
+  --mk-ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);     /* arrivals: emphasized decelerate */
+  --mk-ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);      /* exits: accelerate */
+  --mk-ease-standard: cubic-bezier(0.2, 0, 0, 1);       /* moves between two places */
+  /* SpringCurve(bounce: 0.25), about 2% overshoot: nav indicator, presses */
+  --mk-ease-spring: linear(0, 0.041, 0.142, 0.271, 0.408, 0.54, 0.657, 0.757, 0.837, 0.899, 0.945, 0.978, 0.999, 1.011, 1.017, 1.018, 1.017, 1.013, 1.009, 1.004, 1);
+  /* SpringCurve(bounce: 0.5), about 17% overshoot: badges, selected icon, logo accent */
+  --mk-ease-spring-bouncy: linear(0, 0.045, 0.158, 0.311, 0.482, 0.65, 0.803, 0.931, 1.031, 1.102, 1.146, 1.166, 1.168, 1.155, 1.134, 1.108, 1.08, 1.054, 1.032, 1.014, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --mk-entrance-distance: 0px;
+    --mk-stagger-step: 0ms;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Breakpoints (layout only; density comes from the pointer)           */
+/*   phone   < 600px    bottom bar                                     */
+/*   tablet  600-1023px navigation rail                                */
+/*   desktop >= 1024px  side menu (ticket stub) + page canvas          */
+/* ------------------------------------------------------------------ */
+
+/* Default body text: 15px on touch, 14px on desktop. */
+:root { --mk-body: var(--mk-body-l); }
+:root[data-density="desktop"] { --mk-body: var(--mk-body-m); }
+
+html {
+  background: var(--mk-surface);
+  color: var(--mk-on-surface);
+  font: var(--mk-body);
+  letter-spacing: 0;
+}

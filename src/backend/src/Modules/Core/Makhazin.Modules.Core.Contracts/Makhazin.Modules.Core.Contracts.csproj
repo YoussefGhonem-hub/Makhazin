@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Makhazin.Modules.Core.Contracts</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The document base class is an EF entity that modules inherit. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Makhazin.SharedKernel\Makhazin.SharedKernel.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>Makhazin.Api</RootNamespace>
+    <!-- Development secrets (Jwt:SigningKey) live outside the repo: dotnet user-secrets (src/backend/README.md). -->
+    <UserSecretsId>makhazin-api</UserSecretsId>
+    <DefaultItemExcludes>$(DefaultItemExcludes);logs/**;App_Data/**</DefaultItemExcludes>
+    <!-- Writes the OpenAPI document on build, for the frontend's generated types. -->
+    <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)/../../../frontend/openapi</OpenApiDocumentsDirectory>
+    <OpenApiGenerateDocumentsOnBuild>false</OpenApiGenerateDocumentsOnBuild>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Scalar.AspNetCore" />
+    <PackageReference Include="Hangfire.AspNetCore" />
+    <PackageReference Include="Hangfire.SqlServer" />
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Serilog.Enrichers.Environment" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Makhazin.BuildingBlocks\Makhazin.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\Modules\Platform\Makhazin.Modules.Platform\Makhazin.Modules.Platform.csproj" />
+    <ProjectReference Include="..\Modules\Identity\Makhazin.Modules.Identity\Makhazin.Modules.Identity.csproj" />
+    <ProjectReference Include="..\Modules\Organization\Makhazin.Modules.Organization\Makhazin.Modules.Organization.csproj" />
+    <ProjectReference Include="..\Modules\Core\Makhazin.Modules.Core\Makhazin.Modules.Core.csproj" />
+    <ProjectReference Include="..\Modules\Workspace\Makhazin.Modules.Workspace\Makhazin.Modules.Workspace.csproj" />
+    <ProjectReference Include="..\Modules\Samples\Makhazin.Modules.Samples\Makhazin.Modules.Samples.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Makhazin.IntegrationTests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,30 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+src/backend/src/Makhazin.Api/App_Data/
+src/backend/src/Makhazin.Api/logs/
+*.eml
+
+# Node / Angular
+node_modules/
+src/frontend/dist/
+src/frontend/.angular/
+src/frontend/coverage/
+src/frontend/test-results/
+src/frontend/playwright-report/
+
+# Editors and OS
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local secrets
+appsettings.Local.json
+.env
+
+# Agent worktrees
+.claude/worktrees/
+.worktrees/

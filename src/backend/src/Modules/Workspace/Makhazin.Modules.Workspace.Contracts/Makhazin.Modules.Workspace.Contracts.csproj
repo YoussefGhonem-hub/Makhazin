@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Makhazin.Modules.Workspace.Contracts</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- List sources compose IQueryable queries over the module's own DbContext. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Makhazin.SharedKernel\Makhazin.SharedKernel.csproj" />
+  </ItemGroup>
+</Project>

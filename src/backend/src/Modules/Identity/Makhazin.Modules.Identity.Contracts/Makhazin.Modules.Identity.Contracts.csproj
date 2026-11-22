@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Makhazin.Modules.Identity.Contracts</RootNamespace>
+  </PropertyGroup>
+</Project>

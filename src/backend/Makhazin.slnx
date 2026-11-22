@@ -1,0 +1,34 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Makhazin.SharedKernel/Makhazin.SharedKernel.csproj" />
+    <Project Path="src/Makhazin.BuildingBlocks/Makhazin.BuildingBlocks.csproj" />
+    <Project Path="src/Makhazin.Api/Makhazin.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Platform/">
+    <Project Path="src/Modules/Platform/Makhazin.Modules.Platform/Makhazin.Modules.Platform.csproj" />
+    <Project Path="src/Modules/Platform/Makhazin.Modules.Platform.Contracts/Makhazin.Modules.Platform.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Identity/">
+    <Project Path="src/Modules/Identity/Makhazin.Modules.Identity/Makhazin.Modules.Identity.csproj" />
+    <Project Path="src/Modules/Identity/Makhazin.Modules.Identity.Contracts/Makhazin.Modules.Identity.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Organization/">
+    <Project Path="src/Modules/Organization/Makhazin.Modules.Organization/Makhazin.Modules.Organization.csproj" />
+    <Project Path="src/Modules/Organization/Makhazin.Modules.Organization.Contracts/Makhazin.Modules.Organization.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Core/">
+    <Project Path="src/Modules/Core/Makhazin.Modules.Core/Makhazin.Modules.Core.csproj" />
+    <Project Path="src/Modules/Core/Makhazin.Modules.Core.Contracts/Makhazin.Modules.Core.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Workspace/">
+    <Project Path="src/Modules/Workspace/Makhazin.Modules.Workspace/Makhazin.Modules.Workspace.csproj" />
+    <Project Path="src/Modules/Workspace/Makhazin.Modules.Workspace.Contracts/Makhazin.Modules.Workspace.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Samples/">
+    <Project Path="src/Modules/Samples/Makhazin.Modules.Samples/Makhazin.Modules.Samples.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Makhazin.IntegrationTests/Makhazin.IntegrationTests.csproj" />
+    <Project Path="tests/Makhazin.UnitTests/Makhazin.UnitTests.csproj" />
+  </Folder>
+</Solution>

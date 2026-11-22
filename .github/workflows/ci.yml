@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "Makhazin_Ci_2026!"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Makhazin_Ci_2026!' -C -Q 'SELECT 1'"
+          --health-interval 10s --health-timeout 5s --health-retries 20
+    env:
+      # The integration tests create and drop their own catalog and tenant databases on this server.
+      MAKHAZIN_TEST_SQL: "Server=localhost,1433;User Id=sa;Password=Makhazin_Ci_2026!;TrustServerCertificate=True"
+    defaults:
+      run:
+        working-directory: src/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: src/backend/global.json
+      - run: dotnet restore Makhazin.slnx
+      - run: dotnet build Makhazin.slnx --no-restore -c Release
+      - name: Unit and architecture tests
+        run: dotnet test tests/Makhazin.UnitTests --no-build -c Release
+      - name: Integration tests (real SQL Server, one database per tenant)
+        run: dotnet test tests/Makhazin.IntegrationTests --no-build -c Release
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test -- --watch=false
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+
+  # Turned on once a hosting target is chosen (ADR 0002, decision D2).
+  deploy-test:
+    needs: [backend, frontend]
+    if: ${{ false }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Deploy to the test environment"

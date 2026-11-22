@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Makhazin.Modules.Workspace</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="ClosedXML" />
+    <PackageReference Include="QuestPDF" />
+    <PackageReference Include="Hangfire.Core" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Arabic text in printed documents (Noto Sans Arabic, as in Doctory's PDFs) with Alexandria for Latin. SIL OFL. -->
+    <EmbeddedResource Include="Fonts\*.ttf" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Makhazin.BuildingBlocks\Makhazin.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\Makhazin.Modules.Workspace.Contracts\Makhazin.Modules.Workspace.Contracts.csproj" />
+    <ProjectReference Include="..\..\Core\Makhazin.Modules.Core.Contracts\Makhazin.Modules.Core.Contracts.csproj" />
+    <ProjectReference Include="..\..\Identity\Makhazin.Modules.Identity.Contracts\Makhazin.Modules.Identity.Contracts.csproj" />
+    <ProjectReference Include="..\..\Organization\Makhazin.Modules.Organization.Contracts\Makhazin.Modules.Organization.Contracts.csproj" />
+    <ProjectReference Include="..\..\Platform\Makhazin.Modules.Platform.Contracts\Makhazin.Modules.Platform.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Makhazin.IntegrationTests" />
+    <InternalsVisibleTo Include="Makhazin.UnitTests" />
+  </ItemGroup>
+</Project>

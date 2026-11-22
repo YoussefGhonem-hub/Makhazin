@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Makhazin.Modules.Platform</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Makhazin.BuildingBlocks\Makhazin.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\Makhazin.Modules.Platform.Contracts\Makhazin.Modules.Platform.Contracts.csproj" />
+    <ProjectReference Include="..\..\Identity\Makhazin.Modules.Identity.Contracts\Makhazin.Modules.Identity.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Makhazin.IntegrationTests" />
+    <InternalsVisibleTo Include="Makhazin.UnitTests" />
+  </ItemGroup>
+</Project>
