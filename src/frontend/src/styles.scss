@@ -1,0 +1,10 @@
+// Global styles. Every colour, font, size and motion value comes from design/tokens.css
+// (loaded before this file, see angular.json, with the CDK's structural overlay and a11y CSS).
+// The look of every control is ours (shared/ui, `mk-` components); the CDK adds behaviour only.
+@use 'fonts';
+@use 'base';
+@use 'buttons';
+@use 'fields';
+@use 'overlays';
+@use 'motion';
+@use 'layout';

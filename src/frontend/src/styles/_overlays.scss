@@ -1,0 +1,488 @@
+// Floating surfaces (DESIGN §5, §8): menus, list boxes, popovers, tooltips, dialogs, sheets and
+// drawers. The CDK overlay (behaviour only) places them; everything you see is styled here.
+// Panels enter with a short fade-and-scale from their origin; dialogs rise, sheets slide.
+
+@keyframes mk-panel-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes mk-panel-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+@keyframes mk-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--mk-entrance-distance)) scale(0.98);
+  }
+}
+
+@keyframes mk-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes mk-sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes mk-drawer-in {
+  from {
+    transform: translateX(calc(var(--mk-drawer-sign, 1) * 100%));
+  }
+}
+
+@keyframes mk-drawer-out {
+  to {
+    transform: translateX(calc(var(--mk-drawer-sign, 1) * 100%));
+  }
+}
+
+:root[dir='rtl'] {
+  --mk-drawer-sign: -1;
+}
+
+// The surface every menu, list box and popover shares.
+.mk-floating {
+  background: var(--mk-raised);
+  color: var(--mk-on-surface);
+  border: 1px solid var(--mk-outline-variant);
+  border-radius: var(--mk-menu-radius);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--mk-shadow) 16%, transparent);
+  font: var(--mk-body);
+  transform-origin: var(--mk-panel-origin, top center);
+  animation: mk-panel-in var(--mk-fast) var(--mk-ease-enter) both;
+  overflow: hidden;
+
+  &.is-leaving {
+    animation: mk-panel-out var(--mk-fast-exit) var(--mk-ease-exit) both;
+  }
+}
+
+.cdk-overlay-pane:has(> .mk-floating) {
+  max-inline-size: calc(100vw - 16px);
+}
+
+// Menus (CDK menu): 16px radius and 48px rows on touch, 8px radius and 32px rows on desktop.
+.mk-menu {
+  display: grid;
+  min-inline-size: 180px;
+  max-inline-size: min(320px, calc(100vw - 16px));
+  padding-block: 8px;
+  outline: none;
+}
+
+.mk-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 48px;
+  padding-inline: 16px;
+  border: 0;
+  background: transparent;
+  color: var(--mk-on-surface);
+  font: var(--mk-body);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+  outline: none;
+
+  .mk-icon {
+    --mk-icon-size: 20px;
+    color: var(--mk-on-surface-variant);
+  }
+
+  &:hover,
+  &:focus,
+  &.cdk-menu-item-active {
+    background: color-mix(in srgb, var(--mk-on-surface) 8%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mk-primary);
+    outline-offset: -2px;
+  }
+
+  &[aria-disabled='true'] {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  &.is-danger {
+    color: var(--mk-error);
+
+    .mk-icon {
+      color: var(--mk-error);
+    }
+  }
+
+  &[aria-checked='true'] {
+    color: var(--mk-primary);
+    font-weight: 600;
+  }
+}
+
+.mk-menu__separator {
+  block-size: 1px;
+  margin-block: 6px;
+  background: var(--mk-outline-variant);
+}
+
+.mk-menu__heading {
+  padding: 8px 16px 4px;
+  font: var(--mk-label-m);
+  color: var(--mk-on-surface-variant);
+}
+
+:root[data-density='desktop'] {
+  .mk-menu {
+    padding-block: 4px;
+    min-inline-size: 160px;
+  }
+
+  .mk-menu__item {
+    min-block-size: 32px;
+    margin-inline: 4px;
+    padding-inline: 10px;
+    border-radius: 4px;
+    gap: 10px;
+
+    .mk-icon {
+      --mk-icon-size: 16px;
+    }
+  }
+}
+
+// List boxes (select, multiselect, autocomplete).
+.mk-listbox {
+  display: flex;
+  flex-direction: column;
+  max-block-size: min(360px, 50vh);
+}
+
+.mk-listbox__search {
+  padding: 8px;
+  border-block-end: 1px solid var(--mk-outline-variant);
+}
+
+.mk-listbox__list {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  padding-block: 6px;
+  outline: none;
+}
+
+.mk-listbox__option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 44px;
+  padding-inline: 14px;
+  color: var(--mk-on-surface);
+  cursor: pointer;
+  user-select: none;
+
+  &.is-active {
+    background: color-mix(in srgb, var(--mk-on-surface) 8%, transparent);
+  }
+
+  &[aria-selected='true'] {
+    color: var(--mk-primary);
+    font-weight: 600;
+  }
+
+  &[aria-disabled='true'] {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .mk-listbox__check {
+    margin-inline-start: auto;
+    color: var(--mk-primary);
+  }
+}
+
+.mk-listbox__group {
+  padding: 10px 14px 4px;
+  font: var(--mk-label-m);
+  color: var(--mk-on-surface-variant);
+}
+
+.mk-listbox__empty {
+  padding: 14px;
+  color: var(--mk-on-surface-variant);
+  font: var(--mk-body-m);
+}
+
+:root[data-density='desktop'] {
+  .mk-listbox__option {
+    min-block-size: 32px;
+    margin-inline: 4px;
+    padding-inline: 10px;
+    border-radius: 4px;
+  }
+}
+
+// Popovers: a panel with padding.
+.mk-popover {
+  padding: 16px;
+  max-inline-size: min(420px, calc(100vw - 16px));
+  outline: none;
+}
+
+// Tooltips (DESIGN §5): inverse surface, 12px text, 10px radius (6px desktop).
+.mk-tooltip {
+  max-inline-size: 280px;
+  padding: 6px 10px;
+  border-radius: var(--mk-tooltip-radius);
+  background: var(--mk-inverse-surface);
+  color: var(--mk-on-inverse-surface);
+  font: var(--mk-body-s);
+  pointer-events: none;
+  animation: mk-fade-in var(--mk-fast) var(--mk-ease-enter) both;
+}
+
+// The scrim behind dialogs, sheets and drawers.
+.mk-backdrop {
+  background: color-mix(in srgb, var(--mk-scrim) 40%, transparent);
+}
+
+.cdk-overlay-backdrop.mk-backdrop.cdk-overlay-backdrop-showing {
+  opacity: 1;
+}
+
+.cdk-overlay-backdrop.mk-backdrop {
+  transition: opacity var(--mk-normal) var(--mk-ease-enter);
+}
+
+// Dialogs: centred, 28px radius on touch, 12px on desktop.
+.cdk-overlay-pane.mk-dialog-pane {
+  max-inline-size: calc(100vw - 32px);
+  max-block-size: calc(100dvh - 32px);
+}
+
+// The CDK's container passes the pane's height limit down to the dialog, which scrolls its body.
+.mk-dialog-pane .cdk-dialog-container,
+.mk-sheet-pane .cdk-dialog-container,
+.mk-drawer-pane .cdk-dialog-container {
+  display: flex;
+  flex-direction: column;
+}
+
+.mk-dialog {
+  display: flex;
+  flex-direction: column;
+  max-block-size: inherit;
+  background: var(--mk-raised);
+  color: var(--mk-on-surface);
+  border: 1px solid var(--mk-outline-variant);
+  border-radius: var(--mk-dialog-radius);
+  box-shadow: 0 16px 48px color-mix(in srgb, var(--mk-shadow) 24%, transparent);
+  outline: none;
+  overflow: hidden;
+  animation: mk-dialog-in var(--mk-normal) var(--mk-ease-enter) both;
+}
+
+.mk-dialog__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 24px 8px;
+
+  h2 {
+    flex: 1 1 auto;
+    margin: 0;
+    font: var(--mk-headline-s);
+  }
+}
+
+.mk-dialog__body {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  padding: 8px 24px 16px;
+}
+
+.mk-dialog__footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 24px 20px;
+
+  &:empty {
+    display: none;
+  }
+}
+
+:root[data-density='desktop'] .mk-dialog__header h2 {
+  font: var(--mk-title-l);
+}
+
+// Bottom sheets (touch): full width, rounded top corners, a drag handle.
+.mk-sheet-pane {
+  inline-size: 100%;
+  max-inline-size: 640px;
+  max-block-size: 92dvh;
+}
+
+.mk-dialog--sheet {
+  inline-size: 100%;
+  border-radius: var(--mk-sheet-radius) var(--mk-sheet-radius) 0 0;
+  border-block-end: 0;
+  padding-block-end: env(safe-area-inset-bottom, 0px);
+  animation: mk-sheet-in var(--mk-normal) var(--mk-ease-enter) both;
+
+  &::before {
+    content: '';
+    align-self: center;
+    flex: none;
+    inline-size: 32px;
+    block-size: 4px;
+    margin-block-start: 10px;
+    border-radius: 2px;
+    background: var(--mk-outline);
+    opacity: 0.6;
+  }
+
+  .mk-dialog__header {
+    padding-block-start: 12px;
+  }
+}
+
+// Drawers (side sheets) at the inline end, full height.
+.mk-drawer-pane {
+  block-size: 100dvh;
+  max-inline-size: 100vw;
+}
+
+.mk-dialog--drawer {
+  block-size: 100%;
+  border-radius: 0;
+  border-block: 0;
+  border-inline-end: 0;
+  animation: mk-drawer-in var(--mk-normal) var(--mk-ease-enter) both;
+}
+
+.mk-dialog.is-leaving {
+  animation: mk-panel-out var(--mk-normal-exit) var(--mk-ease-exit) both;
+
+  &.mk-dialog--sheet {
+    animation-name: mk-sheet-out;
+  }
+
+  &.mk-dialog--drawer {
+    animation-name: mk-drawer-out;
+  }
+}
+
+.cdk-overlay-backdrop.mk-backdrop.is-leaving {
+  opacity: 0;
+  transition-duration: var(--mk-normal-exit);
+}
+
+// Reduced motion: no scale or slide, only a short fade.
+@media (prefers-reduced-motion: reduce) {
+  .mk-floating,
+  .mk-dialog,
+  .mk-dialog--sheet,
+  .mk-dialog--drawer {
+    animation: mk-fade-in var(--mk-fast) var(--mk-ease-enter) both;
+  }
+
+  .mk-floating.is-leaving,
+  .mk-dialog.is-leaving,
+  .mk-dialog.is-leaving.mk-dialog--sheet,
+  .mk-dialog.is-leaving.mk-dialog--drawer {
+    animation: mk-fade-out var(--mk-fast-exit) var(--mk-ease-exit) both;
+  }
+}
+
+// A button that is busy: the label stays (so the size does), hidden behind a spinner.
+@keyframes mk-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.mk-btn--loading {
+  color: transparent !important;
+  pointer-events: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    inline-size: 18px;
+    block-size: 18px;
+    border-radius: 50%;
+    border: 2px solid var(--mk-btn-fg);
+    border-inline-end-color: transparent;
+    animation: mk-spin calc(var(--mk-slow) * 2) linear infinite;
+  }
+
+  .mk-icon {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-btn--loading::after {
+    animation-duration: calc(var(--mk-slow) * 5);
+  }
+}
+
+// The checkbox in a multiselect option.
+.mk-listbox__box {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+  border: 2px solid var(--mk-on-surface-variant);
+  border-radius: 3px;
+  color: var(--mk-on-primary);
+
+  &.on {
+    background: var(--mk-primary);
+    border-color: var(--mk-primary);
+  }
+
+  svg {
+    inline-size: 14px;
+    block-size: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0;
+  }
+
+  &.on svg {
+    opacity: 1;
+  }
+}
+
+:root[data-density='desktop'] .mk-listbox__box {
+  inline-size: 16px;
+  block-size: 16px;
+  border-width: 1px;
+  border-color: var(--mk-outline);
+  border-radius: 4px;
+
+  &.on {
+    border-color: var(--mk-primary);
+  }
+}

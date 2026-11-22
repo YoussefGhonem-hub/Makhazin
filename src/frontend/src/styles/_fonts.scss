@@ -1,0 +1,13 @@
+// Alexandria (SIL OFL, see public/fonts/OFL-Alexandria.txt), self-hosted so the offline PWA keeps it.
+// Desktop density uses the Segoe UI stack from design/tokens.css instead.
+$weights: (400: 'Regular', 500: 'Medium', 600: 'SemiBold', 700: 'Bold');
+
+@each $weight, $name in $weights {
+  @font-face {
+    font-family: 'Alexandria';
+    font-style: normal;
+    font-weight: $weight;
+    font-display: swap;
+    src: url('/fonts/Alexandria-#{$name}.ttf') format('truetype');
+  }
+}

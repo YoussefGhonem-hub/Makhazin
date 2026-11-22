@@ -1,0 +1,186 @@
+// Motion (DESIGN §8). Durations and curves come only from the tokens.
+
+// Entrance: a fade and a 12px rise. Lists stagger with `style="--mk-i: 3"` (first 8 items only).
+@keyframes mk-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--mk-entrance-distance));
+  }
+}
+
+@keyframes mk-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes mk-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes mk-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes mk-shake {
+  // Three swings that die away: sin(3 × 2π t) × (1 − t), 10px wide.
+  0% { transform: translateX(0); }
+  8% { transform: translateX(8.5px); }
+  17% { transform: translateX(-7.8px); }
+  25% { transform: translateX(0); }
+  33% { transform: translateX(5.8px); }
+  42% { transform: translateX(-5px); }
+  50% { transform: translateX(0); }
+  58% { transform: translateX(3.6px); }
+  67% { transform: translateX(-2.9px); }
+  75% { transform: translateX(0); }
+  83% { transform: translateX(1.4px); }
+  92% { transform: translateX(-0.7px); }
+  100% { transform: translateX(0); }
+}
+
+@keyframes mk-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+// Pressed feedback (shared/ui/pressable.ts): lands within 100 ms, springs back on release.
+.mk-pressable {
+  cursor: pointer;
+  transition-property: transform, opacity, background-color, color, box-shadow;
+  transition-duration: var(--mk-fast);
+  transition-timing-function: var(--mk-ease-spring);
+  -webkit-user-select: none;
+  user-select: none;
+
+  &.is-pressed {
+    transform: scale(var(--mk-pressed-scale, 0.97));
+    transition-duration: var(--mk-press);
+    transition-timing-function: var(--mk-ease-enter);
+  }
+
+  &.is-disabled {
+    cursor: default;
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-pressable.is-pressed {
+    transform: none;
+    opacity: 0.7;
+  }
+}
+
+.mk-enter {
+  animation: mk-enter var(--mk-slow) var(--mk-ease-enter) both;
+}
+
+.mk-enter-item {
+  animation: mk-enter var(--mk-normal) var(--mk-ease-enter) both;
+  animation-delay: calc(min(var(--mk-i, 0), 7) * var(--mk-stagger-step));
+}
+
+.mk-fade-in {
+  animation: mk-fade-in var(--mk-normal) var(--mk-ease-enter) both;
+}
+
+// Used with Angular's animate.enter / animate.leave for state crossfades.
+.mk-state-enter {
+  animation: mk-fade-in var(--mk-normal) var(--mk-ease-enter) both;
+}
+
+.mk-state-leave {
+  animation: mk-fade-out var(--mk-normal-exit) var(--mk-ease-exit) both;
+  pointer-events: none;
+}
+
+.mk-shake {
+  animation: mk-shake var(--mk-slow) linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  // Entrances become a short plain fade; decoration stops; state changes still crossfade.
+  .mk-enter,
+  .mk-enter-item {
+    animation: mk-fade-in var(--mk-fast) var(--mk-ease-enter) both;
+    animation-delay: 0ms;
+  }
+
+  .mk-shake {
+    animation: none;
+  }
+}
+
+// Page transitions (router view transitions): a horizontal shared axis, mirrored in Arabic.
+// Only the page content moves; the navigation stays put. Back navigations run it in reverse.
+@keyframes mk-axis-out {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--mk-axis-sign, 1) * -30px));
+  }
+}
+
+@keyframes mk-axis-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--mk-axis-sign, 1) * 30px));
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(mk-page) {
+  animation-duration: var(--mk-normal);
+}
+
+::view-transition-old(mk-page) {
+  animation: mk-axis-out var(--mk-normal-exit) var(--mk-ease-exit) both;
+}
+
+::view-transition-new(mk-page) {
+  animation: mk-axis-in var(--mk-normal) var(--mk-ease-enter) both;
+}
+
+:root[dir='rtl'] {
+  --mk-axis-sign: -1;
+}
+
+:root.mk-nav-back {
+  --mk-axis-sign: -1;
+}
+
+:root[dir='rtl'].mk-nav-back {
+  --mk-axis-sign: 1;
+}
+
+// Tabs use fade-through.
+:root.mk-nav-fade::view-transition-old(mk-page) {
+  animation: mk-fade-out var(--mk-normal-exit) var(--mk-ease-exit) both;
+}
+
+:root.mk-nav-fade::view-transition-new(mk-page) {
+  animation: mk-fade-in var(--mk-normal) var(--mk-ease-enter) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(mk-page) {
+    animation: mk-fade-out var(--mk-fast-exit) var(--mk-ease-exit) both;
+  }
+
+  ::view-transition-new(mk-page) {
+    animation: mk-fade-in var(--mk-fast) var(--mk-ease-enter) both;
+  }
+}

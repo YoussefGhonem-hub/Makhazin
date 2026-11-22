@@ -39,6 +39,12 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
+    env:
+      # The tests pin their own zone and language too; these keep the runner itself the same as a
+      # developer machine in Egypt.
+      TZ: Africa/Cairo
+      LANG: en_US.UTF-8
+      LC_ALL: en_US.UTF-8
     defaults:
       run:
         working-directory: src/frontend
@@ -54,7 +60,26 @@ jobs:
       - run: npm test -- --watch=false
       - run: npm run build
       - run: npx playwright install --with-deps chromium
-      - run: npm run e2e
+      # Screenshots are kept per OS (e2e/baselines/<platform>/). Only the win32 set is committed, so
+      # on Linux the first run records its own baselines instead of failing; a screenshot that exists
+      # and differs still fails. Commit the uploaded linux set to make CI compare against it.
+      - name: End-to-end and visual tests
+        run: npm run e2e -- --update-snapshots=missing
+      - name: Upload the Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: src/frontend/playwright-report/
+          retention-days: 14
+      - name: Upload the Linux screenshot baselines
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-baselines-linux
+          path: src/frontend/e2e/baselines/linux/
+          if-no-files-found: ignore
+          retention-days: 14
 
   # Turned on once a hosting target is chosen (ADR 0002, decision D2).
   deploy-test:

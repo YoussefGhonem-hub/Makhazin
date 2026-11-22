@@ -1,0 +1,256 @@
+// Shared by the sign-in, sign-up, 2FA and password pages.
+form,
+.panel {
+  display: grid;
+  gap: 16px;
+}
+
+.fields {
+  display: grid;
+  gap: 16px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.link,
+.alt a,
+.link-button {
+  color: var(--mk-primary);
+  font: var(--mk-label-l);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.alt {
+  text-align: center;
+  font: var(--mk-body-m);
+  color: var(--mk-on-surface-variant);
+  margin-block-start: 4px;
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--mk-field-radius);
+  background: var(--mk-error-container);
+  color: var(--mk-on-error-container);
+  font: var(--mk-body-m);
+}
+
+.note {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--mk-field-radius);
+  background: var(--mk-primary-container);
+  color: var(--mk-on-primary-container);
+  font: var(--mk-body-m);
+}
+
+.methods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.method {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--mk-outline-variant);
+  background: transparent;
+  color: var(--mk-on-surface);
+  font: var(--mk-label-l);
+  cursor: pointer;
+
+  &.on {
+    background: var(--mk-secondary-container);
+    color: var(--mk-on-secondary-container);
+    border-color: transparent;
+  }
+}
+
+.code-input {
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  font: var(--mk-headline-s) !important;
+  letter-spacing: 0;
+}
+
+.qr {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--mk-card-radius);
+  background: var(--mk-surface-container);
+
+  .qr-code {
+    inline-size: 184px;
+    block-size: 184px;
+    padding: 8px;
+    border-radius: 12px;
+    background: var(--mk-surface-container-lowest);
+    color: var(--mk-ink);
+
+    ::ng-deep svg {
+      inline-size: 100%;
+      block-size: 100%;
+    }
+  }
+}
+
+.secret {
+  font: var(--mk-body-l);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  word-break: break-all;
+  text-align: center;
+}
+
+.codes {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+
+  li {
+    padding: 8px;
+    border-radius: 8px;
+    background: var(--mk-surface-container);
+    text-align: center;
+    font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tenants {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.tenant {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  inline-size: 100%;
+  min-block-size: 60px;
+  padding: 10px 14px;
+  border-radius: var(--mk-card-radius);
+  border: 1px solid var(--mk-outline-variant);
+  background: var(--mk-surface-container-lowest);
+  color: var(--mk-on-surface);
+  text-align: start;
+  font: inherit;
+
+  &:hover {
+    border-color: var(--mk-primary);
+  }
+}
+
+.tenant-initial {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: 50%;
+  background: var(--mk-primary-container);
+  color: var(--mk-on-primary-container);
+  font: var(--mk-title-m);
+  font-weight: 600;
+}
+
+.tenant-text {
+  flex: 1;
+  display: grid;
+  min-inline-size: 0;
+}
+
+.tenant-name {
+  font: var(--mk-title-s);
+}
+
+.tenant-meta {
+  font: var(--mk-body-s);
+  color: var(--mk-on-surface-variant);
+}
+
+.steps {
+  margin: 0;
+  padding-inline-start: 20px;
+  display: grid;
+  gap: 4px;
+  color: var(--mk-on-surface-variant);
+}
+
+.plans {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-block-end: 6px;
+  }
+}
+
+.plan {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--mk-field-radius);
+  border: var(--mk-field-border) solid var(--mk-outline-variant);
+  cursor: pointer;
+  transition: border-color var(--mk-fast) var(--mk-ease-enter), background-color var(--mk-fast) var(--mk-ease-enter);
+
+  &.on {
+    border-color: var(--mk-primary);
+    background: color-mix(in srgb, var(--mk-primary) 6%, transparent);
+  }
+
+  input {
+    accent-color: var(--mk-primary);
+    inline-size: 18px;
+    block-size: 18px;
+    margin: 0;
+  }
+}
+
+.plan-text {
+  display: grid;
+}
+
+.plan-name {
+  font: var(--mk-title-s);
+}
+
+.plan-meta {
+  font: var(--mk-body-s);
+  color: var(--mk-on-surface-variant);
+}

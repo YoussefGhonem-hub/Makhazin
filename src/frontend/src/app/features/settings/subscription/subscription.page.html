@@ -1,0 +1,116 @@
+<mk-page [title]="'nav.subscription' | t">
+  <mk-state-switcher [state]="subscription.state()" [errorMessage]="subscription.error()" (retry)="subscription.load()">
+    <ng-template mkState="loading">
+      <div class="grid">
+        <mk-skeleton height="220px" radius="20px" />
+        <mk-skeleton height="220px" radius="18px" />
+      </div>
+    </ng-template>
+
+    <ng-template mkState="content">
+      @if (subscription.value(); as s) {
+        <div class="grid">
+          <mk-ticket-card pine class="hero mk-enter-item" style="--mk-i: 0">
+            <p class="eyebrow">{{ 'subscription.plan' | t }}</p>
+            <h2 class="plan" dir="auto">{{ planName() }}</h2>
+            <div class="status-line">
+              <mk-badge [tone]="tones[s.status]">{{ 'subscriptionStatus.' + s.status | t }}</mk-badge>
+              @if (s.status === 'Trial' && s.trialEndsAt) {
+                <span>{{ 'subscription.trialEnds' | t }} <bdi>{{ s.trialEndsAt | mkDate }}</bdi></span>
+              } @else if (s.currentPeriodEnd) {
+                <span>{{ 'subscription.periodEnds' | t }} <bdi>{{ s.currentPeriodEnd | mkDate }}</bdi></span>
+              }
+            </div>
+            <div mkStub class="stub">
+              <span class="stub-label">{{ 'subscription.users' | t }}</span>
+              <span class="seats" aria-hidden="true">
+                @for (used of seats(); track $index) {
+                  <span class="seat" [class.used]="used"></span>
+                }
+              </span>
+              <span class="stub-value">
+                <bdi dir="ltr" class="mk-num">{{ s.usersUsed | mkNumber }} / {{ s.maxUsers | mkNumber }}</bdi>
+              </span>
+            </div>
+          </mk-ticket-card>
+
+          <section class="mk-card limits mk-enter-item" style="--mk-i: 1">
+            <h2 class="section-title">{{ 'subscription.limits' | t }}</h2>
+            <dl class="mk-key-values">
+              <dt>{{ 'subscription.users' | t }}</dt>
+              <dd><bdi dir="ltr" class="mk-num">{{ s.usersUsed | mkNumber }} / {{ s.maxUsers | mkNumber }}</bdi></dd>
+              <dt>{{ 'subscription.attachment' | t }}</dt>
+              <dd>{{ 'subscription.megabytes' | t: { count: s.maxAttachmentMb } }}</dd>
+              <dt>{{ 'subscription.storage' | t }}</dt>
+              <dd>{{ 'subscription.megabytes' | t: { count: s.storageQuotaMb } }}</dd>
+            </dl>
+            <h3 class="section-title small">{{ 'subscription.modules' | t }}</h3>
+            <ul class="modules">
+              @for (m of s.enabledModules; track m) {
+                <li>
+                  <mk-icon name="check-circle" [size]="16" />
+                  <span>{{ moduleName(m) }}</span>
+                  @if (isAddOn(s, m)) {
+                    <mk-badge tone="info">{{ 'subscription.addOn' | t }}</mk-badge>
+                  }
+                </li>
+              }
+            </ul>
+          </section>
+
+          @if (session.isOwner()) {
+            <section class="support mk-enter-item" style="--mk-i: 2">
+              <mk-form-section [title]="'subscription.support.title' | t" [description]="'subscription.support.hint' | t" [columns]="1">
+                @if (activeGrant(); as g) {
+                  <div class="active-grant" role="status">
+                    <mk-icon name="verified" [size]="20" />
+                    <span class="grant-text">
+                      {{ 'subscription.support.activeUntil' | t }} <bdi>{{ g.expiresAt | mkDate: 'datetime' }}</bdi>
+                      @if (g.reason) {
+                        <span class="mk-muted" dir="auto">· {{ g.reason }}</span>
+                      }
+                    </span>
+                    <button type="button" class="mk-btn mk-btn--danger-text mk-btn--sm" (click)="revoke(g)">{{ 'subscription.support.revoke' | t }}</button>
+                  </div>
+                } @else {
+                  <form [formGroup]="grantForm" (ngSubmit)="grant()" class="grant-form" novalidate>
+                    <mk-field for="hours" [label]="'subscription.support.duration' | t" [control]="grantForm.controls.hours" required>
+                      <mk-select inputId="hours" formControlName="hours" [options]="hours()" />
+                    </mk-field>
+                    <mk-field for="reason" [label]="'subscription.support.reason' | t" [control]="grantForm.controls.reason">
+                      <input mkInput id="reason" formControlName="reason" dir="auto" />
+                    </mk-field>
+                    <div class="grant-actions">
+                      <mk-submit-button [status]="grantStatus()">{{ 'subscription.support.grant' | t }}</mk-submit-button>
+                    </div>
+                  </form>
+                }
+
+                @if (grants(); as list) {
+                  @if (list.length) {
+                    <h3 class="section-title small">{{ 'subscription.support.history' | t }}</h3>
+                    <ul class="history">
+                      @for (g of list; track g.id) {
+                        <li>
+                          <mk-badge [tone]="g.isActive ? 'success' : 'neutral'">
+                            {{ (g.isActive ? 'common.active' : g.revokedAt ? 'subscription.support.revokedState' : 'subscription.support.expired') | t }}
+                          </mk-badge>
+                          <span class="mk-body-s">{{ g.grantedAt | mkDate: 'datetime' }} – {{ g.expiresAt | mkDate: 'datetime' }}</span>
+                          @if (g.reason) {
+                            <span class="mk-body-s mk-muted" dir="auto">{{ g.reason }}</span>
+                          }
+                        </li>
+                      }
+                    </ul>
+                  }
+                } @else if (grantsError()) {
+                  <p class="mk-error-text mk-body-m">{{ grantsError() }}</p>
+                }
+              </mk-form-section>
+            </section>
+          }
+        </div>
+      }
+    </ng-template>
+  </mk-state-switcher>
+</mk-page>

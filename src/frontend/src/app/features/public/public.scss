@@ -1,0 +1,74 @@
+// The public link pages (approval by email, shared document): a panel inside the auth ticket.
+.panel {
+  display: grid;
+  gap: 16px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: minmax(96px, max-content) minmax(0, 1fr);
+  gap: 8px 16px;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: var(--mk-field-radius);
+  background: var(--mk-surface-container);
+
+  dt {
+    color: var(--mk-on-surface-variant);
+    font: var(--mk-body-m);
+  }
+
+  dd {
+    margin: 0;
+    font: var(--mk-label-l);
+    overflow-wrap: anywhere;
+  }
+}
+
+.form {
+  display: grid;
+  gap: 14px;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.message {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--mk-field-radius);
+  background: var(--mk-info);
+  color: var(--mk-on-info);
+  font: var(--mk-body-m);
+
+  &.success {
+    background: var(--mk-success);
+    color: var(--mk-on-success);
+  }
+
+  &.error {
+    background: var(--mk-danger);
+    color: var(--mk-on-danger);
+  }
+}
+
+.preview {
+  block-size: min(60dvh, 640px);
+  border: 1px solid var(--mk-outline-variant);
+  border-radius: var(--mk-field-radius);
+  overflow: hidden;
+  background: #fff;
+
+  iframe {
+    inline-size: 100%;
+    block-size: 100%;
+    border: 0;
+  }
+}

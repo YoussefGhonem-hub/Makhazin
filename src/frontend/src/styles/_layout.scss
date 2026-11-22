@@ -1,0 +1,74 @@
+// Layout helpers shared by pages.
+.mk-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-content: start;
+}
+
+.mk-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mk-spacer {
+  flex: 1;
+}
+
+.mk-grid-2 {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+}
+
+.mk-key-values {
+  display: grid;
+  grid-template-columns: minmax(120px, max-content) 1fr;
+  gap: 8px 16px;
+  margin: 0;
+
+  dt {
+    color: var(--mk-on-surface-variant);
+    font: var(--mk-body-m);
+  }
+
+  dd {
+    margin: 0;
+    font: var(--mk-body-m);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+// Settings-style list rows: 60px on touch, compact on desktop (DESIGN §5 menu tiles).
+.mk-tile-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mk-tile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-block-size: var(--mk-menu-tile-height);
+  padding-inline: 16px;
+  border-radius: var(--mk-card-radius);
+  background: var(--mk-card);
+  color: var(--mk-on-surface);
+  text-decoration: none;
+}
+
+:root[data-density='desktop'] .mk-tile {
+  min-block-size: 48px;
+  background: transparent;
+  border-radius: 8px;
+
+  &:hover {
+    background: var(--mk-hover-layer);
+  }
+}

@@ -1,0 +1,170 @@
+<mk-page [title]="'account.title' | t" [subtitle]="session.user()?.email ?? null" width="narrow">
+  <mk-tabs [value]="current()" (valueChange)="select($any($event))">
+    <mk-tab-list>
+      <mk-tab value="profile">{{ 'account.tabs.profile' | t }}</mk-tab>
+      <mk-tab value="preferences">{{ 'account.tabs.preferences' | t }}</mk-tab>
+      <mk-tab value="security">{{ 'account.tabs.security' | t }}</mk-tab>
+      <mk-tab value="sessions">{{ 'account.tabs.sessions' | t }}</mk-tab>
+    </mk-tab-list>
+      <!-- Profile -->
+      <mk-tab-panel value="profile">
+        <mk-form-layout class="mk-fade-in">
+          <form [formGroup]="profile" (ngSubmit)="saveProfile()" novalidate>
+            <mk-form-section [title]="'account.profile' | t" [columns]="1">
+              <mk-field for="displayName" [label]="'auth.displayName' | t" [control]="profile.controls.displayName" required>
+                <input mkInput id="displayName" formControlName="displayName" autocomplete="name" dir="auto" />
+              </mk-field>
+              <mk-field for="phone" [label]="'auth.phoneOptional' | t" [control]="profile.controls.phone" patternKey="validation.INVALID_PHONE">
+                <input mkInput id="phone" type="tel" formControlName="phone" autocomplete="tel" dir="ltr" />
+              </mk-field>
+              <mk-field for="email" [label]="'auth.email' | t" [hint]="'account.emailHint' | t">
+                <input mkInput id="email" [value]="session.user()?.email ?? ''" readonly dir="ltr" />
+              </mk-field>
+            </mk-form-section>
+            <mk-save-bar
+              [visible]="profileDirty() > 0 || profileStatus() !== 'idle'"
+              [dirty]="profileDirty()"
+              [status]="profileStatus()"
+              [error]="profileError()"
+              [failures]="profileFailures()"
+              (save)="saveProfile()"
+              (discard)="discardProfile()"
+            />
+          </form>
+        </mk-form-layout>
+      </mk-tab-panel>
+
+      <!-- Preferences -->
+      <mk-tab-panel value="preferences">
+        <mk-form-layout class="mk-fade-in">
+          <mk-form-section [title]="'account.preferences' | t" [description]="'account.preferencesHint' | t" [columns]="1">
+            <div class="mk-field">
+              <span class="mk-field__label" id="lang-label">{{ 'prefs.language' | t }}</span>
+              <mk-radio-group appearance="segmented" [options]="languages()" [value]="prefs.locale()" (valueChange)="$event && setLocale($any($event))" ariaLabelledby="lang-label" />
+            </div>
+            <div class="mk-field">
+              <span class="mk-field__label" id="theme-label">{{ 'prefs.theme' | t }}</span>
+              <mk-radio-group appearance="segmented" [options]="themes()" [value]="prefs.themeMode()" (valueChange)="$event && setTheme($any($event))" ariaLabelledby="theme-label" />
+            </div>
+            <div class="mk-field">
+              <span class="mk-field__label" id="digits-label">{{ 'prefs.digits' | t }}</span>
+              <mk-radio-group appearance="segmented" [options]="digits()" [value]="prefs.digitStyle()" (valueChange)="$event && setDigits($any($event))" ariaLabelledby="digits-label" />
+              <span class="mk-field__hint">{{ 'prefs.digitsHint' | t }}</span>
+            </div>
+          </mk-form-section>
+          @if (session.tenant()) {
+            <mk-form-section [title]="'notifyPrefs.title' | t" [description]="'notifyPrefs.hint' | t" [columns]="1">
+              <mk-notification-preferences />
+            </mk-form-section>
+          }
+        </mk-form-layout>
+      </mk-tab-panel>
+
+      <!-- Security -->
+      <mk-tab-panel value="security">
+        <mk-form-layout class="mk-fade-in">
+          @if (session.user()?.mustChangePassword) {
+            <p class="must-change" role="alert"><mk-icon name="key" [size]="18" />{{ 'account.mustChangePassword' | t }}</p>
+          }
+          <mk-form-section [title]="'account.twoFactor' | t" [description]="'account.twoFactorHint' | t" [columns]="1">
+            <div class="status-row">
+              @if (session.user()?.twoFactorEnabled) {
+                <mk-badge tone="success"><mk-icon name="check-circle" [size]="14" />{{ 'account.twoFactorOn' | t }}</mk-badge>
+                <span class="mk-spacer"></span>
+                <button type="button" class="mk-btn mk-btn--outlined" (click)="disabling.set(true)">{{ 'account.disableTwoFactor' | t }}</button>
+              } @else {
+                <mk-badge tone="warning"><mk-icon name="exclamation-triangle" [size]="14" />{{ 'account.twoFactorOff' | t }}</mk-badge>
+                <span class="mk-spacer"></span>
+                @if (!settingUp()) {
+                  <button type="button" class="mk-btn mk-btn--filled" (click)="settingUp.set(true)">{{ 'account.enableTwoFactor' | t }}</button>
+                }
+              }
+            </div>
+            @if (settingUp()) {
+              <div class="setup mk-fade-in">
+                <mk-two-factor-setup-panel (done)="twoFactorDone()" />
+                <button type="button" class="mk-btn mk-btn--text" (click)="settingUp.set(false)">{{ 'common.cancel' | t }}</button>
+              </div>
+            }
+          </mk-form-section>
+
+          <form [formGroup]="password" (ngSubmit)="changePassword()" [mkShake]="passwordFailures()" novalidate>
+            <mk-form-section [title]="'account.changePassword' | t" [columns]="1">
+              <mk-field for="currentPassword" [label]="'account.currentPassword' | t" [control]="password.controls.currentPassword" required>
+                <mk-password-input inputId="currentPassword" formControlName="currentPassword" autocomplete="current-password" />
+              </mk-field>
+              <mk-field for="newPassword" [label]="'auth.newPassword' | t" [hint]="'auth.passwordRule' | t" [control]="password.controls.newPassword" patternKey="validation.PASSWORD_DIGIT" required>
+                <mk-password-input inputId="newPassword" formControlName="newPassword" autocomplete="new-password" />
+              </mk-field>
+              <mk-field for="confirmPassword" [label]="'auth.confirmPassword' | t" [control]="password.controls.confirm" required>
+                <mk-password-input inputId="confirmPassword" formControlName="confirm" autocomplete="new-password" />
+              </mk-field>
+              @if (passwordError()) {
+                <p class="form-error" role="alert"><mk-icon name="exclamation-circle" [size]="18" />{{ passwordError() }}</p>
+              }
+              <div class="actions">
+                <mk-submit-button [status]="passwordStatus()">{{ 'account.changePassword' | t }}</mk-submit-button>
+              </div>
+            </mk-form-section>
+          </form>
+        </mk-form-layout>
+      </mk-tab-panel>
+
+      <!-- Sessions -->
+      <mk-tab-panel value="sessions">
+        <div class="sessions mk-fade-in">
+          <div class="sessions-head">
+            <p class="mk-body-m mk-muted">{{ 'account.sessionsHint' | t }}</p>
+            <button type="button" class="mk-btn mk-btn--danger-text" (click)="signOutEverywhere()">
+              <mk-icon name="power-off" [size]="18" />{{ 'account.logoutAll' | t }}
+            </button>
+          </div>
+          <mk-state-switcher [state]="sessionsState()" [errorMessage]="sessionsError()" (retry)="loadSessions()">
+            <ng-template mkState="loading"><mk-skeleton-list [count]="3" [avatar]="true" [columns]="1" /></ng-template>
+            <ng-template mkState="content">
+              <ul class="session-list">
+                @for (s of sessions(); track s.id; let i = $index) {
+                  <li class="session mk-card mk-enter-item" [style.--mk-i]="i">
+                    <span class="device-icon"><mk-icon [name]="s.userAgent?.includes('Mobile') ? 'mobile' : 'desktop'" [size]="22" /></span>
+                    <div class="session-text">
+                      <div class="session-title">
+                        <span dir="auto">{{ s.deviceName || ('account.unknownDevice' | t) }}</span>
+                        @if (s.isCurrent) {
+                          <mk-badge tone="success">{{ 'account.thisDevice' | t }}</mk-badge>
+                        }
+                      </div>
+                      <div class="session-meta">
+                        @if (s.ipAddress) {
+                          <bdi dir="ltr">{{ s.ipAddress }}</bdi> ·
+                        }
+                        {{ 'account.lastSeen' | t }} <bdi>{{ s.lastSeenAt | mkDate: 'relative' }}</bdi>
+                      </div>
+                    </div>
+                    @if (!s.isCurrent) {
+                      <button type="button" class="mk-btn mk-btn--text mk-btn--sm" (click)="revoke(s)">{{ 'account.revoke' | t }}</button>
+                    }
+                  </li>
+                }
+              </ul>
+            </ng-template>
+          </mk-state-switcher>
+        </div>
+      </mk-tab-panel>
+  </mk-tabs>
+</mk-page>
+
+<mk-dialog [visible]="disabling()" (visibleChange)="disabling.set($event)" [header]="'account.disableTwoFactor' | t" width="26rem">
+  <form [formGroup]="disableForm" (ngSubmit)="disableTwoFactor()" class="dialog-form" novalidate>
+    <p class="mk-body-m mk-muted">{{ 'account.disableTwoFactorHint' | t }}</p>
+    <mk-field for="disablePassword" [label]="'account.currentPassword' | t" [control]="disableForm.controls.password" required>
+      <mk-password-input inputId="disablePassword" formControlName="password" autocomplete="current-password" />
+    </mk-field>
+    @if (disableError()) {
+      <p class="form-error" role="alert"><mk-icon name="exclamation-circle" [size]="18" />{{ disableError() }}</p>
+    }
+    <div class="actions">
+      <button type="button" class="mk-btn mk-btn--text" (click)="disabling.set(false)">{{ 'common.cancel' | t }}</button>
+      <mk-submit-button variant="danger" [status]="disableStatus()">{{ 'account.disableTwoFactor' | t }}</mk-submit-button>
+    </div>
+  </form>
+</mk-dialog>

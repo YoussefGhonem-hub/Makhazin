@@ -1,0 +1,181 @@
+// Fields (DESIGN §5): touch 14px radius, 14×16 padding, 1.2px outline border, 2px primary when
+// focused; desktop about 36px, 6px radius, 10×12 padding.
+//
+// `.mk-input` is a plain input or textarea (shared/ui/input.ts); `.mk-field-box` is the same box
+// around a composite control (select trigger, number input with steppers, date picker).
+.mk-input,
+.mk-field-box {
+  font: var(--mk-body);
+  inline-size: 100%;
+  min-inline-size: 0;
+  border: var(--mk-field-border) solid var(--mk-outline);
+  border-radius: var(--mk-field-radius);
+  background: var(--mk-field);
+  color: var(--mk-on-surface);
+  transition: border-color var(--mk-fast) var(--mk-ease-enter), box-shadow var(--mk-fast) var(--mk-ease-enter);
+
+  &:hover:not(:disabled, .is-disabled, :focus, :focus-within) {
+    border-color: var(--mk-on-surface-variant);
+  }
+}
+
+// The browser's own clear button on search boxes (ours is drawn where needed).
+input[type='search']::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.mk-input {
+  display: block;
+  padding: var(--mk-field-padding);
+  outline: none;
+
+  &::placeholder {
+    color: var(--mk-on-surface-variant);
+    opacity: 0.75;
+  }
+
+  &:focus {
+    border-color: var(--mk-primary);
+    box-shadow: inset 0 0 0 calc(2px - var(--mk-field-border)) var(--mk-primary);
+  }
+
+  &:disabled,
+  &[readonly] {
+    background: var(--mk-surface-container);
+    color: var(--mk-on-surface-variant);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.7;
+  }
+}
+
+textarea.mk-input {
+  resize: vertical;
+  min-block-size: calc(3lh + 2 * 12px);
+}
+
+.mk-field-box {
+  display: flex;
+  align-items: center;
+  min-block-size: calc(1lh + 2 * 14px + 2 * var(--mk-field-border));
+
+  &:focus-within {
+    border-color: var(--mk-primary);
+    box-shadow: inset 0 0 0 calc(2px - var(--mk-field-border)) var(--mk-primary);
+  }
+
+  &.is-disabled {
+    background: var(--mk-surface-container);
+    color: var(--mk-on-surface-variant);
+    opacity: 0.7;
+    cursor: default;
+  }
+
+  // The text part of a composite field: no box of its own.
+  .mk-field-box__input {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    padding: var(--mk-field-padding);
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    outline: none;
+    text-align: start;
+
+    &::placeholder {
+      color: var(--mk-on-surface-variant);
+      opacity: 0.75;
+    }
+  }
+
+  // Small icon buttons inside a field (clear, steppers, calendar).
+  .mk-field-box__action {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    inline-size: 36px;
+    block-size: 36px;
+    margin-inline-end: 4px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--mk-on-surface-variant);
+    cursor: pointer;
+
+    &:hover {
+      color: var(--mk-on-surface);
+      background: color-mix(in srgb, currentColor 8%, transparent);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--mk-primary);
+      outline-offset: -2px;
+    }
+  }
+}
+
+:root[data-density='desktop'] .mk-field-box {
+  min-block-size: calc(1lh + 2 * 10px + 2 * var(--mk-field-border));
+
+  .mk-field-box__action {
+    inline-size: 28px;
+    block-size: 28px;
+    border-radius: 4px;
+  }
+}
+
+// Invalid: after the user touched it (Angular's classes on the control or its host).
+.mk-input.ng-invalid.ng-touched,
+.mk-input[aria-invalid='true'],
+.ng-invalid.ng-touched > .mk-field-box,
+.mk-field-box.is-invalid {
+  border-color: var(--mk-error);
+
+  &:focus,
+  &:focus-within {
+    box-shadow: inset 0 0 0 calc(2px - var(--mk-field-border)) var(--mk-error);
+  }
+}
+
+// The field wrapper: label above, hint or error below (shared/ui/form/field.ts).
+.mk-field {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-inline-size: 0;
+
+  > label,
+  .mk-field__label {
+    font: var(--mk-label-l);
+    color: var(--mk-on-surface);
+  }
+
+  .mk-field__hint {
+    font: var(--mk-body-s);
+    color: var(--mk-on-surface-variant);
+  }
+
+  .mk-field__error {
+    font: var(--mk-body-s);
+    color: var(--mk-error);
+  }
+}
+
+.mk-check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 40px;
+  font: var(--mk-body);
+  cursor: pointer;
+}
+
+// A focus ring for custom controls (checkbox box, switch track, radio, option).
+@mixin focus-ring($offset: 2px) {
+  outline: 2px solid var(--mk-primary);
+  outline-offset: $offset;
+}
