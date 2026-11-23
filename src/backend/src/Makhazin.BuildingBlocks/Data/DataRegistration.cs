@@ -20,6 +20,7 @@ public static class DataRegistration
         services.AddScoped<TenantDatabase>();
         services.AddScoped<CatalogDatabase>();
         services.AddScoped<AuditingInterceptor>();
+        services.AddScoped<SetBasedWritesInterceptor>();
         services.AddScoped<IAuditLogger, AuditLogger>();
         services.AddSingleton<TenantMigrator>();
         services.AddSingleton<CatalogMigrator>();
@@ -32,7 +33,8 @@ public static class DataRegistration
         services.AddDbContext<TContext>((sp, options) =>
         {
             options.UseSqlServer(sp.GetRequiredService<TenantDatabase>().Connection, sql => sql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
-            options.AddInterceptors(sp.GetRequiredService<AuditingInterceptor>(), TenantConnectionGuard.Instance);
+            // The auditing interceptor first: the set-based writer takes rows only after their guards, timestamps and audit rows are made.
+            options.AddInterceptors(sp.GetRequiredService<AuditingInterceptor>(), TenantConnectionGuard.Instance, sp.GetRequiredService<SetBasedWritesInterceptor>());
         });
         services.AddSingleton(new TenantDbContextType(typeof(TContext), schema, order));
         return services;

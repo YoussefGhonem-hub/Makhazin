@@ -414,7 +414,7 @@ public sealed class ExportService(ListEngine lists, WorkspaceDbContext db, IAudi
             : (Excel(columns, result.Items, arabic), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"{key}-{stamp}.xlsx");
     }
 
-    private static byte[] Excel(IReadOnlyList<ListFieldDto> columns, IReadOnlyList<IReadOnlyDictionary<string, object?>> rows, bool arabic)
+    internal static byte[] Excel(IReadOnlyList<ListFieldDto> columns, IReadOnlyList<IReadOnlyDictionary<string, object?>> rows, bool arabic)
     {
         using var workbook = new XLWorkbook();
         var sheet = workbook.Worksheets.Add("Data");
@@ -464,7 +464,8 @@ public sealed class ExportService(ListEngine lists, WorkspaceDbContext db, IAudi
         return stream.ToArray();
     }
 
-    private static byte[] Pdf(IReadOnlyList<ListFieldDto> columns, IReadOnlyList<IReadOnlyDictionary<string, object?>> rows, bool arabic, string title) =>
+    internal static byte[] Pdf(IReadOnlyList<ListFieldDto> columns, IReadOnlyList<IReadOnlyDictionary<string, object?>> rows, bool arabic, string title,
+        string? subtitle = null) =>
         Document.Create(container => container.Page(page =>
         {
             page.Size(PageSizes.A4.Landscape());
@@ -475,7 +476,14 @@ public sealed class ExportService(ListEngine lists, WorkspaceDbContext db, IAudi
                 page.ContentFromRightToLeft();
             }
 
-            page.Header().PaddingBottom(8).Text(title).SemiBold().FontSize(14).FontColor("#0F4C45");
+            page.Header().PaddingBottom(8).Column(header =>
+            {
+                header.Item().Text(title).SemiBold().FontSize(14).FontColor("#0F4C45");
+                if (!string.IsNullOrWhiteSpace(subtitle))
+                {
+                    header.Item().Text(subtitle).FontSize(9).FontColor("#3F5F58");
+                }
+            });
             page.Content().Table(table =>
             {
                 table.ColumnsDefinition(d =>
@@ -516,4 +524,33 @@ public sealed class ExportService(ListEngine lists, WorkspaceDbContext db, IAudi
                 t.TotalPages();
             });
         })).GeneratePdf();
+}
+
+/// <summary>Exports a report a module computed itself (trial balance, ledgers...) with the list-export layout.</summary>
+internal sealed class TableExporter(WorkspaceDbContext db, IAuditLogger audit, IPermissionChecker permissions, ICurrentUser user) : ITableExporter
+{
+    public async Task<ExportedFile> ExportAsync(ExportTable table, string format, string language, CancellationToken ct = default)
+    {
+        if (format is not ("xlsx" or "pdf"))
+        {
+            throw ApiException.Validation("format", "UNSUPPORTED_FORMAT");
+        }
+
+        var arabic = language == "ar";
+        // A sensitive column the user may not see leaves the file completely (SPEC §4.1: screens, reports and exports alike).
+        var granted = user.IsSystem ? null : await permissions.GetAsync(ct);
+        var columns = table.Columns
+            .Where(c => c.SensitivePermission is null || granted is null || granted.Contains(c.SensitivePermission))
+            .Select(c => new ListFieldDto(c.Key, c.LabelAr, c.LabelEn, c.Type, false, false, false, false, false, null, false))
+            .ToList();
+        audit.Log(db, "Exported", "Report", table.Key, $"{format} {table.Rows.Count} rows");
+        await db.SaveChangesAsync(ct);
+
+        var stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture);
+        return format == "pdf"
+            ? new ExportedFile(ExportService.Pdf(columns, table.Rows, arabic, arabic ? table.TitleAr : table.TitleEn, arabic ? table.SubtitleAr : table.SubtitleEn),
+                "application/pdf", $"{table.Key}-{stamp}.pdf")
+            : new ExportedFile(ExportService.Excel(columns, table.Rows, arabic),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"{table.Key}-{stamp}.xlsx");
+    }
 }

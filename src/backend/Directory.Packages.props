@@ -29,6 +29,8 @@
     <PackageVersion Include="ClosedXML" Version="0.105.1" />
     <PackageVersion Include="QuestPDF" Version="2026.9.2" />
     <PackageVersion Include="Otp.NET" Version="1.4.1" />
+    <!-- The ZATCA QR code of Saudi tax invoices (P8), MIT licence. -->
+    <PackageVersion Include="QRCoder" Version="1.6.0" />
     <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />

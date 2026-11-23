@@ -46,6 +46,8 @@ public sealed class WorkspaceDbContext(DbContextOptions<WorkspaceDbContext> opti
             e.HasIndex(x => new { x.EntityType, x.EntityId });
             e.Property(x => x.ResponderName).HasMaxLength(120);
             e.Property(x => x.ResponseComment).HasMaxLength(1000);
+            e.Property(x => x.ResponderIp).HasMaxLength(64);
+            e.Property(x => x.ResponderUserAgent).HasMaxLength(512);
         });
 
         b.Entity<Notification>(e =>
@@ -82,6 +84,14 @@ public sealed class WorkspaceDbContext(DbContextOptions<WorkspaceDbContext> opti
                 new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<Dictionary<string, string>>(
                     (a, c) => System.Text.Json.JsonSerializer.Serialize(a, OutboxExtensions.Json) == System.Text.Json.JsonSerializer.Serialize(c, OutboxExtensions.Json),
                     v => v.Count, v => new Dictionary<string, string>(v)));
+            e.Property(x => x.Parameters).HasConversion(
+                    v => System.Text.Json.JsonSerializer.Serialize(v, OutboxExtensions.Json),
+                    v => System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(v, OutboxExtensions.Json) ?? new(),
+                    new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<Dictionary<string, string>>(
+                        (a, c) => System.Text.Json.JsonSerializer.Serialize(a, OutboxExtensions.Json) == System.Text.Json.JsonSerializer.Serialize(c, OutboxExtensions.Json),
+                        v => v.Count, v => new Dictionary<string, string>(v)))
+                .HasMaxLength(2000)
+                .HasDefaultValueSql("N'{}'");
         });
 
         b.Entity<ImportJobError>(e =>

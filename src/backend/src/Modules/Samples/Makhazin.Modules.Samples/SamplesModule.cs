@@ -40,5 +40,10 @@ public sealed class SamplesModule : IModule
         services.AddPermissions(
             new PermissionResource(Requests, ModuleKeys.Samples, "نماذج تجريبية", "Samples", "الطلبات التجريبية", "Sample requests", Permissions.AllDocumentActions),
             new PermissionResource(Fulfilments, ModuleKeys.Samples, "نماذج تجريبية", "Samples", "التنفيذ التجريبي", "Sample fulfilments", Permissions.AllDocumentActions));
+        // The demo module stands for a sales document and its delivery in the matrix.
+        services.AddResourceAreas(
+            ResourceArea.In(Requests, AccessArea.Sales),
+            ResourceArea.In(Fulfilments, AccessArea.Inventory),
+            ResourceArea.In(Fulfilments, AccessArea.Sales, AccessFacets.Delivery));
     }
 }

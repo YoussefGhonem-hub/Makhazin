@@ -35,10 +35,13 @@ public sealed class WorkspaceModule : IModule, IEndpointModule
         services.AddScoped<ICustomFields, CustomFieldService>();
         services.AddScoped<ListEngine>();
         services.AddScoped<ExportService>();
+        services.AddScoped<ITableExporter, TableExporter>();
         services.AddScoped<ImportService>();
+        services.AddScoped<IImportContext, ImportContext>();
         services.AddScoped<SearchService>();
         services.AddScoped<RecycleBinService>();
         services.AddScoped<PrintService>();
+        services.AddScoped<IPrintRenderer>(sp => sp.GetRequiredService<PrintService>());
         services.AddScoped<ShareLinkService>();
         services.AddScoped<ITenantSeeder, WorkspaceSeeder>();
         services.AddScoped<RecycleBinPurgeJob>();
@@ -51,6 +54,10 @@ public sealed class WorkspaceModule : IModule, IEndpointModule
                 [PermissionAction.View, PermissionAction.Create, PermissionAction.Edit]),
             new PermissionResource(Terminology, ModuleKeys.Workspace, "الإعدادات", "Settings", "المصطلحات", "Terminology",
                 [PermissionAction.View, PermissionAction.Edit]));
+        services.AddResourceAreas(
+            ResourceArea.In(PrintTemplates, AccessArea.Settings),
+            ResourceArea.In(CustomFields, AccessArea.Settings),
+            ResourceArea.In(Terminology, AccessArea.Settings));
         services.AddAlerts(new AlertDefinition(ShareLinkService.RespondedAlert, ModuleKeys.Workspace, "رد العميل على رابط مستند", "A customer answered a shared document",
             [NotificationChannel.InApp, NotificationChannel.Email]));
     }

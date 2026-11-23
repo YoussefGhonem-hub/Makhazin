@@ -27,12 +27,17 @@ public sealed record LinkedDocumentDto(Guid Id, string? Number, string DraftRefe
 
 public sealed record LinkGroupDto(string TypeKey, string NameAr, string NameEn, string Route, string Direction, int Count, IReadOnlyList<LinkedDocumentDto> Items);
 
+/// <param name="OnBehalfOfUserId">The approver a delegate decided for ("on behalf of").</param>
+/// <param name="EscalationReason">Why the step went to <paramref name="AssignedUserId"/>: overdue, inactive, no-approver, approval-limit, reassigned.</param>
 public sealed record ApprovalStepDto(int Order, StepStatus Status, Guid? ApproverUserId, string? ApproverUserName, Guid? ApproverRoleId, Guid? AssignedUserId,
-    string? AssignedUserName, DateTimeOffset? ActivatedAt, Guid? DecidedBy, string? DecidedByName, DateTimeOffset? DecidedAt, string? Comment, string? Channel);
+    string? AssignedUserName, DateTimeOffset? ActivatedAt, Guid? DecidedBy, string? DecidedByName, DateTimeOffset? DecidedAt, string? Comment, string? Channel,
+    Guid? OnBehalfOfUserId = null, string? OnBehalfOfName = null, string? EscalationReason = null);
 
+/// <param name="CanApprove">The current user may approve now (within their approval limit and the creator rule); <paramref name="CanDecide"/> also covers rejecting.</param>
+/// <param name="OnBehalfOfUserId">Set when the current user decides as the delegate of this approver.</param>
 public sealed record ApprovalRequestDto(Guid Id, string DocumentTypeKey, Guid DocumentId, string DocumentReference, decimal? Amount, string RuleNameAr, string RuleNameEn,
     ApprovalStatus Status, int CurrentStep, Guid RequestedBy, string? RequestedByName, DateTimeOffset RequestedAt, DateTimeOffset? CompletedAt,
-    bool CanDecide, IReadOnlyList<ApprovalStepDto> Steps);
+    bool CanDecide, IReadOnlyList<ApprovalStepDto> Steps, decimal? AmountBase = null, bool CanApprove = false, Guid? OnBehalfOfUserId = null);
 
 /// <summary>The generic lifecycle of every document type: <c>/api/documents/{type}/{id}/…</c>.</summary>
 [ApiController]
@@ -126,8 +131,11 @@ public sealed class DocumentTypesController(DocumentRegistry registry, IFeatureC
     }
 }
 
+/// <param name="OnBehalfOfUserId">The request waits for an approver the current user stands in for (temporary delegation).</param>
+/// <param name="CanApprove">False when the amount is above the user's approval limit or the creator rule stops them (they may still reject).</param>
 public sealed record InboxItemDto(Guid RequestId, string DocumentTypeKey, string TypeNameAr, string TypeNameEn, string Route, Guid DocumentId, string DocumentReference,
-    decimal? Amount, string RuleNameAr, string RuleNameEn, int Step, int StepCount, Guid RequestedBy, string? RequestedByName, DateTimeOffset RequestedAt, DateTimeOffset? WaitingSince);
+    decimal? Amount, string RuleNameAr, string RuleNameEn, int Step, int StepCount, Guid RequestedBy, string? RequestedByName, DateTimeOffset RequestedAt, DateTimeOffset? WaitingSince,
+    Guid? OnBehalfOfUserId = null, string? OnBehalfOfName = null, bool CanApprove = true);
 
 public sealed record ReassignRequest(Guid UserId);
 
@@ -141,17 +149,19 @@ public sealed class ApprovalQueries(ITenantUserDirectory users, ApprovalEngine e
 {
     public async Task<IReadOnlyList<ApprovalRequestDto>> ToDtosAsync(IReadOnlyList<ApprovalRequest> requests, CancellationToken ct)
     {
-        var ids = requests.SelectMany(r => r.Steps.SelectMany(s => new[] { s.ApproverUserId, s.AssignedUserId, s.DecidedBy }).Append(r.RequestedBy))
+        var ids = requests.SelectMany(r => r.Steps.SelectMany(s => new[] { s.ApproverUserId, s.AssignedUserId, s.DecidedBy, s.OnBehalfOfUserId }).Append(r.RequestedBy))
             .Where(i => i is not null).Select(i => i!.Value);
         var names = await users.DisplayNamesAsync(ids, ct);
         var list = new List<ApprovalRequestDto>();
         foreach (var r in requests)
         {
-            var canDecide = r.Status == ApprovalStatus.Pending && user.UserId is { } me && await engine.CanDecideAsync(r, me, ct);
+            var authority = r.Status == ApprovalStatus.Pending && user.UserId is { } me ? await engine.AuthorityAsync(r, me, ct) : ApprovalAuthority.None;
             list.Add(new ApprovalRequestDto(r.Id, r.DocumentTypeKey, r.DocumentId, r.DocumentReference, r.Amount, r.RuleNameAr, r.RuleNameEn, r.Status,
-                r.CurrentStep, r.RequestedBy, names.GetValueOrDefault(r.RequestedBy), r.RequestedAt, r.CompletedAt, canDecide,
+                r.CurrentStep, r.RequestedBy, names.GetValueOrDefault(r.RequestedBy), r.RequestedAt, r.CompletedAt, authority.CanDecide,
                 r.Steps.OrderBy(s => s.Order).Select(s => new ApprovalStepDto(s.Order, s.Status, s.ApproverUserId, Name(s.ApproverUserId), s.ApproverRoleId,
-                    s.AssignedUserId, Name(s.AssignedUserId), s.ActivatedAt, s.DecidedBy, Name(s.DecidedBy), s.DecidedAt, s.Comment, s.Channel)).ToList()));
+                    s.AssignedUserId, Name(s.AssignedUserId), s.ActivatedAt, s.DecidedBy, Name(s.DecidedBy), s.DecidedAt, s.Comment, s.Channel,
+                    s.OnBehalfOfUserId, Name(s.OnBehalfOfUserId), s.EscalationReason)).ToList(),
+                r.AmountBase, authority.CanApprove, authority.OnBehalfOf));
         }
 
         return list;
@@ -164,30 +174,85 @@ public sealed class ApprovalQueries(ITenantUserDirectory users, ApprovalEngine e
 [Route("api/approvals")]
 public sealed class ApprovalsController(CoreDbContext db, DocumentRegistry registry, ITenantUserDirectory users, ICurrentUser user, IDataScopeProvider scopes) : ControllerBase
 {
-    /// <summary>The approvals waiting for the current user: named, through a role, or assigned after escalation.</summary>
+    /// <summary>
+    /// The approvals waiting for the current user: named, through a role, assigned after escalation, or waiting for an approver the
+    /// user stands in for (an active delegation; those carry <c>onBehalfOfUserId</c>).
+    /// </summary>
     [HttpGet("inbox")]
     [TenantMember]
-    public async Task<IReadOnlyList<InboxItemDto>> Inbox(CancellationToken ct)
+    public async Task<IReadOnlyList<InboxItemDto>> Inbox([FromServices] ApprovalEngine engine, [FromServices] TimeProvider time, CancellationToken ct)
     {
         var me = user.RequireUserId();
-        var roles = await users.RoleIdsOfAsync(me, ct);
+        var now = time.GetUtcNow();
+        var delegations = await db.ApprovalDelegations.AsNoTracking()
+            .Where(d => d.ToUserId == me && d.RevokedAt == null && d.StartsAt <= now && d.EndsAt > now).ToListAsync(ct);
         var scope = await scopes.GetAsync(ct);
-        var rows = await (from s in db.ApprovalSteps.AsNoTracking()
-                          join r in db.ApprovalRequests.AsNoTracking() on s.RequestId equals r.Id
-                          where s.Status == StepStatus.Pending && r.Status == ApprovalStatus.Pending && s.Order == r.CurrentStep
-                                && (s.AssignedUserId == me
-                                    || (s.AssignedUserId == null && (s.ApproverUserId == me || (s.ApproverRoleId != null && roles.Contains(s.ApproverRoleId.Value)))))
-                                && (r.AllowSelfApproval || r.RequestedBy != me)
-                          orderby s.ActivatedAt
-                          select new { r, s.ActivatedAt, StepCount = db.ApprovalSteps.Count(x => x.RequestId == r.Id) }).ToListAsync(ct);
-        var names = await users.DisplayNamesAsync(rows.Select(x => x.r.RequestedBy), ct);
-        return rows.Where(x => scope.Allows(x.r.BranchId) && registry.IsDocument(x.r.DocumentTypeKey))
-            .Select(x =>
+        var items = new List<(ApprovalRequest Request, DateTimeOffset? Since, int Steps)>();
+        foreach (var identity in delegations.Select(d => d.FromUserId).Prepend(me).Distinct())
+        {
+            var roles = await users.RoleIdsOfAsync(identity, ct);
+            var rows = await (from s in db.ApprovalSteps.AsNoTracking()
+                              join r in db.ApprovalRequests.AsNoTracking() on s.RequestId equals r.Id
+                              where s.Status == StepStatus.Pending && r.Status == ApprovalStatus.Pending && s.Order == r.CurrentStep
+                                    && (s.AssignedUserId == identity
+                                        || (s.AssignedUserId == null && (s.ApproverUserId == identity || (s.ApproverRoleId != null && roles.Contains(s.ApproverRoleId.Value)))))
+                              orderby s.ActivatedAt
+                              select new { r, s.ActivatedAt, StepCount = db.ApprovalSteps.Count(x => x.RequestId == r.Id) }).ToListAsync(ct);
+            items.AddRange(rows.Where(x => items.All(i => i.Request.Id != x.r.Id)).Select(x => (x.r, x.ActivatedAt, x.StepCount)));
+        }
+
+        var names = await users.DisplayNamesAsync(items.Select(x => x.Request.RequestedBy).Concat(delegations.Select(d => d.FromUserId)), ct);
+        var inbox = new List<InboxItemDto>();
+        foreach (var (r, since, stepCount) in items.OrderBy(i => i.Since))
+        {
+            if (!registry.IsDocument(r.DocumentTypeKey))
             {
-                var t = registry.Get(x.r.DocumentTypeKey);
-                return new InboxItemDto(x.r.Id, t.Key, t.NameAr, t.NameEn, t.Route, x.r.DocumentId, x.r.DocumentReference, x.r.Amount, x.r.RuleNameAr, x.r.RuleNameEn,
-                    x.r.CurrentStep, x.StepCount, x.r.RequestedBy, names.GetValueOrDefault(x.r.RequestedBy), x.r.RequestedAt, x.ActivatedAt);
-            }).ToList();
+                continue;
+            }
+
+            var full = await db.ApprovalRequests.AsNoTracking().Include(x => x.Steps).FirstAsync(x => x.Id == r.Id, ct);
+            var authority = await engine.AuthorityAsync(full, me, ct);
+            var inScope = scope.Allows(r.BranchId)
+                          || (authority.OnBehalfOf is { } principal && await users.CanAccessBranchAsync(principal, r.BranchId, ct));
+            if (!authority.CanDecide || !inScope)
+            {
+                continue;
+            }
+
+            var t = registry.Get(r.DocumentTypeKey);
+            inbox.Add(new InboxItemDto(r.Id, t.Key, t.NameAr, t.NameEn, t.Route, r.DocumentId, r.DocumentReference, r.Amount, r.RuleNameAr, r.RuleNameEn,
+                r.CurrentStep, stepCount, r.RequestedBy, names.GetValueOrDefault(r.RequestedBy), r.RequestedAt, since,
+                authority.OnBehalfOf, authority.OnBehalfOf is { } on ? names.GetValueOrDefault(on) : null, authority.CanApprove));
+        }
+
+        return inbox;
+    }
+
+    /// <summary>
+    /// Temporary delegations (SPEC §4.1): those the current user gave or received, or (with <c>all=true</c> and the approval rules
+    /// view permission) every delegation of the tenant.
+    /// </summary>
+    [HttpGet("delegations")]
+    [TenantMember]
+    public async Task<IReadOnlyList<DelegationDto>> Delegations([FromServices] DelegationService delegations, [FromQuery] bool all = false, CancellationToken ct = default) =>
+        await delegations.ListAsync(all, ct);
+
+    /// <summary>
+    /// Hands the approvals of <c>fromUserId</c> (the current user when omitted; another user needs the approval rules edit permission)
+    /// to <c>toUserId</c> between <c>startsAt</c> and <c>endsAt</c>, for every document type or one. It ends by itself; the delegate is
+    /// told about the requests already waiting.
+    /// </summary>
+    [HttpPost("delegations")]
+    [TenantMember]
+    public Task<DelegationDto> Delegate(CreateDelegationRequest request, [FromServices] DelegationService delegations, CancellationToken ct) =>
+        delegations.CreateAsync(request, ct);
+
+    [HttpPost("delegations/{id:guid}/revoke")]
+    [TenantMember]
+    public async Task<IActionResult> RevokeDelegation(Guid id, [FromServices] DelegationService delegations, CancellationToken ct)
+    {
+        await delegations.RevokeAsync(id, ct);
+        return NoContent();
     }
 
     /// <summary>Hands the current step to another user (an admin action, audited).</summary>
@@ -205,6 +270,7 @@ public sealed class ApprovalsController(CoreDbContext db, DocumentRegistry regis
 
         var step = ApprovalEngine.CurrentStep(approval);
         step.AssignedUserId = request.UserId;
+        step.EscalationReason = "reassigned";
         timeline.Add(approval.DocumentTypeKey, approval.DocumentId, ActivityKind.Approval, null, new { reassignedTo = request.UserId, step = step.Order });
         await db.SaveChangesAsync(ct);
         await engine.NotifyApproversAsync(approval, registry.Get(approval.DocumentTypeKey), ct);

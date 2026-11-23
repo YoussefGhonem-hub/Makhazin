@@ -93,6 +93,11 @@ public sealed class ShareLink : Entity
     public DateTimeOffset? RespondedAt { get; set; }
     public string? ResponderName { get; set; }
     public string? ResponseComment { get; set; }
+
+    /// <summary>The address and browser the response came from (SPEC §7: who, when and from where a quotation was accepted).</summary>
+    public string? ResponderIp { get; set; }
+
+    public string? ResponderUserAgent { get; set; }
 }
 
 /// <summary>One in-app notification. Texts are built by the frontend from the alert key and parameters.</summary>
@@ -140,6 +145,9 @@ public sealed class ImportJob : Entity
 
     /// <summary>Column key to the header it is read from.</summary>
     public Dictionary<string, string> Mapping { get; set; } = [];
+
+    /// <summary>The definition's upload parameters (for example a bank statement's bank account).</summary>
+    public Dictionary<string, string> Parameters { get; set; } = [];
     public int TotalRows { get; set; }
     public int ErrorRows { get; set; }
     public int ImportedRows { get; set; }

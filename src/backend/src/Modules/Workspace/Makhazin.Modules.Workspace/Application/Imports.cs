@@ -13,16 +13,25 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Makhazin.Modules.Workspace.Application;
 
-public sealed record ImportDefinitionDto(string Key, string ModuleKey, string NameAr, string NameEn, IReadOnlyList<ImportColumn> Columns);
+public sealed record ImportDefinitionDto(string Key, string ModuleKey, string NameAr, string NameEn, IReadOnlyList<ImportColumn> Columns,
+    IReadOnlyList<ImportParameter> Parameters);
 
 public sealed record ImportJobDto(Guid Id, string DefinitionKey, string FileName, ImportStatus Status, IReadOnlyList<string> Headers,
-    IReadOnlyDictionary<string, string> Mapping, int TotalRows, int ErrorRows, int ImportedRows, DateTimeOffset CreatedAt, DateTimeOffset? CompletedAt);
+    IReadOnlyDictionary<string, string> Mapping, int TotalRows, int ErrorRows, int ImportedRows, DateTimeOffset CreatedAt, DateTimeOffset? CompletedAt,
+    IReadOnlyDictionary<string, string> Parameters);
 
 public sealed record ImportValidationDto(ImportJobDto Job, IReadOnlyList<ImportRowError> Errors, IReadOnlyList<IReadOnlyDictionary<string, string?>> Preview);
 
+/// <summary>The upload's parameter values for the definition being validated or imported (scoped).</summary>
+internal sealed class ImportContext : IImportContext
+{
+    public IReadOnlyDictionary<string, string> Parameters { get; set; } = new Dictionary<string, string>();
+}
+
 /// <summary>
-/// The Excel import flow (SPEC §4.6): template, upload, column mapping (suggested from the headers in
-/// Arabic or English), validation with a per-row error report, then an all-or-nothing import.
+/// The import flow (SPEC §4.6): template, upload of an Excel or CSV file (with the definition's parameters), column
+/// mapping (suggested from the headers in Arabic or English), validation with a per-row error report, then an
+/// all-or-nothing import.
 /// </summary>
 public sealed class ImportService(
     WorkspaceDbContext db,
@@ -35,17 +44,24 @@ public sealed class ImportService(
     TenantDatabase database,
     IAuditLogger audit,
     IServiceProvider services,
+    IImportContext importContext,
     TimeProvider time)
 {
     public const int MaxRows = 10_000;
     public const long MaxBytes = 10 * 1024 * 1024;
+
+    private enum FileFormat
+    {
+        Excel,
+        Csv,
+    }
 
     public async Task<IReadOnlyList<ImportDefinitionDto>> ListAsync(CancellationToken ct)
     {
         var granted = await permissions.GetAsync(ct);
         var enabled = await features.EnabledModulesAsync(ct);
         return definitions.Where(d => granted.Contains(d.Permission) && enabled.Contains(d.ModuleKey))
-            .Select(d => new ImportDefinitionDto(d.Key, d.ModuleKey, d.NameAr, d.NameEn, d.Columns)).ToList();
+            .Select(d => new ImportDefinitionDto(d.Key, d.ModuleKey, d.NameAr, d.NameEn, d.Columns, d.Parameters)).ToList();
     }
 
     public async Task<byte[]> TemplateAsync(string key, string language, CancellationToken ct)
@@ -92,27 +108,31 @@ public sealed class ImportService(
         return stream.ToArray();
     }
 
-    public async Task<ImportJobDto> UploadAsync(string key, string fileName, Stream content, long length, CancellationToken ct)
+    public Task<ImportJobDto> UploadAsync(string key, string fileName, Stream content, long length, CancellationToken ct) =>
+        UploadAsync(key, fileName, content, length, null, ct);
+
+    /// <summary>Stores an Excel (.xlsx) or CSV (.csv) file with the definition's parameters, and suggests the column mapping.</summary>
+    public async Task<ImportJobDto> UploadAsync(string key, string fileName, Stream content, long length, IReadOnlyDictionary<string, string>? parameters,
+        CancellationToken ct)
     {
         var definition = await DefinitionAsync(key, ct);
-        if (length is <= 0 or > MaxBytes || !fileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
+        if (length is <= 0 or > MaxBytes || FormatOf(fileName) is not { } format)
         {
             throw ApiException.BadRequest("INVALID_IMPORT_FILE");
         }
 
+        var values = CheckParameters(definition, parameters);
         using var buffer = new MemoryStream();
         await content.CopyToAsync(buffer, ct);
         List<string> headers;
         try
         {
             buffer.Position = 0;
-            using var workbook = new XLWorkbook(buffer);
-            var sheet = workbook.Worksheets.First();
-            headers = sheet.Row(1).CellsUsed().Select(c => c.GetFormattedString().Trim()).Where(h => h.Length > 0).ToList();
+            headers = ReadHeaders(buffer, format);
         }
         catch (Exception e) when (e is not ApiException)
         {
-            throw ApiException.BadRequest("INVALID_IMPORT_FILE");
+            throw ApiException.BadRequest("INVALID_IMPORT_FILE", e is FormatException ? e.Message : null);
         }
 
         buffer.Position = 0;
@@ -123,6 +143,7 @@ public sealed class ImportService(
             StorageKey = await files.SaveAsync(tenant.Tenant.Id, "imports", fileName, buffer, ct),
             Headers = headers,
             Mapping = SuggestMapping(definition, headers),
+            Parameters = values,
             CreatedBy = user.UserId,
             CreatedAt = time.GetUtcNow(),
         };
@@ -180,6 +201,7 @@ public sealed class ImportService(
 
         var imported = await database.InTransactionAsync(async () =>
         {
+            SetParameters(job);
             var count = await definition.ImportAsync(rows, services, ct);
             job.Status = ImportStatus.Completed;
             job.ImportedRows = count;
@@ -193,18 +215,15 @@ public sealed class ImportService(
         return ToDto(job) with { ImportedRows = imported };
     }
 
-    /// <summary>The uploaded rows with an Errors column, for fixing in Excel.</summary>
+    /// <summary>The uploaded rows with an Errors column, for fixing in Excel (a CSV file comes back as a workbook).</summary>
     public async Task<byte[]> ErrorReportAsync(Guid jobId, string language, CancellationToken ct)
     {
         var job = await JobAsync(jobId, ct);
         var errors = await db.ImportJobErrors.AsNoTracking().Where(e => e.JobId == jobId).ToListAsync(ct);
-        await using var source = await files.OpenReadAsync(job.StorageKey, ct);
-        using var buffer = new MemoryStream();
-        await source.CopyToAsync(buffer, ct);
-        buffer.Position = 0;
-        using var workbook = new XLWorkbook(buffer);
+        var bytes = await ReadFileAsync(job, ct);
+        using var workbook = FormatOf(job.FileName) == FileFormat.Csv ? CsvWorkbook(bytes) : new XLWorkbook(new MemoryStream(bytes));
         var sheet = workbook.Worksheets.First();
-        var errorColumn = job.Headers.Count + 1;
+        var errorColumn = Math.Max(job.Headers.Count, sheet.Row(1).LastCellUsed()?.Address.ColumnNumber ?? 0) + 1;
         sheet.Cell(1, errorColumn).Value = language == "ar" ? "الأخطاء" : "Errors";
         sheet.Cell(1, errorColumn).Style.Font.Bold = true;
         foreach (var group in errors.GroupBy(e => e.RowNumber))
@@ -217,6 +236,94 @@ public sealed class ImportService(
         using var output = new MemoryStream();
         workbook.SaveAs(output);
         return output.ToArray();
+    }
+
+    private static FileFormat? FormatOf(string fileName) =>
+        fileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase) ? FileFormat.Excel
+        : fileName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase) ? FileFormat.Csv
+        : null;
+
+    private void SetParameters(ImportJob job)
+    {
+        if (importContext is ImportContext context)
+        {
+            context.Parameters = job.Parameters;
+        }
+    }
+
+    /// <summary>Required parameters must be given; unknown ones are dropped; numbers and dates are checked like cells.</summary>
+    private static Dictionary<string, string> CheckParameters(IImportDefinition definition, IReadOnlyDictionary<string, string>? given)
+    {
+        var values = new Dictionary<string, string>();
+        var errors = new Dictionary<string, string[]>();
+        foreach (var parameter in definition.Parameters)
+        {
+            var raw = given is not null && given.TryGetValue(parameter.Key, out var v) ? ImportValues.FromText(v, parameter.Type) : null;
+            if (raw is null)
+            {
+                if (parameter.Required)
+                {
+                    errors[parameter.Key] = ["REQUIRED"];
+                }
+
+                continue;
+            }
+
+            var probe = new ImportRow(0, new Dictionary<string, string?> { [parameter.Key] = raw });
+            var ok = parameter.Type switch
+            {
+                ImportColumnType.Number => probe.Number(parameter.Key) is not null,
+                ImportColumnType.Date => probe.Date(parameter.Key) is not null,
+                ImportColumnType.Boolean => probe.Boolean(parameter.Key) is not null,
+                _ => raw.Length <= parameter.MaxLength,
+            };
+            if (!ok)
+            {
+                errors[parameter.Key] = [parameter.Type == ImportColumnType.Text ? "TOO_LONG" : "INVALID_VALUE"];
+                continue;
+            }
+
+            values[parameter.Key] = raw;
+        }
+
+        return errors.Count > 0 ? throw ApiException.Validation(errors) : values;
+    }
+
+    private static List<string> ReadHeaders(MemoryStream buffer, FileFormat format)
+    {
+        if (format == FileFormat.Csv)
+        {
+            var table = CsvReader.Parse(buffer.ToArray());
+            return table.Records.Count == 0 ? [] : table.Records[0].Select(h => h.Trim()).Where(h => h.Length > 0).Distinct().ToList();
+        }
+
+        using var workbook = new XLWorkbook(buffer);
+        var sheet = workbook.Worksheets.First();
+        return sheet.Row(1).CellsUsed().Select(c => c.GetFormattedString().Trim()).Where(h => h.Length > 0).ToList();
+    }
+
+    private static XLWorkbook CsvWorkbook(byte[] bytes)
+    {
+        var workbook = new XLWorkbook();
+        var sheet = workbook.Worksheets.Add("Data");
+        var records = CsvReader.Parse(bytes).Records;
+        for (var r = 0; r < records.Count; r++)
+        {
+            for (var c = 0; c < records[r].Length; c++)
+            {
+                sheet.Cell(r + 1, c + 1).Value = records[r][c];
+            }
+        }
+
+        return workbook;
+    }
+
+    private async Task<byte[]> ReadFileAsync(ImportJob job, CancellationToken ct)
+    {
+        await using var source = await files.OpenReadAsync(job.StorageKey, ct);
+        using var buffer = new MemoryStream();
+        await source.CopyToAsync(buffer, ct);
+        return buffer.ToArray();
     }
 
     private async Task<(List<ImportRow> Rows, List<ImportRowError> Errors)> ReadAndCheckAsync(ImportJob job, IImportDefinition definition, CancellationToken ct)
@@ -232,42 +339,71 @@ public sealed class ImportService(
             return ([], errors);
         }
 
-        await using var source = await files.OpenReadAsync(job.StorageKey, ct);
-        using var buffer = new MemoryStream();
-        await source.CopyToAsync(buffer, ct);
-        buffer.Position = 0;
-        using var workbook = new XLWorkbook(buffer);
-        var sheet = workbook.Worksheets.First();
-        var headerIndex = sheet.Row(1).CellsUsed().ToDictionary(c => c.GetFormattedString().Trim(), c => c.Address.ColumnNumber);
+        var bytes = await ReadFileAsync(job, ct);
         var rows = new List<ImportRow>();
-        foreach (var row in sheet.RowsUsed().Where(r => r.RowNumber() > 1))
+
+        // Adds one data row; false once the row limit is reached.
+        bool Add(int rowNumber, Func<int, ImportColumnType, string?> read, IReadOnlyDictionary<string, int> headerIndex)
         {
             if (rows.Count >= MaxRows)
             {
-                errors.Add(new ImportRowError(row.RowNumber(), null, "TOO_MANY_ROWS"));
-                break;
+                errors.Add(new ImportRowError(rowNumber, null, "TOO_MANY_ROWS"));
+                return false;
             }
 
             var values = new Dictionary<string, string?>();
             foreach (var column in definition.Columns)
             {
-                if (!job.Mapping.TryGetValue(column.Key, out var header) || !headerIndex.TryGetValue(header, out var index))
+                if (job.Mapping.TryGetValue(column.Key, out var header) && headerIndex.TryGetValue(header, out var index))
                 {
-                    continue;
+                    values[column.Key] = read(index, column.Type);
                 }
-
-                var cell = row.Cell(index);
-                values[column.Key] = Read(cell, column.Type);
             }
 
             if (values.Values.All(string.IsNullOrWhiteSpace))
             {
-                continue;
+                return true;
             }
 
-            var importRow = new ImportRow(row.RowNumber(), values);
+            var importRow = new ImportRow(rowNumber, values);
             errors.AddRange(TypeCheck(importRow, definition.Columns));
             rows.Add(importRow);
+            return true;
+        }
+
+        if (FormatOf(job.FileName) == FileFormat.Csv)
+        {
+            var records = CsvReader.Parse(bytes).Records;
+            var headerIndex = new Dictionary<string, int>();
+            for (var i = 0; records.Count > 0 && i < records[0].Length; i++)
+            {
+                if (records[0][i].Trim() is { Length: > 0 } name)
+                {
+                    headerIndex.TryAdd(name, i);
+                }
+            }
+
+            for (var r = 1; r < records.Count; r++)
+            {
+                var record = records[r];
+                if (!Add(r + 1, (index, type) => index < record.Length ? ImportValues.FromText(record[index], type) : null, headerIndex))
+                {
+                    break;
+                }
+            }
+        }
+        else
+        {
+            using var workbook = new XLWorkbook(new MemoryStream(bytes));
+            var sheet = workbook.Worksheets.First();
+            var headerIndex = sheet.Row(1).CellsUsed().ToDictionary(c => c.GetFormattedString().Trim(), c => c.Address.ColumnNumber);
+            foreach (var row in sheet.RowsUsed().Where(r => r.RowNumber() > 1))
+            {
+                if (!Add(row.RowNumber(), (index, type) => Read(row.Cell(index), type), headerIndex))
+                {
+                    break;
+                }
+            }
         }
 
         if (rows.Count == 0)
@@ -279,6 +415,7 @@ public sealed class ImportService(
         var clean = rows.Where(r => !typeErrorRows.Contains(r.RowNumber)).ToList();
         if (clean.Count > 0)
         {
+            SetParameters(job);
             errors.AddRange(await definition.ValidateAsync(clean, services, ct));
         }
 
@@ -364,5 +501,5 @@ public sealed class ImportService(
         await db.ImportJobs.FirstOrDefaultAsync(j => j.Id == id && j.CreatedBy == user.UserId, ct) ?? throw ApiException.NotFound();
 
     private static ImportJobDto ToDto(ImportJob j) => new(j.Id, j.DefinitionKey, j.FileName, j.Status, j.Headers, j.Mapping, j.TotalRows, j.ErrorRows,
-        j.ImportedRows, j.CreatedAt, j.CompletedAt);
+        j.ImportedRows, j.CreatedAt, j.CompletedAt, j.Parameters);
 }

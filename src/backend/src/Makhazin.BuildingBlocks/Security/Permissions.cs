@@ -23,6 +23,10 @@ public enum PermissionAction
 /// One row of the permission matrix: a screen or resource with the actions it supports.
 /// Its permission keys are <c>{Key}.{action}</c>, for example <c>org.branches.create</c>.
 /// </summary>
+/// <param name="OwnerOnly">
+/// Only the account owner holds it (SPEC §4.1: subscription and billing, managing the owners, support access): no other role
+/// may include it, and the General Manager's "everything" leaves it out.
+/// </param>
 public sealed record PermissionResource(
     string Key,
     string ModuleKey,
@@ -30,13 +34,15 @@ public sealed record PermissionResource(
     string GroupEn,
     string NameAr,
     string NameEn,
-    IReadOnlyList<PermissionAction> Actions)
+    IReadOnlyList<PermissionAction> Actions,
+    bool OwnerOnly = false)
 {
     public string KeyFor(PermissionAction action) => Permissions.Key(Key, action);
 }
 
 /// <summary>A permission outside the matrix (SPEC §4.1 sensitive permissions), such as <c>sensitive.viewCost</c>.</summary>
-public sealed record SensitivePermission(string Key, string ModuleKey, string NameAr, string NameEn);
+/// <param name="ReadOnly">It only shows something (view cost, view balances): read-only holders (support, the auditor) may have it.</param>
+public sealed record SensitivePermission(string Key, string ModuleKey, string NameAr, string NameEn, bool ReadOnly = false, bool OwnerOnly = false);
 
 public static class Permissions
 {
@@ -45,6 +51,9 @@ public static class Permissions
     public static readonly PermissionAction[] Crud = [PermissionAction.View, PermissionAction.Create, PermissionAction.Edit, PermissionAction.Export];
 
     public static readonly PermissionAction[] AllDocumentActions = Enum.GetValues<PermissionAction>();
+
+    /// <summary>The actions that only read: a read-only session (support by default) or role (the auditor) has no others.</summary>
+    public static readonly PermissionAction[] ReadActions = [PermissionAction.View, PermissionAction.Print, PermissionAction.Export];
 
     /// <summary>The sensitive permissions of SPEC §4.1. Modules that use them check these keys.</summary>
     public static class Sensitive
@@ -55,6 +64,22 @@ public static class Permissions
         public const string SellNegativeStock = "sensitive.sellNegativeStock";
         public const string ExceedCreditLimit = "sensitive.exceedCreditLimit";
         public const string PostClosedPeriod = "sensitive.postClosedPeriod";
+
+        /// <summary>Purchase prices (a vendor's last price, purchase documents' prices). Hidden like cost, in screens, reports and exports.</summary>
+        public const string ViewPurchasePrice = "sensitive.viewPurchasePrice";
+
+        /// <summary>Margins and profit (price minus cost). Hidden like cost, in screens, reports and exports.</summary>
+        public const string ViewMargin = "sensitive.viewMargin";
+    }
+
+    /// <summary>
+    /// The account owner's own permissions (SPEC §4.1) that have no screen yet. The phase that builds them registers them,
+    /// owner-only: inviting the external accountant (P16) and asking for a data restore (SPEC §4.9).
+    /// </summary>
+    public static class Owner
+    {
+        public const string InviteExternalAccountant = "owner.externalAccountant";
+        public const string RequestDataRestore = "owner.dataRestore";
     }
 
     public static IServiceCollection AddPermissions(this IServiceCollection services, params PermissionResource[] resources)
@@ -82,6 +107,9 @@ public static class Permissions
 public sealed class PermissionCatalog
 {
     private readonly Dictionary<string, string> _moduleByKey = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _ownerOnly = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _readOnly = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _sensitive = new(StringComparer.Ordinal);
 
     public PermissionCatalog(IEnumerable<PermissionResource> resources, IEnumerable<SensitivePermission> sensitive)
     {
@@ -91,14 +119,36 @@ public sealed class PermissionCatalog
         {
             foreach (var action in resource.Actions)
             {
-                _moduleByKey[resource.KeyFor(action)] = resource.ModuleKey;
+                var key = resource.KeyFor(action);
+                _moduleByKey[key] = resource.ModuleKey;
+                if (resource.OwnerOnly)
+                {
+                    _ownerOnly.Add(key);
+                }
+
+                if (Permissions.ReadActions.Contains(action))
+                {
+                    _readOnly.Add(key);
+                }
             }
         }
 
         foreach (var permission in Sensitive)
         {
             _moduleByKey[permission.Key] = permission.ModuleKey;
+            _sensitive.Add(permission.Key);
+            if (permission.OwnerOnly)
+            {
+                _ownerOnly.Add(permission.Key);
+            }
+
+            if (permission.ReadOnly)
+            {
+                _readOnly.Add(permission.Key);
+            }
         }
+
+        AllExceptOwnerOnly = _moduleByKey.Keys.Where(k => !_ownerOnly.Contains(k)).ToHashSet(StringComparer.Ordinal);
     }
 
     public IReadOnlyList<PermissionResource> Resources { get; }
@@ -106,7 +156,22 @@ public sealed class PermissionCatalog
 
     public IEnumerable<string> AllKeys => _moduleByKey.Keys;
 
+    /// <summary>What the General Manager's "everything" covers.</summary>
+    public IReadOnlySet<string> AllExceptOwnerOnly { get; }
+
+    /// <summary>Permissions only the account owner holds.</summary>
+    public IReadOnlySet<string> OwnerOnlyKeys => _ownerOnly;
+
+    /// <summary>Permissions that only read (view, print, export, and the "view" sensitive permissions).</summary>
+    public IReadOnlySet<string> ReadOnlyKeys => _readOnly;
+
     public bool Exists(string key) => _moduleByKey.ContainsKey(key);
+
+    public bool IsOwnerOnly(string key) => _ownerOnly.Contains(key);
+
+    public bool IsReadOnly(string key) => _readOnly.Contains(key);
+
+    public bool IsSensitive(string key) => _sensitive.Contains(key);
 
     public string? ModuleOf(string key) => _moduleByKey.GetValueOrDefault(key);
 }
@@ -160,6 +225,58 @@ public sealed class PlatformAdminAttribute : AuthorizeAttribute
     public PlatformAdminAttribute() => Policy = PolicyName;
 }
 
+/// <summary>
+/// Makhazin staff holding one of the platform roles (P1, SPEC §4.1), for example
+/// <c>[PlatformRole(PlatformRoles.Admin, PlatformRoles.Billing)]</c>. Platform accounts are separate from tenant users.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+public sealed class PlatformRoleAttribute : AuthorizeAttribute
+{
+    public const string Prefix = "platform-role:";
+
+    public PlatformRoleAttribute(params string[] roles) => Policy = Prefix + string.Join(',', roles);
+}
+
+/// <summary>The roles of Makhazin's own staff (SPEC §4.1 "أدوار المنصة"). Two-factor sign-in is mandatory for all of them.</summary>
+public static class PlatformRoles
+{
+    /// <summary>Tenants, subscriptions, plans and prices, activation and suspension, global settings. Enters a tenant only through a support grant.</summary>
+    public const string Admin = "admin";
+
+    /// <summary>Enters a tenant with the owner's consent, for a set period, read-only unless the owner allowed changes; every action is logged.</summary>
+    public const string Support = "support";
+
+    /// <summary>Subscription invoices, collection and refunds; no access to tenant data.</summary>
+    public const string Billing = "billing";
+
+    /// <summary>Accounting firms and resellers (P16): sees only counts and subscription status.</summary>
+    public const string Partners = "partners";
+
+    public static readonly string[] All = [Admin, Support, Billing, Partners];
+}
+
+public sealed class PlatformRoleRequirement(IReadOnlyList<string> roles) : IAuthorizationRequirement
+{
+    public IReadOnlyList<string> Roles { get; } = roles;
+}
+
+public sealed class PlatformRoleHandler(ICurrentUser user) : AuthorizationHandler<PlatformRoleRequirement>
+{
+    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, PlatformRoleRequirement requirement)
+    {
+        if (requirement.Roles.Any(user.PlatformRoles.Contains))
+        {
+            context.Succeed(requirement);
+        }
+        else
+        {
+            context.Fail(new CodedFailure(this, ErrorCodes.Forbidden));
+        }
+
+        return Task.CompletedTask;
+    }
+}
+
 public sealed class PermissionRequirement(string permissionKey) : IAuthorizationRequirement
 {
     public string PermissionKey { get; } = permissionKey;
@@ -184,6 +301,14 @@ public sealed class PermissionPolicyProvider(IOptions<AuthorizationOptions> opti
             return new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
                 .AddRequirements(new TenantMemberRequirement(), new PermissionRequirement(policyName[HasPermissionAttribute.Prefix.Length..]))
+                .Build();
+        }
+
+        if (policyName.StartsWith(PlatformRoleAttribute.Prefix, StringComparison.Ordinal))
+        {
+            return new AuthorizationPolicyBuilder()
+                .RequireAuthenticatedUser()
+                .AddRequirements(new PlatformRoleRequirement(policyName[PlatformRoleAttribute.Prefix.Length..].Split(',', StringSplitOptions.RemoveEmptyEntries)))
                 .Build();
         }
 

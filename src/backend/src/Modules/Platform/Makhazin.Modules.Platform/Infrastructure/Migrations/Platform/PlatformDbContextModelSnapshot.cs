@@ -281,6 +281,9 @@ namespace Makhazin.Modules.Platform.Infrastructure.Migrations.Platform
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("AllowChanges")
+                        .HasColumnType("bit");
+
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("datetimeoffset");
 

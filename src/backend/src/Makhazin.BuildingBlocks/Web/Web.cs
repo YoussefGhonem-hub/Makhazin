@@ -193,7 +193,7 @@ public sealed class TenantResolutionMiddleware(RequestDelegate next)
 
             if (tenant.Status is TenantStatus.Suspended or TenantStatus.Closed or TenantStatus.Failed
                 && endpoint?.Metadata.GetMetadata<AllowSuspendedTenantAttribute>() is null
-                && !user.IsPlatformAdmin)
+                && !user.IsPlatformAdmin && !user.IsSupport)
             {
                 await Problems.WriteAsync(http, 403, ErrorCodes.TenantSuspended, details: new { status = tenant.Status.ToString() });
                 return;
@@ -233,6 +233,8 @@ public static class WebRegistration
         services.AddScoped<IAuthorizationHandler, PermissionHandler>();
         services.AddScoped<IAuthorizationHandler, TenantMemberHandler>();
         services.AddScoped<IAuthorizationHandler, PlatformAdminHandler>();
+        services.AddScoped<IAuthorizationHandler, PlatformRoleHandler>();
+        services.AddSingleton<DefaultGrantResolver>();
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, CodedAuthorizationResultHandler>();
         services.AddExceptionHandler<ApiExceptionHandler>();
         services.AddProblemDetails();

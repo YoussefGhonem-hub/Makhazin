@@ -1,9 +1,11 @@
 using System.Security.Cryptography;
 using System.Text;
+using Makhazin.BuildingBlocks.Data;
 using Makhazin.BuildingBlocks.Infrastructure;
 using Makhazin.BuildingBlocks.Security;
 using Makhazin.BuildingBlocks.Tenancy;
 using Makhazin.Modules.Core.Contracts;
+using Makhazin.Modules.Workspace.Contracts;
 using Makhazin.Modules.Workspace.Domain;
 using Makhazin.Modules.Workspace.Infrastructure;
 using Makhazin.SharedKernel;
@@ -14,7 +16,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Makhazin.Modules.Workspace.Application;
 
 public sealed record ShareLinkDto(Guid Id, string EntityType, Guid EntityId, ShareLinkPurpose Purpose, DateTimeOffset ExpiresAt, DateTimeOffset CreatedAt,
-    DateTimeOffset? RevokedAt, int ViewCount, ShareResponse? Response, DateTimeOffset? RespondedAt, string? ResponderName, string? ResponseComment, string? Url);
+    DateTimeOffset? RevokedAt, int ViewCount, ShareResponse? Response, DateTimeOffset? RespondedAt, string? ResponderName, string? ResponseComment, string? Url,
+    string? ResponderIp = null);
 
 public sealed record PublicShareDto(string TenantName, string TypeNameAr, string TypeNameEn, string Number, DateOnly DocumentDate, decimal? Amount,
     DocumentStatus Status, ShareLinkPurpose Purpose, DateTimeOffset ExpiresAt, ShareResponse? Response, DateTimeOffset? RespondedAt);
@@ -32,7 +35,10 @@ public sealed class ShareLinkService(
     ITenantContext tenant,
     ICurrentUser user,
     IConfiguration configuration,
-    TimeProvider time)
+    TimeProvider time,
+    TenantDatabase database,
+    IRequestInfo request,
+    IEnumerable<IShareLinkResponseHandler> handlers)
 {
     public const string RespondedAlert = "workspace.share.responded";
 
@@ -108,18 +114,31 @@ public sealed class ShareLinkService(
             throw ApiException.Conflict("ALREADY_RESPONDED");
         }
 
-        link.Response = accept ? ShareResponse.Accepted : ShareResponse.Rejected;
-        link.RespondedAt = time.GetUtcNow();
-        link.ResponderName = name.Trim();
-        link.ResponseComment = comment?.Trim();
-        await db.SaveChangesAsync(ct);
+        // The document's module hears the response in the same transaction (P12: an expired quotation is refused, an accepted one recorded).
+        await database.InTransactionAsync(async () =>
+        {
+            link.Response = accept ? ShareResponse.Accepted : ShareResponse.Rejected;
+            link.RespondedAt = time.GetUtcNow();
+            link.ResponderName = name.Trim();
+            link.ResponseComment = comment?.Trim();
+            link.ResponderIp = Limit(request.IpAddress, 64);
+            link.ResponderUserAgent = Limit(request.UserAgent, 512);
+            var response = new ShareLinkResponse(link.Id, link.EntityType, link.EntityId, accept, link.ResponderName, link.ResponseComment, link.ResponderIp,
+                link.ResponderUserAgent, link.RespondedAt.Value);
+            foreach (var handler in handlers.Where(h => h.Handles(link.EntityType)))
+            {
+                await handler.OnRespondedAsync(response, ct);
+            }
+
+            await db.SaveChangesAsync(ct);
+        }, ct);
         await activity.AddAsync(link.EntityType, link.EntityId, accept ? "share:accepted" : "share:rejected",
-            new { linkId = link.Id, by = link.ResponderName, comment = link.ResponseComment }, ct);
+            new { linkId = link.Id, by = link.ResponderName, comment = link.ResponseComment, ip = link.ResponderIp }, ct);
         if (link.CreatedBy is { } creator)
         {
             var type = print.Type(link.EntityType);
             await notifications.SendAsync(new NotificationRequest([creator], RespondedAlert,
-                new Dictionary<string, string> { ["decision"] = accept ? "accepted" : "rejected", ["by"] = link.ResponderName, ["typeAr"] = type.NameAr, ["typeEn"] = type.NameEn },
+                new Dictionary<string, string> { ["decision"] = accept ? "accepted" : "rejected", ["by"] = link.ResponderName ?? name.Trim(), ["typeAr"] = type.NameAr, ["typeEn"] = type.NameEn },
                 type.Route.Replace("{id}", link.EntityId.ToString()), link.EntityType, link.EntityId.ToString()), ct);
         }
     }
@@ -145,8 +164,10 @@ public sealed class ShareLinkService(
 
     private string PublicUrl => (configuration["App:PublicUrl"] ?? "http://localhost:4200").TrimEnd('/');
 
+    private static string? Limit(string? value, int max) => value is null ? null : value.Length > max ? value[..max] : value;
+
     private static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
     private static ShareLinkDto ToDto(ShareLink l, string? url) => new(l.Id, l.EntityType, l.EntityId, l.Purpose, l.ExpiresAt, l.CreatedAt, l.RevokedAt, l.ViewCount,
-        l.Response, l.RespondedAt, l.ResponderName, l.ResponseComment, url);
+        l.Response, l.RespondedAt, l.ResponderName, l.ResponseComment, url, l.ResponderIp);
 }

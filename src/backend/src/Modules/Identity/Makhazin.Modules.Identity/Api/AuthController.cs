@@ -14,7 +14,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Makhazin.Modules.Identity.Api;
 
-public sealed record LoginRequest(string Login, string Password, string? Tenant = null, string? DeviceName = null);
+/// <param name="DeviceKey">The key a trusted device received at registration (or the <c>X-Device-Key</c> header): required for users held to trusted devices.</param>
+public sealed record LoginRequest(string Login, string Password, string? Tenant = null, string? DeviceName = null, string? DeviceKey = null);
 
 public sealed class LoginRequestValidator : AbstractValidator<LoginRequest>
 {
@@ -35,9 +36,9 @@ public sealed record ConfirmTwoFactorRequest(string Code, string? Challenge = nu
 
 public sealed record PasswordRequest(string Password);
 
-public sealed record RefreshRequest(string RefreshToken);
+public sealed record RefreshRequest(string RefreshToken, string? DeviceKey = null);
 
-public sealed record SwitchTenantRequest(Guid? TenantId);
+public sealed record SwitchTenantRequest(Guid? TenantId, string? DeviceKey = null);
 
 public sealed record ForgotPasswordRequest(string Email);
 
@@ -68,14 +69,17 @@ public sealed record SessionDto(Guid Id, Guid? TenantId, string? DeviceName, str
 
 [ApiController]
 [Route("api/auth")]
-public sealed class AuthController(LoginService login, TokenService tokens, ICurrentUser user) : ControllerBase
+public sealed class AuthController(LoginService login, TokenService tokens, TrustedDeviceGuard devices, ICurrentUser user) : ControllerBase
 {
     /// <summary>Signs in with email or mobile number and password. May ask for a 2FA code or setup next.</summary>
     [HttpPost("login")]
     [AllowAnonymous]
     [EnableRateLimiting("auth")]
     public Task<LoginResult> Login(LoginRequest request, CancellationToken ct) =>
-        login.LoginAsync(request.Login, request.Password, request.Tenant, request.DeviceName, ct);
+        login.LoginAsync(request.Login, request.Password, request.Tenant, request.DeviceName, ct, request.DeviceKey ?? DeviceKeyHeader);
+
+    /// <summary>A trusted device may send its key in a header instead of the body.</summary>
+    private string? DeviceKeyHeader => Request.Headers["X-Device-Key"].ToString() is { Length: > 0 } key ? key : null;
 
     [HttpPost("2fa/verify")]
     [AllowAnonymous]
@@ -113,7 +117,7 @@ public sealed class AuthController(LoginService login, TokenService tokens, ICur
 
     [HttpPost("refresh")]
     [AllowAnonymous]
-    public Task<AuthTokens> Refresh(RefreshRequest request, CancellationToken ct) => tokens.RefreshAsync(request.RefreshToken, ct);
+    public Task<AuthTokens> Refresh(RefreshRequest request, CancellationToken ct) => tokens.RefreshAsync(request.RefreshToken, ct, request.DeviceKey ?? DeviceKeyHeader);
 
     [HttpPost("logout")]
     public async Task<IActionResult> Logout([FromServices] IdentityDbContext db, CancellationToken ct)
@@ -139,6 +143,7 @@ public sealed class AuthController(LoginService login, TokenService tokens, ICur
         [FromServices] UserManager<User> users, [FromServices] ITenantStore tenants, CancellationToken ct)
     {
         var userId = user.RequireUserId();
+        Guid? trustedDevice = null;
         if (request.TenantId is { } tenantId)
         {
             var membership = await db.Memberships.AsNoTracking().FirstOrDefaultAsync(m => m.UserId == userId && m.TenantId == tenantId, ct)
@@ -158,9 +163,11 @@ public sealed class AuthController(LoginService login, TokenService tokens, ICur
             {
                 throw ApiException.Conflict(IdentityErrorCodes.TwoFactorSetupRequired);
             }
+
+            trustedDevice = await devices.CheckAsync(userId, tenantId, request.DeviceKey ?? DeviceKeyHeader, null, ct);
         }
 
-        return await tokens.SwitchTenantAsync(user.SessionId ?? throw ApiException.Unauthorized(), request.TenantId, ct);
+        return await tokens.SwitchTenantAsync(user.SessionId ?? throw ApiException.Unauthorized(), request.TenantId, ct, trustedDevice);
     }
 
     [HttpPost("password/forgot")]

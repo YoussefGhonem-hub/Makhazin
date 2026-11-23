@@ -5,6 +5,7 @@ using Makhazin.Modules.Identity.Contracts;
 using Makhazin.Modules.Organization.Contracts;
 using Makhazin.Modules.Samples.Domain;
 using Makhazin.Modules.Samples.Infrastructure;
+using Makhazin.Modules.Workspace.Contracts;
 using Makhazin.SharedKernel;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +19,8 @@ public sealed record SampleLineDto(
     decimal UnitPrice,
     decimal DiscountPercent,
     [property: SensitiveField(Permissions.Sensitive.ViewCost)] decimal? UnitCost,
-    decimal LineTotal);
+    decimal LineTotal,
+    [property: SensitiveField(Permissions.Sensitive.ViewMargin)] decimal? Margin = null);
 
 public sealed record SampleRequestDto(
     Guid Id,
@@ -38,7 +40,8 @@ public sealed record SampleRequestDto(
     Guid? ReversedById,
     string? CancellationReason,
     IReadOnlyList<SampleLineDto> Lines,
-    string RowVersion);
+    string RowVersion,
+    [property: SensitiveField(Permissions.Sensitive.ViewMargin)] decimal? TotalMargin = null);
 
 public sealed record SaveSampleLine(string Description, decimal Quantity, decimal UnitPrice, decimal DiscountPercent, decimal UnitCost);
 
@@ -186,10 +189,42 @@ public sealed class SampleRequestsController(SamplesDbContext db, IDocumentNumbe
         document.Recalculate();
     }
 
+    /// <summary>
+    /// The lines as Excel or PDF. Cost and margin are sensitive columns: the exporter leaves them out for users without "view cost"
+    /// and "view margin", exactly as the JSON does (SPEC §4.1: screens, reports and exports).
+    /// </summary>
+    [HttpGet("{id:guid}/lines/export")]
+    [HasPermission(SamplesModule.Requests, PermissionAction.Export)]
+    public async Task<IActionResult> ExportLines(Guid id, [FromServices] ITableExporter exporter, [FromQuery] string format = "xlsx", [FromQuery] string lang = "ar",
+        CancellationToken ct = default)
+    {
+        var document = await FindAsync(id, tracking: false, ct);
+        var table = new ExportTable("samples.requestLines", "سطور الطلب", "Request lines",
+        [
+            new ExportColumn("description", "البيان", "Description"),
+            new ExportColumn("quantity", "الكمية", "Quantity", ListFieldType.Number),
+            new ExportColumn("unitPrice", "السعر", "Unit price", ListFieldType.Money),
+            new ExportColumn("unitCost", "التكلفة", "Unit cost", ListFieldType.Money, Permissions.Sensitive.ViewCost),
+            new ExportColumn("lineTotal", "الإجمالي", "Total", ListFieldType.Money),
+            new ExportColumn("margin", "هامش الربح", "Margin", ListFieldType.Money, Permissions.Sensitive.ViewMargin),
+        ],
+        document.Lines.OrderBy(l => l.LineNo).Select(l => (IReadOnlyDictionary<string, object?>)new Dictionary<string, object?>
+        {
+            ["description"] = l.Description, ["quantity"] = l.Quantity, ["unitPrice"] = l.UnitPrice, ["unitCost"] = l.UnitCost, ["lineTotal"] = l.LineTotal,
+            ["margin"] = Margin(l),
+        }).ToList(), document.DisplayNumber, document.DisplayNumber);
+        var file = await exporter.ExportAsync(table, format, lang, ct);
+        return File(file.Content, file.ContentType, file.FileName);
+    }
+
+    /// <summary>Price after discount minus cost: hidden without <c>sensitive.viewMargin</c>.</summary>
+    internal static decimal Margin(SampleRequestLine l) => l.LineTotal - Math.Round(l.Quantity * l.UnitCost, 2, MidpointRounding.AwayFromZero);
+
     internal static SampleRequestDto ToDto(SampleRequest r) => new(r.Id, r.TypeKey, r.Number, r.DraftReference, r.Status, r.DocumentDate, r.CompanyId, r.BranchId,
         r.CurrencyCode, r.PartnerName, r.Reference, r.Notes, r.TotalAmount, r.ReversalOfId, r.ReversedById, r.CancellationReason,
-        r.Lines.OrderBy(l => l.LineNo).Select(l => new SampleLineDto(l.Id, l.Description, l.Quantity, l.UnitPrice, l.DiscountPercent, l.UnitCost, l.LineTotal)).ToList(),
-        Convert.ToBase64String(r.RowVersion));
+        r.Lines.OrderBy(l => l.LineNo).Select(l => new SampleLineDto(l.Id, l.Description, l.Quantity, l.UnitPrice, l.DiscountPercent, l.UnitCost, l.LineTotal, Margin(l)))
+            .ToList(),
+        Convert.ToBase64String(r.RowVersion), r.Lines.Sum(Margin));
 }
 
 public sealed record FulfilmentLineDto(Guid Id, Guid? SourceLineId, string Description, decimal Quantity);

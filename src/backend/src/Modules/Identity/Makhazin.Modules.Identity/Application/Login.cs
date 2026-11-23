@@ -34,7 +34,7 @@ public sealed record TwoFactorSetup(string SharedKey, string AuthenticatorUri);
 
 public sealed record TwoFactorEnabled(IReadOnlyList<string> RecoveryCodes, AuthTokens? Tokens);
 
-internal sealed record Challenge(Guid UserId, Guid? TenantId, string? DeviceName, string Purpose);
+internal sealed record Challenge(Guid UserId, Guid? TenantId, string? DeviceName, string Purpose, Guid? TrustedDeviceId = null);
 
 /// <summary>
 /// Sign-in (P2): password with lockout, then two-factor when the user has it or their role demands
@@ -49,8 +49,8 @@ public sealed class LoginService(
     ITenantScopeFactory tenantScopes,
     IEmailSender email,
     IAuditLogger audit,
-    IConfiguration configuration,
-    TimeProvider time)
+    TrustedDeviceGuard devices,
+    IConfiguration configuration)
 {
     public const string AuthenticatorMethod = "authenticator";
     public const string EmailMethod = "email";
@@ -62,7 +62,8 @@ public sealed class LoginService(
 
     private bool EnforceTwoFactor => configuration.GetValue("Identity:EnforceTwoFactorForAdmins", true);
 
-    public async Task<LoginResult> LoginAsync(string login, string password, string? tenantHint, string? deviceName, CancellationToken ct)
+    /// <param name="deviceKey">The trusted device's key (cashier device restriction); checked before any 2FA step.</param>
+    public async Task<LoginResult> LoginAsync(string login, string password, string? tenantHint, string? deviceName, CancellationToken ct, string? deviceKey = null)
     {
         var user = await FindByLoginAsync(login, ct);
         if (user is null)
@@ -95,7 +96,21 @@ public sealed class LoginService(
 
         await users.ResetAccessFailedCountAsync(user);
         var tenantId = await ChooseTenantAsync(user, tenantHint, ct);
-        return await ContinueAsync(user, tenantId, deviceName, ct);
+        Guid? trustedDevice = null;
+        if (tenantId is { } chosen)
+        {
+            try
+            {
+                trustedDevice = await devices.CheckAsync(user.Id, chosen, deviceKey, null, ct);
+            }
+            catch (ApiException e) when (e.Code == IdentityErrorCodes.DeviceNotTrusted)
+            {
+                await AuditAsync(user.Id, "SignInRefusedDevice", chosen.ToString(), ct);
+                throw;
+            }
+        }
+
+        return await ContinueAsync(user, tenantId, deviceName, ct, trustedDevice);
     }
 
     public async Task<LoginResult> VerifyTwoFactorAsync(string challengeToken, string method, string code, CancellationToken ct)
@@ -123,7 +138,7 @@ public sealed class LoginService(
         }
 
         await users.ResetAccessFailedCountAsync(user);
-        return await SignInAsync(user, challenge.TenantId, challenge.DeviceName, ct);
+        return await SignInAsync(user, challenge.TenantId, challenge.DeviceName, ct, challenge.TrustedDeviceId);
     }
 
     public async Task SendEmailCodeAsync(string challengeToken, CancellationToken ct)
@@ -165,7 +180,7 @@ public sealed class LoginService(
         if (signedInUserId is null && challengeToken is not null)
         {
             var challenge = Read(challengeToken, SetupPurpose);
-            issued = (await SignInAsync(user, challenge.TenantId, challenge.DeviceName, ct)).Tokens;
+            issued = (await SignInAsync(user, challenge.TenantId, challenge.DeviceName, ct, challenge.TrustedDeviceId)).Tokens;
         }
 
         return new TwoFactorEnabled(recovery, issued);
@@ -239,7 +254,8 @@ public sealed class LoginService(
             return false;
         }
 
-        if (user.IsPlatformAdmin)
+        // P1: every platform staff account (admin, support, billing, partners) uses two-factor sign-in.
+        if (user.IsPlatformStaff)
         {
             return true;
         }
@@ -257,25 +273,26 @@ public sealed class LoginService(
                       select a).AnyAsync(ct);
     }
 
-    internal async Task<LoginResult> ContinueAsync(User user, Guid? tenantId, string? deviceName, CancellationToken ct)
+    internal async Task<LoginResult> ContinueAsync(User user, Guid? tenantId, string? deviceName, CancellationToken ct, Guid? trustedDeviceId = null)
     {
         if (user.TwoFactorEnabled)
         {
             var methods = new List<string> { AuthenticatorMethod, EmailMethod, RecoveryMethod };
-            return new LoginResult(LoginStatus.TwoFactorRequired, Challenge: Protect(new Challenge(user.Id, tenantId, deviceName, SignInPurpose)), Methods: methods);
+            return new LoginResult(LoginStatus.TwoFactorRequired,
+                Challenge: Protect(new Challenge(user.Id, tenantId, deviceName, SignInPurpose, trustedDeviceId)), Methods: methods);
         }
 
         if (await IsTwoFactorMandatoryAsync(user, tenantId, ct))
         {
-            return new LoginResult(LoginStatus.TwoFactorSetupRequired, Challenge: Protect(new Challenge(user.Id, tenantId, deviceName, SetupPurpose)));
+            return new LoginResult(LoginStatus.TwoFactorSetupRequired, Challenge: Protect(new Challenge(user.Id, tenantId, deviceName, SetupPurpose, trustedDeviceId)));
         }
 
-        return await SignInAsync(user, tenantId, deviceName, ct);
+        return await SignInAsync(user, tenantId, deviceName, ct, trustedDeviceId);
     }
 
-    private async Task<LoginResult> SignInAsync(User user, Guid? tenantId, string? deviceName, CancellationToken ct)
+    private async Task<LoginResult> SignInAsync(User user, Guid? tenantId, string? deviceName, CancellationToken ct, Guid? trustedDeviceId = null)
     {
-        var issued = await tokens.IssueAsync(user.Id, tenantId, new SessionRequest(deviceName), ct);
+        var issued = await tokens.IssueAsync(user.Id, tenantId, new SessionRequest(deviceName, TrustedDeviceId: trustedDeviceId), ct);
         await AuditAsync(user.Id, "SignIn", tenantId?.ToString(), ct);
         return new LoginResult(LoginStatus.Ok, issued);
     }

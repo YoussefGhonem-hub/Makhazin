@@ -6,7 +6,7 @@ namespace Makhazin.Api;
 /// One-off commands run with <c>dotnet run --project src/Makhazin.Api -- &lt;command&gt;</c>:
 /// <list type="bullet">
 /// <item><c>migrate</c>: applies catalog migrations, seeds plans and upgrades every tenant database.</item>
-/// <item><c>seed-platform-admin &lt;email&gt; [--name "First Last"] [--reset]</c>: creates a platform administrator and prints a one-time password.</item>
+/// <item><c>seed-platform-admin &lt;email&gt; [--name "First Last"] [--roles admin,support,billing,partners] [--reset]</c>: creates a platform staff account (an administrator by default) and prints a one-time password.</item>
 /// </list>
 /// </summary>
 internal static class Commands
@@ -28,7 +28,7 @@ internal static class Commands
             case "seed-platform-admin":
                 if (args.Length < 2)
                 {
-                    Console.Error.WriteLine("Usage: seed-platform-admin <email> [--name \"First Last\"] [--reset]");
+                    Console.Error.WriteLine("Usage: seed-platform-admin <email> [--name \"First Last\"] [--roles admin,support,billing,partners] [--reset]");
                     Environment.ExitCode = 1;
                     return true;
                 }
@@ -40,7 +40,8 @@ internal static class Commands
                     var seeder = scope.ServiceProvider.GetRequiredService<PlatformAdminSeeder>();
                     try
                     {
-                        var (created, password) = await seeder.SeedAsync(args[1], name, args.Contains("--reset"));
+                        var roles = ValueOf(args, "--roles")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                        var (created, password) = await seeder.SeedAsync(args[1], name, args.Contains("--reset"), roles);
                         Console.WriteLine(created ? $"Created platform admin {args[1]}." : $"Reset platform admin {args[1]}.");
                         Console.WriteLine($"Temporary password (shown once): {password}");
                         Console.WriteLine("The first sign-in asks for a new password and two-factor setup.");

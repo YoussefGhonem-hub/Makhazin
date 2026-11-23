@@ -24,6 +24,38 @@
     <Project Path="src/Modules/Workspace/Makhazin.Modules.Workspace/Makhazin.Modules.Workspace.csproj" />
     <Project Path="src/Modules/Workspace/Makhazin.Modules.Workspace.Contracts/Makhazin.Modules.Workspace.Contracts.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Accounting/">
+    <Project Path="src/Modules/Accounting/Makhazin.Modules.Accounting/Makhazin.Modules.Accounting.csproj" />
+    <Project Path="src/Modules/Accounting/Makhazin.Modules.Accounting.Contracts/Makhazin.Modules.Accounting.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Partners/">
+    <Project Path="src/Modules/Partners/Makhazin.Modules.Partners/Makhazin.Modules.Partners.csproj" />
+    <Project Path="src/Modules/Partners/Makhazin.Modules.Partners.Contracts/Makhazin.Modules.Partners.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Treasury/">
+    <Project Path="src/Modules/Treasury/Makhazin.Modules.Treasury/Makhazin.Modules.Treasury.csproj" />
+    <Project Path="src/Modules/Treasury/Makhazin.Modules.Treasury.Contracts/Makhazin.Modules.Treasury.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Tax/">
+    <Project Path="src/Modules/Tax/Makhazin.Modules.Tax/Makhazin.Modules.Tax.csproj" />
+    <Project Path="src/Modules/Tax/Makhazin.Modules.Tax.Contracts/Makhazin.Modules.Tax.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Inventory/">
+    <Project Path="src/Modules/Inventory/Makhazin.Modules.Inventory/Makhazin.Modules.Inventory.csproj" />
+    <Project Path="src/Modules/Inventory/Makhazin.Modules.Inventory.Contracts/Makhazin.Modules.Inventory.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Purchasing/">
+    <Project Path="src/Modules/Purchasing/Makhazin.Modules.Purchasing/Makhazin.Modules.Purchasing.csproj" />
+    <Project Path="src/Modules/Purchasing/Makhazin.Modules.Purchasing.Contracts/Makhazin.Modules.Purchasing.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Sales/">
+    <Project Path="src/Modules/Sales/Makhazin.Modules.Sales/Makhazin.Modules.Sales.csproj" />
+    <Project Path="src/Modules/Sales/Makhazin.Modules.Sales.Contracts/Makhazin.Modules.Sales.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Pos/">
+    <Project Path="src/Modules/Pos/Makhazin.Modules.Pos/Makhazin.Modules.Pos.csproj" />
+    <Project Path="src/Modules/Pos/Makhazin.Modules.Pos.Contracts/Makhazin.Modules.Pos.Contracts.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Samples/">
     <Project Path="src/Modules/Samples/Makhazin.Modules.Samples/Makhazin.Modules.Samples.csproj" />
   </Folder>

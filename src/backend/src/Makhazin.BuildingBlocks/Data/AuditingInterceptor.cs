@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Reflection;
 using System.Text.Json;
 using Makhazin.BuildingBlocks.Security;
@@ -6,6 +7,7 @@ using Makhazin.SharedKernel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace Makhazin.BuildingBlocks.Data;
 
@@ -23,7 +25,9 @@ public interface ISaveChangesGuard
 /// 1. guards (<see cref="ISaveChangesGuard"/>);
 /// 2. soft delete: a deleted <see cref="ISoftDeletable"/> row is kept and stamped instead;
 /// 3. timestamps (<see cref="IHasTimestamps"/>);
-/// 4. one <see cref="AuditEntry"/> per changed entity, saved in the same transaction (SPEC §4.2).
+/// 4. one <see cref="AuditEntry"/> per changed entity, saved in the same transaction (SPEC §4.2). When a save inside a transaction (a
+///    posting) makes many of them, they are written right after the save, with those logged by <see cref="IAuditLogger"/>, in one
+///    statement whose text never changes (<see cref="SetBasedSql"/>); a failed save writes none of them and gives the logged rows back.
 /// </summary>
 public sealed class AuditingInterceptor(
     ICurrentUser currentUser,
@@ -37,7 +41,15 @@ public sealed class AuditingInterceptor(
         "PasswordHash", "SecurityStamp", "ConcurrencyStamp", "TokenHash", "Secret", "AuthenticatorKey", "RecoveryCodes",
     };
 
+    private static readonly ConcurrentDictionary<Type, bool> NotAudited = new();
+    private static readonly ConcurrentDictionary<IProperty, bool> Masked = new();
+
     private readonly ISaveChangesGuard[] _guards = guards.ToArray();
+
+    /// <summary>Audit rows waiting for their save to succeed, and the rows <see cref="IAuditLogger"/> had added to the context.</summary>
+    private sealed record Pending(List<AuditEntry> Rows, List<AuditEntry> Logged);
+
+    private readonly Dictionary<DbContext, Pending> _pending = new(ReferenceEqualityComparer.Instance);
 
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
@@ -52,6 +64,34 @@ public sealed class AuditingInterceptor(
         return ValueTask.FromResult(result);
     }
 
+    public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
+    {
+        WriteAsync(eventData.Context, async: false, CancellationToken.None).AsTask().GetAwaiter().GetResult();
+        return result;
+    }
+
+    public override async ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
+    {
+        await WriteAsync(eventData.Context, async: true, cancellationToken);
+        return result;
+    }
+
+    public override void SaveChangesFailed(DbContextErrorEventData eventData) => Discard(eventData.Context);
+
+    public override Task SaveChangesFailedAsync(DbContextErrorEventData eventData, CancellationToken cancellationToken = default)
+    {
+        Discard(eventData.Context);
+        return Task.CompletedTask;
+    }
+
+    public override void SaveChangesCanceled(DbContextEventData eventData) => Discard(eventData.Context);
+
+    public override Task SaveChangesCanceledAsync(DbContextEventData eventData, CancellationToken cancellationToken = default)
+    {
+        Discard(eventData.Context);
+        return Task.CompletedTask;
+    }
+
     private void Process(DbContext? context)
     {
         if (context is null)
@@ -59,10 +99,12 @@ public sealed class AuditingInterceptor(
             return;
         }
 
+        // A save that failed before EF saw it (a guard refused it) leaves nothing behind.
+        Discard(context);
         context.ChangeTracker.DetectChanges();
         var now = time.GetUtcNow();
         var userId = currentUser.UserId;
-        var auditMapped = context.Model.FindEntityType(typeof(AuditEntry)) is not null;
+        var auditType = context.Model.FindEntityType(typeof(AuditEntry));
         var hardDelete = context is ModuleDbContext { HardDeleteMode: true };
         var audits = new List<AuditEntry>();
 
@@ -113,7 +155,7 @@ public sealed class AuditingInterceptor(
                 }
             }
 
-            if (!auditMapped || entry.Metadata.IsOwned() || entry.Metadata.ClrType.GetCustomAttribute<NotAuditedAttribute>() is not null)
+            if (auditType is null || entry.Metadata.IsOwned() || IsNotAudited(entry.Metadata.ClrType))
             {
                 continue;
             }
@@ -135,11 +177,51 @@ public sealed class AuditingInterceptor(
             });
         }
 
+        if (audits.Count >= SetBasedSql.MinRows && auditType is not null && context.Database.CurrentTransaction is not null
+            && SetBasedSql.Describe(auditType, skipIdentityKey: true) is not null)
+        {
+            // The rows logged before the save first, then the save's own: the order EF would have inserted them in.
+            var logged = context.ChangeTracker.Entries<AuditEntry>().Where(e => e.State == EntityState.Added).ToList();
+            foreach (var e in logged)
+            {
+                e.State = EntityState.Detached;
+            }
+
+            _pending[context] = new Pending(logged.Select(e => e.Entity).Concat(audits).ToList(), logged.Select(e => e.Entity).ToList());
+            return;
+        }
+
         if (audits.Count > 0)
         {
             context.Set<AuditEntry>().AddRange(audits);
         }
     }
+
+    private async ValueTask WriteAsync(DbContext? context, bool async, CancellationToken ct)
+    {
+        if (context is null || !_pending.Remove(context, out var pending))
+        {
+            return;
+        }
+
+        var table = SetBasedSql.Describe(context.Model.FindEntityType(typeof(AuditEntry))!, skipIdentityKey: true)!;
+        var json = SetBasedSql.Json(pending.Rows, table.Columns, static (row, p) => p.GetGetter().GetClrValue(row));
+        await SetBasedSql.ExecuteAsync(context, SetBasedSql.Insert(table), json, returnsCount: false, async, ct);
+    }
+
+    private void Discard(DbContext? context)
+    {
+        if (context is not null && _pending.Remove(context, out var pending))
+        {
+            // The save may be tried again: the logged rows go back with it, its own rows are made anew.
+            context.Set<AuditEntry>().AddRange(pending.Logged);
+        }
+    }
+
+    private static bool IsNotAudited(Type type) => NotAudited.GetOrAdd(type, static t => t.GetCustomAttribute<NotAuditedAttribute>() is not null);
+
+    private static bool IsMasked(IProperty property) =>
+        Masked.GetOrAdd(property, static p => MaskedNames.Contains(p.Name) || p.PropertyInfo?.GetCustomAttribute<AuditMaskAttribute>() is not null);
 
     private static string KeyOf(EntityEntry entry) =>
         string.Join(",", entry.Properties.Where(p => p.Metadata.IsPrimaryKey()).Select(p => p.CurrentValue?.ToString()));
@@ -155,8 +237,7 @@ public sealed class AuditingInterceptor(
                 continue;
             }
 
-            var masked = MaskedNames.Contains(meta.Name)
-                         || meta.PropertyInfo?.GetCustomAttribute<AuditMaskAttribute>() is not null;
+            var masked = IsMasked(meta);
             switch (entry.State)
             {
                 case EntityState.Added:

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Makhazin.Modules.Treasury.Contracts</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Makhazin.SharedKernel\Makhazin.SharedKernel.csproj" />
+    <!-- The treasury contract builds journal lines (Accounting), names partners and settles their items (Partners), and reports
+         voucher statuses (Core). Contracts may use other contracts, never modules (ADR 0004, ADR 0008). -->
+    <ProjectReference Include="..\..\Accounting\Makhazin.Modules.Accounting.Contracts\Makhazin.Modules.Accounting.Contracts.csproj" />
+    <ProjectReference Include="..\..\Partners\Makhazin.Modules.Partners.Contracts\Makhazin.Modules.Partners.Contracts.csproj" />
+    <ProjectReference Include="..\..\Core\Makhazin.Modules.Core.Contracts\Makhazin.Modules.Core.Contracts.csproj" />
+  </ItemGroup>
+</Project>

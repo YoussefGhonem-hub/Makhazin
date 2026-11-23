@@ -153,6 +153,15 @@ public sealed class ApprovalRequest : Entity
     public string DocumentReference { get; set; } = "";
     public Guid BranchId { get; set; }
     public decimal? Amount { get; set; }
+
+    /// <summary>
+    /// The amount in the company's base currency, which approval limits and the creator rule compare with: the document's
+    /// <c>amountBase</c> fact, else its <c>amount</c> fact (modules give amounts in base currency).
+    /// </summary>
+    public decimal? AmountBase { get; set; }
+
+    /// <summary>Who created the document (the creator rule of SPEC §4.1 looks at them as well as at the requester).</summary>
+    public Guid? DocumentCreatedBy { get; set; }
     public Guid RuleId { get; set; }
     public string RuleNameAr { get; set; } = "";
     public string RuleNameEn { get; set; } = "";
@@ -185,6 +194,60 @@ public sealed class ApprovalStepState : Entity
 
     /// <summary>web, email or mobile.</summary>
     public string? Channel { get; set; }
+
+    /// <summary>The approver a delegate decided for (temporary delegation, SPEC §4.1): "on behalf of".</summary>
+    public Guid? OnBehalfOfUserId { get; set; }
+
+    /// <summary>Why the step went to <see cref="AssignedUserId"/>: <c>overdue</c>, <c>inactive</c>, <c>no-approver</c>, <c>approval-limit</c>, <c>reassigned</c>.</summary>
+    public string? EscalationReason { get; set; }
+}
+
+/// <summary>
+/// Temporary delegation (SPEC §4.1 تفويض مؤقت): an approver hands their approvals to a colleague for a period, for example during
+/// leave, for every document type or one. During the period the delegate may decide what the approver could, pending requests
+/// included; the decision is recorded as made on the approver's behalf, with the delegate's own approval limit and the creator
+/// rule. It ends by itself at <see cref="EndsAt"/> (or when revoked); the approver keeps their own right meanwhile.
+/// </summary>
+public sealed class ApprovalDelegation : Entity, IHasTimestamps
+{
+    public Guid FromUserId { get; set; }
+    public Guid ToUserId { get; set; }
+    public DateTimeOffset StartsAt { get; set; }
+    public DateTimeOffset EndsAt { get; set; }
+
+    /// <summary>Only this document type; null for every type.</summary>
+    public string? DocumentTypeKey { get; set; }
+    public string? Reason { get; set; }
+    public DateTimeOffset? RevokedAt { get; set; }
+    public Guid? RevokedBy { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid? CreatedBy { get; set; }
+    public DateTimeOffset? UpdatedAt { get; set; }
+    public Guid? UpdatedBy { get; set; }
+
+    public bool IsActiveAt(DateTimeOffset now) => RevokedAt is null && StartsAt <= now && now < EndsAt;
+
+    public bool Covers(string documentTypeKey) => DocumentTypeKey is null || DocumentTypeKey == documentTypeKey;
+}
+
+/// <summary>The tenant's approval settings (one row).</summary>
+public sealed class ApprovalSettings : IHasTimestamps
+{
+    public const int SingletonId = 1;
+
+    public int Id { get; set; } = SingletonId;
+
+    /// <summary>
+    /// SPEC §4.1: the creator (or requester) of a document cannot approve it above this amount, in base currency, for every
+    /// document type. Null switches the rule off.
+    /// </summary>
+    public decimal? CreatorApprovalLimit { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid? CreatedBy { get; set; }
+    public DateTimeOffset? UpdatedAt { get; set; }
+    public Guid? UpdatedBy { get; set; }
 }
 
 /// <summary>A link between two documents (smart buttons, both directions).</summary>

@@ -54,6 +54,13 @@ public sealed class Branch : Entity, IHasTimestamps, ISoftDeletable, IHasRowVers
     public string? TaxRegistrationNumber { get; set; }
     public string? ActivityCode { get; set; }
 
+    /// <summary>The address parts e-invoices need on top of <see cref="Address"/> (the street): ETA and ZATCA building number, ZATCA district.</summary>
+    public string? BuildingNumber { get; set; }
+    public string? District { get; set; }
+
+    /// <summary>The branch's code at the tax authority (ETA <c>branchID</c>, "0" for the main branch).</summary>
+    public string? TaxBranchCode { get; set; }
+
     /// <summary>Set once warehouses exist (P9).</summary>
     public Guid? DefaultWarehouseId { get; set; }
     public bool IsActive { get; set; } = true;

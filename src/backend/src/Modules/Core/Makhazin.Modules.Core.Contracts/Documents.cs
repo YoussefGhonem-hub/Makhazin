@@ -149,8 +149,24 @@ public interface IDocumentStore
 
     Task<IReadOnlyList<DocumentSummary>> SummariesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
 
-    /// <summary>Values approval rules can test, for example <c>amount</c> and <c>discountPercent</c>.</summary>
+    /// <summary>
+    /// Values approval rules can test, for example <c>amount</c> and <c>discountPercent</c>. <c>amount</c> is in the company's base
+    /// currency (approval limits and the creator rule compare it); a module whose <c>amount</c> is in the document currency also gives
+    /// <c>amountBase</c>.
+    /// </summary>
     IReadOnlyDictionary<string, decimal> ApprovalFacts(Document document);
+
+    /// <summary>
+    /// Called in the submit transaction (and when a draft is posted in one step) before <see cref="ApprovalFacts"/> is read: the module checks
+    /// what depends on the moment and on the submitting user (P12: the credit limit, the discount limit and the minimum price) and refreshes
+    /// the values its facts read. Throw an <see cref="ApiException"/> to refuse. A store whose document must be approved whatever the rules
+    /// say gives the fact <see cref="ApprovalRequiredFact"/> &gt; 0: without a matching rule the submission fails with
+    /// <c>APPROVAL_RULE_REQUIRED</c> instead of approving it automatically.
+    /// </summary>
+    Task OnSubmittingAsync(Document document, CancellationToken ct) => Task.CompletedTask;
+
+    /// <summary>The fact a store sets to require an approval (see <see cref="OnSubmittingAsync"/>).</summary>
+    public const string ApprovalRequiredFact = "approvalRequired";
 
     /// <summary>
     /// Validates the document and writes its effects (stock movements, journal entry: later phases)
@@ -183,6 +199,21 @@ public interface IDocumentLifecycle
     Task<LifecycleResult> RejectAsync(string typeKey, Guid id, string reason, string channel, CancellationToken ct);
 
     Task<LifecycleResult> PostAsync(string typeKey, Guid id, string? idempotencyKey, CancellationToken ct);
+
+    /// <summary>
+    /// Posts a draft on behalf of a process that carries the authority itself (P11: a goods receipt when the warehouse completes its flow, run by
+    /// a storekeeper who may not post receipts, or after the plan dropped the module): no permission, branch-scope or module check, and only for
+    /// a type without approval. Joins the caller's transaction.
+    /// </summary>
+    Task<LifecycleResult> PostForProcessAsync(string typeKey, Guid id, CancellationToken ct);
+
+    /// <summary>
+    /// Posts a draft of a type that has approval, on behalf of a process that carried the approval itself (P13: the credit note of a return made
+    /// at the till, approved there by the supervisor's override or the cashier's own return permission, its refund already paid out). No
+    /// permission, branch-scope or module check and no approval rule is consulted; the document is stamped submitted and approved by the current
+    /// user. Joins the caller's transaction.
+    /// </summary>
+    Task<LifecycleResult> PostApprovedByProcessAsync(string typeKey, Guid id, CancellationToken ct);
 
     Task<LifecycleResult> CancelAsync(string typeKey, Guid id, string reason, CancellationToken ct);
 
@@ -236,7 +267,16 @@ public static class CoreErrorCodes
     public const string DocumentPosted = "DOCUMENT_POSTED";
     public const string InvalidTransition = "INVALID_TRANSITION";
     public const string ApprovalRequired = "APPROVAL_REQUIRED";
+
+    /// <summary>The document must be approved (its store says so, P12: credit limit, discount or minimum price) but no approval rule of its type matches.</summary>
+    public const string ApprovalRuleRequired = "APPROVAL_RULE_REQUIRED";
     public const string NotAnApprover = "NOT_AN_APPROVER";
+
+    /// <summary>The amount is above the approver's approval limit (SPEC §4.1): a higher approver decides (the step escalates to one).</summary>
+    public const string ApprovalLimitExceeded = "APPROVAL_LIMIT_EXCEEDED";
+
+    /// <summary>The creator or requester of a document cannot approve it above the tenant's set amount (SPEC §4.1 segregation of duties).</summary>
+    public const string CreatorCannotApprove = "CREATOR_CANNOT_APPROVE";
     public const string UnknownDocumentType = "UNKNOWN_DOCUMENT_TYPE";
     public const string NoNumberSeries = "NO_NUMBER_SERIES";
     public const string ReasonRequired = "REASON_REQUIRED";

@@ -31,7 +31,9 @@ public sealed class TenancyTests(ApiHostFixture host)
         Assert.Equal("MAIN", Assert.Single(branches.EnumerateArray()).GetProperty("code").GetString());
 
         var roles = await tenant.Owner.GetAsync("/api/roles").OkJson();
-        Assert.Equal(6, roles.GetArrayLength());
+        var keys = roles.EnumerateArray().Where(r => r.TryGetProperty("key", out var k) && k.ValueKind == System.Text.Json.JsonValueKind.String)
+            .Select(r => r.GetProperty("key").GetString()).ToList();
+        Assert.Equal(Makhazin.BuildingBlocks.Security.SystemRoles.All.Order(), keys.Intersect(Makhazin.BuildingBlocks.Security.SystemRoles.All).Order());
     }
 
     [Fact]

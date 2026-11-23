@@ -274,7 +274,13 @@ namespace Makhazin.Modules.Identity.Infrastructure.Migrations.Identity
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<bool>("SupportCanWrite")
+                        .HasColumnType("bit");
+
                     b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("TrustedDeviceId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("UserAgent")
@@ -285,6 +291,9 @@ namespace Makhazin.Modules.Identity.Infrastructure.Migrations.Identity
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TrustedDeviceId")
+                        .HasFilter("[TrustedDeviceId] IS NOT NULL");
 
                     b.HasIndex("UserId");
 
@@ -366,6 +375,10 @@ namespace Makhazin.Modules.Identity.Infrastructure.Migrations.Identity
 
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("bit");
+
+                    b.PrimitiveCollection<string>("PlatformRoles")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("nvarchar(max)");

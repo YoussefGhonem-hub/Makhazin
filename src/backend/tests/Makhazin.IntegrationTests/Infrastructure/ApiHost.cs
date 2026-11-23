@@ -4,6 +4,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Makhazin.BuildingBlocks.Infrastructure;
+using Makhazin.BuildingBlocks.Modules;
+using Makhazin.BuildingBlocks.Security;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -36,8 +38,8 @@ public sealed class CapturingEmailSender : IEmailSender
 /// </summary>
 public sealed class ApiFactory(IDictionary<string, string?>? settings = null) : WebApplicationFactory<Program>
 {
-    public static readonly string Server = Environment.GetEnvironmentVariable("MAKHAZIN_TEST_SQL")
-                                           ?? "Server=.;Trusted_Connection=True;TrustServerCertificate=True";
+    public static readonly string SqlServer = Environment.GetEnvironmentVariable("MAKHAZIN_TEST_SQL")
+                                              ?? "Server=.;Trusted_Connection=True;TrustServerCertificate=True";
 
     public string Prefix { get; } = $"MkIt_{Guid.NewGuid():N}"[..17];
 
@@ -45,7 +47,7 @@ public sealed class ApiFactory(IDictionary<string, string?>? settings = null) : 
 
     public CapturingEmailSender Emails { get; } = new();
 
-    public string CatalogConnectionString => $"{Server.TrimEnd(';')};Database={Prefix}_Platform";
+    public string CatalogConnectionString => $"{SqlServer.TrimEnd(';')};Database={Prefix}_Platform";
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -75,8 +77,24 @@ public sealed class ApiFactory(IDictionary<string, string?>? settings = null) : 
         }
 
         builder.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(config));
-        builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(Emails));
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<IEmailSender>(Emails);
+            // P10: a test source document type for the warehouse flows (P11 implements the replenishment target and P12 the label price
+            // source themselves).
+            services.AddSingleton(FlowListener);
+            services.AddScoped<Makhazin.Modules.Inventory.Contracts.IWarehouseFlowListener>(sp => sp.GetRequiredService<TestFlowListener>());
+            // P2: a package role (shown while the Samples module is on) and an external role (no plan seat), registered the way the
+            // sector phases (P20, P23, P27A...) will register theirs.
+            services.AddRoleDefinitions(
+                new RoleDefinition(TestRoles.Package, "موظف العينات", "Samples clerk", ModuleKey: ModuleKeys.Samples, SortOrder: 50),
+                new RoleDefinition(TestRoles.External, "مستخدم البوابة", "Portal user", IsExternal: true, SortOrder: 60));
+            services.AddDefaultRoleGrants(TestRoles.Package, "samples.requests.view", "samples.requests.create");
+            services.AddDefaultRoleGrants(TestRoles.External, "samples.requests.view");
+        });
     }
+
+    public TestFlowListener FlowListener { get; } = new();
 
     public override async ValueTask DisposeAsync()
     {
@@ -94,7 +112,7 @@ public sealed class ApiFactory(IDictionary<string, string?>? settings = null) : 
     private async Task DropDatabasesAsync()
     {
         SqlConnection.ClearAllPools();
-        await using var connection = new SqlConnection($"{Server.TrimEnd(';')};Database=master");
+        await using var connection = new SqlConnection($"{SqlServer.TrimEnd(';')};Database=master");
         await connection.OpenAsync();
         var names = new List<string>();
         await using (var list = new SqlCommand("SELECT name FROM sys.databases WHERE name LIKE @p", connection))
@@ -131,6 +149,13 @@ public sealed class ApiFactory(IDictionary<string, string?>? settings = null) : 
             }
         }
     }
+}
+
+/// <summary>The role keys the test host registers on top of the 12 core roles.</summary>
+public static class TestRoles
+{
+    public const string Package = "test-samples-clerk";
+    public const string External = "test-portal-user";
 }
 
 /// <summary>A tenant created by sign-up, with an HTTP client signed in as its owner.</summary>

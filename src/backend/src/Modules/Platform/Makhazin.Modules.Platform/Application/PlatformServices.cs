@@ -227,6 +227,15 @@ public sealed class TenantProvisioner(
         }
     }
 
+    /// <summary>The start-up upgrade of one tenant (migrations, then the idempotent seeders), as <see cref="UpgradeAllAsync"/> runs it.</summary>
+    public async Task UpgradeAsync(Guid tenantId, CancellationToken ct)
+    {
+        var tenant = await db.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tenantId, ct) ?? throw ApiException.NotFound(ErrorCodes.TenantNotFound);
+        var seed = JsonSerializer.Deserialize<TenantSeedData>(tenant.SeedData ?? "null", OutboxExtensions.Json)
+                   ?? throw new InvalidOperationException("The tenant has no seed data.");
+        await MigrateAndSeedAsync(TenantStore.ToInfo(tenant, configuration), seed, ct);
+    }
+
     private async Task MigrateAndSeedAsync(TenantInfo info, TenantSeedData seed, CancellationToken ct)
     {
         await migrator.MigrateAsync(info.ConnectionString, ct);
@@ -267,35 +276,83 @@ internal static partial class Slugs
     }
 }
 
-/// <summary>Starting plans. Added when missing; never overwrites a plan a platform admin edited.</summary>
+/// <summary>
+/// Starting plans. Added when missing; never overwrites a plan a platform admin edited. A seeded plan
+/// nobody has saved since it was seeded (<see cref="Plan.UpdatedAt"/> is null) receives the business
+/// modules added to its seed later, such as accounting in P5, partners in P6, treasury in P7, tax in P8, inventory in P9 and the point of sale in P13.
+/// </summary>
 internal sealed class PlanSeeder(PlatformDbContext db)
 {
     public async Task SeedAsync(CancellationToken ct)
     {
-        var existing = await db.Plans.Select(p => p.Key).ToListAsync(ct);
+        var existing = await db.Plans.Include(p => p.Modules).ToListAsync(ct);
         var plans = new[]
         {
+            // SPEC §12: the core (§4–§8, §10) is shared by every package, so accounting and the business partners
+            // (customers, vendors, receivables and payables, §6–§8.3) are in every plan; the Starter package's invoices need customers too.
+            // Treasury (§8.4: cash boxes, banks, vouchers, cheques, expenses) is in every package too, the Starter one included.
+            // Taxes (§10: "مافيش عميل هيشتري سيستم مش مربوط بالضرائب") are part of the core of every package as well.
+            // Inventory (§5) is in every MVP package: trading and retail run on it, and the Starter package has "مخزن واحد" (one warehouse).
+            // Purchasing (§6) is part of the shared core too (§12: "الأساس (الأقسام 4 لـ 8 والقسم 10) مشترك بين كل الشركات"), and so is sales (§7).
             new Plan
             {
                 Key = "standard", NameAr = "الباقة القياسية", NameEn = "Standard", MaxUsers = 10, MaxAttachmentMb = 10,
                 StorageQuotaMb = 2048, TrialDays = 14, IsPublic = true, SortOrder = 1,
+                Modules =
+                [
+                    new PlanModule { ModuleKey = ModuleKeys.Accounting }, new PlanModule { ModuleKey = ModuleKeys.Partners },
+                    new PlanModule { ModuleKey = ModuleKeys.Treasury }, new PlanModule { ModuleKey = ModuleKeys.Tax },
+                    new PlanModule { ModuleKey = ModuleKeys.Inventory }, new PlanModule { ModuleKey = ModuleKeys.Purchasing },
+                    new PlanModule { ModuleKey = ModuleKeys.Sales },
+                ],
+            },
+            // SPEC §12 "التجزئة: الأساس + نقاط البيع": the retail package is the core plus the point of sale (P13); loyalty and promotions come with P21.
+            new Plan
+            {
+                Key = "retail", NameAr = "باقة التجزئة", NameEn = "Retail", MaxUsers = 10, MaxAttachmentMb = 10,
+                StorageQuotaMb = 2048, TrialDays = 14, IsPublic = true, SortOrder = 2,
+                Modules =
+                [
+                    new PlanModule { ModuleKey = ModuleKeys.Accounting }, new PlanModule { ModuleKey = ModuleKeys.Partners },
+                    new PlanModule { ModuleKey = ModuleKeys.Treasury }, new PlanModule { ModuleKey = ModuleKeys.Tax },
+                    new PlanModule { ModuleKey = ModuleKeys.Inventory }, new PlanModule { ModuleKey = ModuleKeys.Purchasing },
+                    new PlanModule { ModuleKey = ModuleKeys.Sales }, new PlanModule { ModuleKey = ModuleKeys.Pos },
+                ],
             },
             new Plan
             {
                 Key = "development", NameAr = "باقة التطوير", NameEn = "Development", MaxUsers = 100, MaxAttachmentMb = 25,
                 StorageQuotaMb = 10240, TrialDays = 365, IsPublic = false, SortOrder = 99,
-                Modules = [new PlanModule { ModuleKey = ModuleKeys.Samples }],
+                Modules =
+                [
+                    new PlanModule { ModuleKey = ModuleKeys.Samples }, new PlanModule { ModuleKey = ModuleKeys.Accounting },
+                    new PlanModule { ModuleKey = ModuleKeys.Partners }, new PlanModule { ModuleKey = ModuleKeys.Treasury },
+                    new PlanModule { ModuleKey = ModuleKeys.Tax }, new PlanModule { ModuleKey = ModuleKeys.Inventory },
+                    new PlanModule { ModuleKey = ModuleKeys.Purchasing }, new PlanModule { ModuleKey = ModuleKeys.Sales },
+                    new PlanModule { ModuleKey = ModuleKeys.Pos },
+                ],
             },
         };
 
-        foreach (var plan in plans.Where(p => !existing.Contains(p.Key)))
+        foreach (var plan in plans)
         {
-            foreach (var module in plan.Modules)
+            var current = existing.FirstOrDefault(p => p.Key == plan.Key);
+            if (current is null)
             {
-                module.PlanId = plan.Id;
-            }
+                foreach (var module in plan.Modules)
+                {
+                    module.PlanId = plan.Id;
+                }
 
-            db.Plans.Add(plan);
+                db.Plans.Add(plan);
+            }
+            else if (current.UpdatedAt is null)
+            {
+                foreach (var module in plan.Modules.Where(m => current.Modules.All(c => c.ModuleKey != m.ModuleKey)))
+                {
+                    current.Modules.Add(new PlanModule { PlanId = current.Id, ModuleKey = module.ModuleKey });
+                }
+            }
         }
 
         await db.SaveChangesAsync(ct);

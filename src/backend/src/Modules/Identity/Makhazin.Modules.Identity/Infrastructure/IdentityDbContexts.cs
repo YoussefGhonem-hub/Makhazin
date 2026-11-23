@@ -33,6 +33,9 @@ public sealed class IdentityDbContext : IdentityUserContext<User, Guid, Identity
             e.Property(x => x.Locale).HasMaxLength(5);
             e.Property(x => x.PhoneNumber).HasMaxLength(20);
             e.HasIndex(x => x.PhoneNumber).IsUnique().HasFilter("[PhoneNumber] IS NOT NULL");
+            e.PrimitiveCollection(x => x.PlatformRoles);
+            e.Ignore(x => x.IsPlatformStaff);
+            e.Ignore(x => x.EffectivePlatformRoles);
         });
         b.Entity<IdentityUserClaim<Guid>>().ToTable("UserClaims");
         b.Entity<IdentityUserLogin<Guid>>().ToTable("UserLogins");
@@ -52,6 +55,7 @@ public sealed class IdentityDbContext : IdentityUserContext<User, Guid, Identity
             e.Property(x => x.DeviceName).HasMaxLength(100);
             e.Property(x => x.UserAgent).HasMaxLength(512);
             e.Property(x => x.IpAddress).HasMaxLength(64);
+            e.HasIndex(x => x.TrustedDeviceId).HasFilter("[TrustedDeviceId] IS NOT NULL");
         });
 
         b.Entity<RefreshToken>(e =>
@@ -90,6 +94,11 @@ public sealed class AccessDbContext(DbContextOptions<AccessDbContext> options, T
     public DbSet<UserScope> UserScopes => Set<UserScope>();
     public DbSet<TenantUser> Users => Set<TenantUser>();
     public DbSet<KnownPermission> KnownPermissions => Set<KnownPermission>();
+    public DbSet<RoleLimit> RoleLimits => Set<RoleLimit>();
+    public DbSet<RoleConflictRule> ConflictRules => Set<RoleConflictRule>();
+    public DbSet<TrustedDevice> TrustedDevices => Set<TrustedDevice>();
+    public DbSet<AccessSettings> Settings => Set<AccessSettings>();
+    public DbSet<KnownRoleGrant> KnownRoleGrants => Set<KnownRoleGrant>();
 
     protected override void ConfigureModel(ModelBuilder b)
     {
@@ -101,9 +110,54 @@ public sealed class AccessDbContext(DbContextOptions<AccessDbContext> options, T
             e.Property(x => x.NameEn).HasMaxLength(100);
             e.Property(x => x.DescriptionAr).HasMaxLength(500);
             e.Property(x => x.DescriptionEn).HasMaxLength(500);
-            e.Property(x => x.MaxDiscountPercent).HasPrecision(5, 2);
+            e.Property(x => x.ModuleKey).HasMaxLength(40);
+            e.Ignore(x => x.MaxDiscountPercent);
+            e.Ignore(x => x.IsAccountOwner);
             e.HasMany(x => x.Permissions).WithOne().HasForeignKey(x => x.RoleId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Limits).WithOne().HasForeignKey(x => x.RoleId).OnDelete(DeleteBehavior.Cascade);
             e.ToTable(t => t.IsTemporal());
+        });
+
+        b.Entity<RoleLimit>(e =>
+        {
+            e.HasKey(x => new { x.RoleId, x.Kind });
+            e.Property(x => x.Kind).HasMaxLength(30);
+            e.Property(x => x.Amount).HasPrecision(19, 4);
+            e.ToTable(t => t.IsTemporal());
+        });
+
+        b.Entity<RoleConflictRule>(e =>
+        {
+            e.Property(x => x.Key).HasMaxLength(50);
+            e.HasIndex(x => x.Key).IsUnique().HasFilter("[Key] IS NOT NULL");
+            e.Property(x => x.PermissionA).HasMaxLength(100);
+            e.Property(x => x.PermissionB).HasMaxLength(100);
+            e.Property(x => x.NameAr).HasMaxLength(150);
+            e.Property(x => x.NameEn).HasMaxLength(150);
+            e.ToTable(t => t.IsTemporal());
+        });
+
+        b.Entity<TrustedDevice>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(100);
+            e.Property(x => x.KeyHash).HasMaxLength(64);
+            e.HasIndex(x => x.KeyHash).IsUnique();
+            e.HasIndex(x => x.BranchId);
+            e.Ignore(x => x.IsActive);
+        });
+
+        b.Entity<AccessSettings>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.ToTable(t => t.IsTemporal());
+        });
+
+        b.Entity<KnownRoleGrant>(e =>
+        {
+            e.HasKey(x => new { x.RoleKey, x.PermissionKey });
+            e.Property(x => x.RoleKey).HasMaxLength(50);
+            e.Property(x => x.PermissionKey).HasMaxLength(100);
         });
 
         b.Entity<RolePermission>(e =>

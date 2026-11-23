@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Makhazin.Modules.Pos.Contracts</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Makhazin.SharedKernel\Makhazin.SharedKernel.csproj" />
+    <!-- The shift-closed event is an outbox integration event (P14 dashboards, P21 loyalty, P44 e-receipts can listen): it needs the
+         IIntegrationEvent marker of the building blocks. The POS contract builds on no other module's contract, and none builds on it (ADR 0015). -->
+    <ProjectReference Include="..\..\..\Makhazin.BuildingBlocks\Makhazin.BuildingBlocks.csproj" />
+  </ItemGroup>
+</Project>

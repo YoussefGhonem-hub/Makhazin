@@ -137,12 +137,30 @@ public sealed class ImportsController(ImportService imports) : ControllerBase
     public async Task<IActionResult> Template(string key, [FromQuery] string? lang, CancellationToken ct) =>
         File(await imports.TemplateAsync(key, lang ?? "ar", ct), Xlsx, $"{key}-template.xlsx");
 
+    /// <summary>
+    /// Uploads an Excel (.xlsx) or CSV (.csv, UTF-8, comma or semicolon separated) file. The definition's parameters (for
+    /// example <c>bankAccountId</c> of a bank statement) come as form fields next to the file, or as query parameters.
+    /// </summary>
     [HttpPost("{key}/upload")]
     [RequestSizeLimit(ImportService.MaxBytes + 64 * 1024)]
     public async Task<ImportJobDto> Upload(string key, IFormFile file, CancellationToken ct)
     {
+        var parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, value) in Request.Query)
+        {
+            parameters[name] = value.ToString();
+        }
+
+        if (Request.HasFormContentType)
+        {
+            foreach (var (name, value) in Request.Form)
+            {
+                parameters[name] = value.ToString();
+            }
+        }
+
         await using var stream = file.OpenReadStream();
-        return await imports.UploadAsync(key, file.FileName, stream, file.Length, ct);
+        return await imports.UploadAsync(key, file.FileName, stream, file.Length, parameters, ct);
     }
 
     [HttpGet("jobs/{id:guid}")]
@@ -488,7 +506,7 @@ public sealed class PrintController(PrintService print, WorkspaceDbContext db) :
     [HasPermission(WorkspaceModule.PrintTemplates, PermissionAction.Create)]
     public async Task<PrintTemplateDto> CreateTemplate(SavePrintTemplateRequest request, CancellationToken ct)
     {
-        print.Type(request.DocumentTypeKey);
+        print.EnsureTemplateKey(request.DocumentTypeKey);
         var template = new PrintTemplate();
         await ApplyAsync(template, request, ct);
         db.PrintTemplates.Add(template);

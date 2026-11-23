@@ -34,12 +34,12 @@ public static class PdfFonts
         }
 
         QuestPDF.Settings.License = LicenseType.Community;
-        QuestPDF.Settings.UseEnvironmentFonts = false;
+        QuestPDF.Settings.UseSystemFonts = false;
         var assembly = typeof(PdfFonts).Assembly;
         foreach (var name in assembly.GetManifestResourceNames().Where(n => n.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase)))
         {
             using var stream = assembly.GetManifestResourceStream(name)!;
-            FontManager.RegisterFont(stream);
+            FontManager.RegisterFontFromStream(stream);
         }
     }
 }
@@ -55,14 +55,35 @@ public sealed class PrintService(
     WorkspaceDbContext db,
     IEnumerable<IPrintModelProvider> providers,
     IEnumerable<DocumentTypeDefinition> documentTypes,
+    IEnumerable<PrintableDefinition> printables,
     IOrganizationDirectory organization,
     ICustomFields customFields,
     IFileStorage files,
     IPermissionChecker permissions,
-    IFeatureChecker features)
+    IFeatureChecker features) : IPrintRenderer
 {
     public DocumentTypeDefinition Type(string typeKey) =>
         documentTypes.FirstOrDefault(t => t.Key == typeKey) ?? throw ApiException.NotFound(CoreErrorCodes.UnknownDocumentType);
+
+    /// <summary>Templates exist for document types and for the other printables (statements).</summary>
+    public void EnsureTemplateKey(string key)
+    {
+        if (printables.All(p => p.Key != key))
+        {
+            Type(key);
+        }
+    }
+
+    public async Task<ExportedFile> RenderAsync(string printableKey, PrintModel model, Guid? templateId = null, CancellationToken ct = default)
+    {
+        EnsureTemplateKey(printableKey);
+        var template = await ChooseAsync(printableKey, model.CompanyId, templateId, ct);
+        var company = await organization.FindCompanyAsync(model.CompanyId, ct);
+        var branch = model.BranchId == Guid.Empty ? null : await organization.FindBranchAsync(model.BranchId, ct);
+        var logo = template.Options.ShowLogo && company is not null ? await LogoAsync(model.CompanyId, ct) : null;
+        var pdf = Render(template, model, company, branch, logo, []);
+        return new ExportedFile(pdf, "application/pdf", $"{model.Number}.pdf");
+    }
 
     /// <summary>The print permission of the document type, and its module switched on.</summary>
     public async Task DemandPrintAsync(string typeKey, CancellationToken ct)
@@ -305,6 +326,49 @@ public sealed class PrintService(
                     }
                 }
 
+                foreach (var extra in model.Tables ?? [])
+                {
+                    col.Item().PaddingTop(4).Text(Label(extra.TitleAr, extra.TitleEn)).SemiBold();
+                    col.Item().Table(table =>
+                    {
+                        table.ColumnsDefinition(d =>
+                        {
+                            foreach (var c in extra.Columns)
+                            {
+                                d.RelativeColumn(c.Numeric ? 1 : 2);
+                            }
+                        });
+                        table.Header(h =>
+                        {
+                            foreach (var c in extra.Columns)
+                            {
+                                h.Cell().Background("#E6F2EC").Padding(3).Text(Label(c.LabelAr, c.LabelEn)).SemiBold();
+                            }
+                        });
+                        foreach (var row in extra.Rows)
+                        {
+                            foreach (var c in extra.Columns)
+                            {
+                                var cell = table.Cell().BorderBottom(0.5f).BorderColor("#C9DED5").Padding(3);
+                                var text = row.GetValueOrDefault(c.Key) ?? "";
+                                if (c.Numeric)
+                                {
+                                    cell.AlignRight().Text(text).DirectionFromLeftToRight();
+                                }
+                                else
+                                {
+                                    cell.Text(text);
+                                }
+                            }
+                        }
+                    });
+                }
+
+                if (model.QrCode is { Length: > 0 } qr)
+                {
+                    col.Item().PaddingTop(6).AlignCenter().Width(thermal ? 110 : 120).Height(thermal ? 110 : 120).Image(qr).FitArea();
+                }
+
                 if (o.ShowNotes && !string.IsNullOrWhiteSpace(model.Notes))
                 {
                     col.Item().Text(model.Notes);
@@ -338,8 +402,8 @@ public sealed class PrintService(
     }
 }
 
-/// <summary>Default A4 and 80mm templates for every printable document type.</summary>
-internal sealed class WorkspaceSeeder(IEnumerable<DocumentTypeDefinition> types) : ITenantSeeder
+/// <summary>Default A4 and 80mm templates for every printable document type, and an A4 one for the other printables (statements).</summary>
+internal sealed class WorkspaceSeeder(IEnumerable<DocumentTypeDefinition> types, IEnumerable<PrintableDefinition> printables) : ITenantSeeder
 {
     public int Order => 40;
 
@@ -348,6 +412,32 @@ internal sealed class WorkspaceSeeder(IEnumerable<DocumentTypeDefinition> types)
         var db = services.GetRequiredService<WorkspaceDbContext>();
         var printable = services.GetServices<IPrintModelProvider>().Select(p => p.DocumentTypeKey).ToHashSet();
         var existing = await db.PrintTemplates.Select(t => t.DocumentTypeKey).Distinct().ToListAsync(ct);
+        foreach (var other in printables.Where(p => !existing.Contains(p.Key)).DistinctBy(p => p.Key))
+        {
+            db.PrintTemplates.Add(new PrintTemplate
+            {
+                DocumentTypeKey = other.Key,
+                Name = "A4",
+                Language = PrintLanguage.Bilingual,
+                Paper = PaperSize.A4,
+                IsDefault = !other.Thermal,
+                Options = new PrintTemplateOptions { ShowAmountInWords = false },
+            });
+            if (other.Thermal)
+            {
+                // P13: a receipt or a shift report prints on the till's 80 mm roll by default.
+                db.PrintTemplates.Add(new PrintTemplate
+                {
+                    DocumentTypeKey = other.Key,
+                    Name = "80mm",
+                    Language = PrintLanguage.Bilingual,
+                    Paper = PaperSize.Thermal80,
+                    IsDefault = true,
+                    Options = new PrintTemplateOptions { ShowLogo = false, ShowAmountInWords = false },
+                });
+            }
+        }
+
         foreach (var type in types.Where(t => printable.Contains(t.Key) && !existing.Contains(t.Key)))
         {
             db.PrintTemplates.Add(new PrintTemplate

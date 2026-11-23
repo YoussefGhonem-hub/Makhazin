@@ -48,6 +48,9 @@ public sealed class OrganizationDbContext(DbContextOptions<OrganizationDbContext
             e.Property(x => x.Phone).HasMaxLength(30);
             e.Property(x => x.TaxRegistrationNumber).HasMaxLength(30);
             e.Property(x => x.ActivityCode).HasMaxLength(20);
+            e.Property(x => x.BuildingNumber).HasMaxLength(20);
+            e.Property(x => x.District).HasMaxLength(100);
+            e.Property(x => x.TaxBranchCode).HasMaxLength(20);
             e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
             e.ToTable(t => t.IsTemporal());
         });

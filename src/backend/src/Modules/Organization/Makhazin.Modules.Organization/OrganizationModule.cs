@@ -44,6 +44,13 @@ public sealed class OrganizationModule : IModule
         services.AddPermissions(
             new PermissionResource(Companies, ModuleKeys.Organization, "الإعدادات", "Settings", "الشركات", "Companies", Permissions.Crud),
             new PermissionResource(Branches, ModuleKeys.Organization, "الإعدادات", "Settings", "الفروع", "Branches", Permissions.Crud));
+
+        // SPEC §4.1 matrix: companies and branches are settings. Managers and the auditor read them (to follow and review a branch).
+        services.AddResourceAreas(ResourceArea.In(Companies, AccessArea.Settings), ResourceArea.In(Branches, AccessArea.Settings));
+        foreach (var role in new[] { SystemRoles.BranchManager, SystemRoles.FinanceManager, SystemRoles.Auditor })
+        {
+            services.AddDefaultRoleGrants(role, Permissions.Key(Companies, PermissionAction.View), Permissions.Key(Branches, PermissionAction.View));
+        }
     }
 }
 
@@ -66,8 +73,16 @@ internal sealed class OrganizationDirectory(OrganizationDbContext db) : IOrganiz
     public async Task<string?> LogoKeyAsync(Guid companyId, CancellationToken ct = default) =>
         await db.Companies.AsNoTracking().Where(c => c.Id == companyId).Select(c => c.LogoFileKey).FirstOrDefaultAsync(ct);
 
+    public async Task<BranchTaxProfile?> TaxProfileAsync(Guid branchId, CancellationToken ct = default) =>
+        await (from b in db.Branches.AsNoTracking()
+               join c in db.Companies.AsNoTracking() on b.CompanyId equals c.Id
+               where b.Id == branchId
+               select new BranchTaxProfile(b.Id, c.Id, c.Country, c.NameAr, c.NameEn, c.TaxNumber, c.CommercialRegistration, b.Code, b.NameAr, b.NameEn,
+                   b.TaxRegistrationNumber, b.ActivityCode, b.TaxBranchCode, b.Address, b.BuildingNumber, b.District, b.City, b.Region, b.PostalCode))
+            .FirstOrDefaultAsync(ct);
+
     private static readonly System.Linq.Expressions.Expression<Func<Company, CompanyInfo>> ToInfo =
-        c => new CompanyInfo(c.Id, c.Code, c.NameAr, c.NameEn, c.Country, c.BaseCurrency, c.TimeZone, c.IsActive);
+        c => new CompanyInfo(c.Id, c.Code, c.NameAr, c.NameEn, c.Country, c.BaseCurrency, c.TimeZone, c.IsActive, c.FiscalYearStartMonth);
 }
 
 /// <summary>The first company and its main branch, from the sign-up form.</summary>

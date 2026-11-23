@@ -58,9 +58,11 @@ public sealed record SubscriptionDto(
     IReadOnlyList<string> AddOnModules,
     IReadOnlyList<string> EnabledModules);
 
-public sealed record SupportGrantDto(Guid Id, DateTimeOffset GrantedAt, DateTimeOffset ExpiresAt, DateTimeOffset? RevokedAt, string? Reason, bool IsActive);
+public sealed record SupportGrantDto(Guid Id, DateTimeOffset GrantedAt, DateTimeOffset ExpiresAt, DateTimeOffset? RevokedAt, string? Reason, bool IsActive,
+    bool AllowChanges = false);
 
-public sealed record GrantSupportRequest(int Hours, string? Reason);
+/// <param name="AllowChanges">Support may also change data; without it (the default) support sessions are read-only.</param>
+public sealed record GrantSupportRequest(int Hours, string? Reason, bool AllowChanges = false);
 
 public sealed class GrantSupportRequestValidator : AbstractValidator<GrantSupportRequest>
 {
@@ -96,19 +98,22 @@ public sealed class SubscriptionController(
     }
 
     [HttpGet("support-access")]
-    [TenantMember]
+    [HasPermission(PlatformModule.SupportAccessResource, PermissionAction.View)]
     public async Task<IReadOnlyList<SupportGrantDto>> SupportGrants(CancellationToken ct)
     {
         await DemandOwnerAsync(ct);
         var now = time.GetUtcNow();
         var grants = await db.SupportAccessGrants.AsNoTracking().Where(g => g.TenantId == tenant.TenantId)
             .OrderByDescending(g => g.GrantedAt).Take(20).ToListAsync(ct);
-        return grants.Select(g => new SupportGrantDto(g.Id, g.GrantedAt, g.ExpiresAt, g.RevokedAt, g.Reason, g.IsActiveAt(now))).ToList();
+        return grants.Select(g => new SupportGrantDto(g.Id, g.GrantedAt, g.ExpiresAt, g.RevokedAt, g.Reason, g.IsActiveAt(now), g.AllowChanges)).ToList();
     }
 
-    /// <summary>Lets Makhazin support enter this account for a limited time. Every support action is audited.</summary>
+    /// <summary>
+    /// Lets Makhazin support enter this account for a limited time, read-only unless <c>allowChanges</c>. Every support session and
+    /// action is audited. Account owners only.
+    /// </summary>
     [HttpPost("support-access")]
-    [TenantMember]
+    [HasPermission(PlatformModule.SupportAccessResource, PermissionAction.Create)]
     public async Task<SupportGrantDto> GrantSupport(GrantSupportRequest request, CancellationToken ct)
     {
         await DemandOwnerAsync(ct);
@@ -120,14 +125,15 @@ public sealed class SubscriptionController(
             GrantedAt = now,
             ExpiresAt = now.AddHours(request.Hours),
             Reason = request.Reason,
+            AllowChanges = request.AllowChanges,
         };
         db.SupportAccessGrants.Add(grant);
         await db.SaveChangesAsync(ct);
-        return new SupportGrantDto(grant.Id, grant.GrantedAt, grant.ExpiresAt, null, grant.Reason, true);
+        return new SupportGrantDto(grant.Id, grant.GrantedAt, grant.ExpiresAt, null, grant.Reason, true, grant.AllowChanges);
     }
 
     [HttpDelete("support-access/{id:guid}")]
-    [TenantMember]
+    [HasPermission(PlatformModule.SupportAccessResource, PermissionAction.Edit)]
     public async Task<IActionResult> RevokeSupport(Guid id, [FromServices] ITokenIssuer tokens, CancellationToken ct)
     {
         await DemandOwnerAsync(ct);
@@ -200,7 +206,7 @@ public sealed class SuspendRequestValidator : AbstractValidator<SuspendRequest>
 
 [ApiController]
 [Route("api/platform/tenants")]
-[PlatformAdmin]
+[PlatformRole(PlatformRoles.Admin, PlatformRoles.Support, PlatformRoles.Billing)]
 public sealed class PlatformTenantsController(
     PlatformDbContext db,
     ITenantMemberships memberships,
@@ -250,6 +256,7 @@ public sealed class PlatformTenantsController(
 
     /// <summary>Changes the plan, status, limits or add-ons (manual activation until P49).</summary>
     [HttpPut("{id:guid}/subscription")]
+    [PlatformRole(PlatformRoles.Admin, PlatformRoles.Billing)]
     public async Task<IActionResult> UpdateSubscription(Guid id, UpdateSubscriptionRequest request, CancellationToken ct)
     {
         var s = await db.Subscriptions.FirstOrDefaultAsync(x => x.TenantId == id, ct) ?? throw ApiException.NotFound(ErrorCodes.TenantNotFound);
@@ -274,6 +281,7 @@ public sealed class PlatformTenantsController(
     }
 
     [HttpPost("{id:guid}/suspend")]
+    [PlatformAdmin]
     public async Task<IActionResult> Suspend(Guid id, SuspendRequest request, CancellationToken ct)
     {
         var tenant = await db.Tenants.FirstOrDefaultAsync(t => t.Id == id, ct) ?? throw ApiException.NotFound(ErrorCodes.TenantNotFound);
@@ -286,6 +294,7 @@ public sealed class PlatformTenantsController(
     }
 
     [HttpPost("{id:guid}/reactivate")]
+    [PlatformAdmin]
     public async Task<IActionResult> Reactivate(Guid id, CancellationToken ct)
     {
         var tenant = await db.Tenants.FirstOrDefaultAsync(t => t.Id == id, ct) ?? throw ApiException.NotFound(ErrorCodes.TenantNotFound);
@@ -303,6 +312,7 @@ public sealed class PlatformTenantsController(
     }
 
     [HttpPost("{id:guid}/retry-provisioning")]
+    [PlatformAdmin]
     public async Task<IActionResult> RetryProvisioning(Guid id, [FromServices] TenantProvisioner provisioner, CancellationToken ct)
     {
         var tenant = await db.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id, ct) ?? throw ApiException.NotFound(ErrorCodes.TenantNotFound);
@@ -315,18 +325,46 @@ public sealed class PlatformTenantsController(
         return NoContent();
     }
 
-    /// <summary>Enters the tenant as support. Needs the owner's active consent; audited in the catalog and the tenant.</summary>
+    /// <summary>
+    /// Enters the tenant as support (platform admins and support staff). Needs the owner's active consent, ends with it, and is
+    /// read-only unless the owner allowed changes. Audited in the catalog; every action in the tenant's audit log carries the staff member.
+    /// </summary>
     [HttpPost("{id:guid}/support-session")]
+    [PlatformRole(PlatformRoles.Admin, PlatformRoles.Support)]
     public async Task<AuthTokens> SupportSession(Guid id, [FromServices] ITokenIssuer tokens, [FromServices] ICurrentUser user,
         [FromServices] IAuditLogger audit, CancellationToken ct)
     {
         var now = time.GetUtcNow();
         var grant = await db.SupportAccessGrants.AsNoTracking()
-            .FirstOrDefaultAsync(g => g.TenantId == id && g.RevokedAt == null && g.ExpiresAt > now, ct)
+            .Where(g => g.TenantId == id && g.RevokedAt == null && g.ExpiresAt > now).OrderByDescending(g => g.GrantedAt).FirstOrDefaultAsync(ct)
             ?? throw ApiException.Forbidden(PlatformErrorCodes.NoSupportAccess);
-        audit.Log(db, "SupportSessionStarted", nameof(Tenant), id.ToString(), $"Support entered the account (grant {grant.Id}).");
+        audit.Log(db, "SupportSessionStarted", nameof(Tenant), id.ToString(),
+            $"Support entered the account (grant {grant.Id}, {(grant.AllowChanges ? "changes allowed" : "read-only")}).");
         await db.SaveChangesAsync(ct);
-        return await tokens.IssueAsync(user.RequireUserId(), id, new SessionRequest("Support console", Support: true, ExpiresAt: grant.ExpiresAt), ct);
+        return await tokens.IssueAsync(user.RequireUserId(), id,
+            new SessionRequest("Support console", Support: true, ExpiresAt: grant.ExpiresAt, SupportCanWrite: grant.AllowChanges), ct);
+    }
+}
+
+public sealed record PartnerOverviewRow(string PlanKey, SubscriptionStatus Status, int Tenants);
+
+/// <summary>What the partner manager sees until P16 brings the partners (SPEC §4.1): counts by plan and subscription status, no tenant data.</summary>
+public sealed record PartnerOverviewDto(int Total, IReadOnlyList<PartnerOverviewRow> Rows);
+
+/// <summary>Counts and subscription status only (P1 "مدير الشركاء"): no names, no ids, no tenant data.</summary>
+[ApiController]
+[Route("api/platform/partner-overview")]
+[PlatformRole(PlatformRoles.Admin, PlatformRoles.Partners)]
+public sealed class PartnerOverviewController(PlatformDbContext db) : ControllerBase
+{
+    [HttpGet]
+    public async Task<PartnerOverviewDto> Get(CancellationToken ct)
+    {
+        var rows = await db.Subscriptions.AsNoTracking()
+            .GroupBy(s => new { s.Plan!.Key, s.Status })
+            .Select(g => new { g.Key.Key, g.Key.Status, Count = g.Count() }).ToListAsync(ct);
+        return new PartnerOverviewDto(rows.Sum(r => r.Count),
+            rows.OrderBy(r => r.Key).ThenBy(r => r.Status).Select(r => new PartnerOverviewRow(r.Key, r.Status, r.Count)).ToList());
     }
 }
 
@@ -379,7 +417,7 @@ public sealed record ModuleDto(string Key, string NameAr, string NameEn, bool Is
 
 [ApiController]
 [Route("api/platform")]
-[PlatformAdmin]
+[PlatformRole(PlatformRoles.Admin, PlatformRoles.Billing)]
 public sealed class PlatformPlansController(PlatformDbContext db, IEnumerable<ModuleInfo> modules) : ControllerBase
 {
     [HttpGet("modules")]
@@ -394,6 +432,7 @@ public sealed class PlatformPlansController(PlatformDbContext db, IEnumerable<Mo
         ToDto(await db.Plans.AsNoTracking().Include(p => p.Modules).FirstOrDefaultAsync(p => p.Id == id, ct) ?? throw ApiException.NotFound(PlatformErrorCodes.PlanNotFound));
 
     [HttpPost("plans")]
+    [PlatformAdmin]
     public async Task<PlanDto> Create(SavePlanRequest request, CancellationToken ct)
     {
         if (await db.Plans.AnyAsync(p => p.Key == request.Key, ct))
@@ -409,6 +448,7 @@ public sealed class PlatformPlansController(PlatformDbContext db, IEnumerable<Mo
     }
 
     [HttpPut("plans/{id:guid}")]
+    [PlatformAdmin]
     public async Task<PlanDto> Update(Guid id, SavePlanRequest request, [FromServices] IFeatureCache featureCache, CancellationToken ct)
     {
         var plan = await db.Plans.Include(p => p.Modules).FirstOrDefaultAsync(p => p.Id == id, ct) ?? throw ApiException.NotFound(PlatformErrorCodes.PlanNotFound);

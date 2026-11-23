@@ -42,7 +42,9 @@ public sealed class TokenService(
     IOptions<JwtOptions> options,
     TimeProvider time,
     IRequestInfo request,
-    SessionGuard guard) : ITokenIssuer
+    SessionGuard guard,
+    TenantSecuritySettings security,
+    IServiceProvider services) : ITokenIssuer
 {
     private JwtOptions Options => options.Value;
 
@@ -61,6 +63,8 @@ public sealed class TokenService(
             UserAgent = request.UserAgent,
             IpAddress = request.IpAddress,
             IsSupport = sessionRequest.Support,
+            SupportCanWrite = sessionRequest.Support && sessionRequest.SupportCanWrite,
+            TrustedDeviceId = sessionRequest.TrustedDeviceId,
         };
         db.Sessions.Add(session);
         var refresh = NewRefreshToken(session.Id, now);
@@ -74,7 +78,12 @@ public sealed class TokenService(
         return Build(user, session, refresh.Raw, refresh.Entity.ExpiresAt);
     }
 
-    public async Task<AuthTokens> RefreshAsync(string rawToken, CancellationToken ct)
+    /// <summary>
+    /// Rotates the refresh token. Refused when the session was idle longer than the tenant's idle period (401 <c>SESSION_IDLE</c>,
+    /// the session ends) or, for a user held to trusted devices, when the request does not come from the session's device
+    /// (403 <c>DEVICE_NOT_TRUSTED</c>).
+    /// </summary>
+    public async Task<AuthTokens> RefreshAsync(string rawToken, CancellationToken ct, string? deviceKey = null)
     {
         var now = time.GetUtcNow();
         var hash = Secrets.Hash(rawToken);
@@ -104,10 +113,26 @@ public sealed class TokenService(
             throw ApiException.Unauthorized(IdentityErrorCodes.InvalidRefreshToken);
         }
 
+        if (session.TenantId is { } idleTenant && await security.IdleTimeoutAsync(idleTenant, ct) is { } idle && now - session.LastSeenAt > TimeSpan.FromMinutes(idle))
+        {
+            await RevokeSessionAsync(session, "idle-timeout", ct);
+            throw ApiException.Unauthorized(IdentityErrorCodes.SessionIdle);
+        }
+
         if (!await guard.IsValidAsync(session.Id, session.UserId, session.TenantId, ct, bypassCache: true))
         {
             await RevokeSessionAsync(session, "access-removed", ct);
             throw ApiException.Unauthorized(IdentityErrorCodes.SessionRevoked);
+        }
+
+        if (session.TenantId is { } deviceTenant && !session.IsSupport)
+        {
+            var devices = services.GetRequiredService<TrustedDeviceGuard>();
+            if (session.TrustedDeviceId is not null || await devices.IsRequiredAsync(session.UserId, deviceTenant, ct))
+            {
+                var deviceId = await devices.CheckAsync(session.UserId, deviceTenant, deviceKey, session.TrustedDeviceId, ct);
+                session.TrustedDeviceId ??= deviceId;
+            }
         }
 
         var user = await db.Users.FirstAsync(u => u.Id == session.UserId, ct);
@@ -120,7 +145,7 @@ public sealed class TokenService(
     }
 
     /// <summary>Moves the session to another tenant and rotates its tokens.</summary>
-    public async Task<AuthTokens> SwitchTenantAsync(Guid sessionId, Guid? tenantId, CancellationToken ct)
+    public async Task<AuthTokens> SwitchTenantAsync(Guid sessionId, Guid? tenantId, CancellationToken ct, Guid? trustedDeviceId = null)
     {
         var now = time.GetUtcNow();
         var session = await db.Sessions.FirstOrDefaultAsync(s => s.Id == sessionId, ct) ?? throw ApiException.Unauthorized(IdentityErrorCodes.SessionRevoked);
@@ -133,6 +158,7 @@ public sealed class TokenService(
         await db.RefreshTokens.Where(t => t.SessionId == sessionId && t.UsedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.UsedAt, now), ct);
         session.TenantId = tenantId;
+        session.TrustedDeviceId = trustedDeviceId;
         session.LastSeenAt = now;
         if (tenantId is not null)
         {
@@ -160,6 +186,20 @@ public sealed class TokenService(
         {
             session.RevokedAt = now;
             session.RevokedReason = "support-consent-revoked";
+            guard.Forget(session.Id);
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Ends every session opened on a trusted device (the device was revoked).</summary>
+    public async Task RevokeDeviceSessionsAsync(Guid deviceId, CancellationToken ct)
+    {
+        var now = time.GetUtcNow();
+        foreach (var session in await db.Sessions.Where(s => s.TrustedDeviceId == deviceId && s.RevokedAt == null).ToListAsync(ct))
+        {
+            session.RevokedAt = now;
+            session.RevokedReason = "device-revoked";
             guard.Forget(session.Id);
         }
 
@@ -211,14 +251,24 @@ public sealed class TokenService(
             claims.Add(new Claim(MakhazinClaims.Tenant, tid.ToString()));
         }
 
-        if (user.IsPlatformAdmin)
+        var platformRoles = user.EffectivePlatformRoles;
+        if (platformRoles.Contains(PlatformRoles.Admin))
         {
             claims.Add(new Claim(MakhazinClaims.PlatformAdmin, "true"));
+        }
+
+        if (platformRoles.Count > 0)
+        {
+            claims.Add(new Claim(MakhazinClaims.PlatformRoles, string.Join(' ', platformRoles)));
         }
 
         if (session.IsSupport)
         {
             claims.Add(new Claim(MakhazinClaims.Support, "true"));
+            if (session.SupportCanWrite)
+            {
+                claims.Add(new Claim(MakhazinClaims.SupportWrite, "true"));
+            }
         }
 
         var jwt = new JwtSecurityToken(
@@ -236,7 +286,7 @@ public sealed class TokenService(
 /// Checks on every request that the token's session, account and membership are still valid
 /// (cached for 30 seconds), so revoking a session or disabling a user takes effect at once.
 /// </summary>
-public sealed class SessionGuard(IServiceScopeFactory scopes, IMemoryCache cache, TimeProvider time)
+public sealed class SessionGuard(IServiceScopeFactory scopes, IMemoryCache cache, TimeProvider time, TenantSecuritySettings security)
 {
     private static readonly TimeSpan Ttl = TimeSpan.FromSeconds(30);
 
@@ -254,14 +304,30 @@ public sealed class SessionGuard(IServiceScopeFactory scopes, IMemoryCache cache
         var session = await db.Sessions.FirstOrDefaultAsync(s => s.Id == sessionId, ct);
         var valid = session is not null && session.UserId == userId && session.TenantId == tenantId && session.IsActiveAt(now)
                     && await db.Users.AnyAsync(u => u.Id == userId && u.Status == UserStatus.Active, ct);
+        int? idle = null;
         if (valid && tenantId is not null)
         {
-            valid = session!.IsSupport
-                ? await db.Users.AnyAsync(u => u.Id == userId && u.IsPlatformAdmin, ct)
-                : await db.Memberships.AnyAsync(m => m.UserId == userId && m.TenantId == tenantId && m.Status == MembershipStatus.Active, ct);
+            if (session!.IsSupport)
+            {
+                // Support sessions belong to staff who still hold the admin or support platform role.
+                var staff = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, ct);
+                valid = staff is not null && staff.EffectivePlatformRoles.Any(r => r is PlatformRoles.Admin or PlatformRoles.Support);
+            }
+            else
+            {
+                valid = await db.Memberships.AnyAsync(m => m.UserId == userId && m.TenantId == tenantId && m.Status == MembershipStatus.Active, ct);
+            }
+
+            // SPEC §4.1: an idle session signs out by itself after the tenant's idle period.
+            idle = await security.IdleTimeoutAsync(tenantId.Value, ct);
+            if (valid && idle is { } minutes && now - session.LastSeenAt > TimeSpan.FromMinutes(minutes))
+            {
+                valid = false;
+            }
         }
 
-        if (valid && now - session!.LastSeenAt > TimeSpan.FromMinutes(5))
+        // Activity keeps the session alive: recorded every few minutes (every minute when the tenant signs idle sessions out).
+        if (valid && now - session!.LastSeenAt > (idle is null ? TimeSpan.FromMinutes(5) : TimeSpan.FromMinutes(1)))
         {
             await db.Sessions.Where(s => s.Id == sessionId).ExecuteUpdateAsync(s => s.SetProperty(x => x.LastSeenAt, now), ct);
         }

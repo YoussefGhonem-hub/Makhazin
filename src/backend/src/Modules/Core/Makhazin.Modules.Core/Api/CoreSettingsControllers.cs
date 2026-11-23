@@ -233,6 +233,45 @@ public sealed class ApprovalRulesController(CoreDbContext db, DocumentRegistry r
         Convert.ToBase64String(r.RowVersion));
 }
 
+/// <param name="CreatorApprovalLimit">
+/// SPEC §4.1: the creator or requester of a document cannot approve it above this amount (base currency), whatever the document
+/// type; null switches the rule off.
+/// </param>
+public sealed record ApprovalSettingsDto(decimal? CreatorApprovalLimit);
+
+[ApiController]
+[Route("api/approval-settings")]
+public sealed class ApprovalSettingsController(CoreDbContext db, IAuditLogger audit) : ControllerBase
+{
+    [HttpGet]
+    [HasPermission(CoreModule.ApprovalRules, PermissionAction.View)]
+    public async Task<ApprovalSettingsDto> Get(CancellationToken ct) =>
+        new((await db.ApprovalSettings.AsNoTracking().FirstOrDefaultAsync(ct))?.CreatorApprovalLimit);
+
+    [HttpPut]
+    [HasPermission(CoreModule.ApprovalRules, PermissionAction.Edit)]
+    public async Task<ApprovalSettingsDto> Save(ApprovalSettingsDto request, CancellationToken ct)
+    {
+        if (request.CreatorApprovalLimit is < 0)
+        {
+            throw ApiException.Validation("creatorApprovalLimit", "OUT_OF_RANGE");
+        }
+
+        var settings = await db.ApprovalSettings.FirstOrDefaultAsync(ct);
+        if (settings is null)
+        {
+            db.ApprovalSettings.Add(settings = new ApprovalSettings());
+        }
+
+        var before = settings.CreatorApprovalLimit;
+        settings.CreatorApprovalLimit = request.CreatorApprovalLimit;
+        audit.Log(db, "ApprovalSettingsChanged", nameof(ApprovalSettings), settings.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            $"Creator approval limit: {before?.ToString("0.##") ?? "off"} => {settings.CreatorApprovalLimit?.ToString("0.##") ?? "off"}");
+        await db.SaveChangesAsync(ct);
+        return new ApprovalSettingsDto(settings.CreatorApprovalLimit);
+    }
+}
+
 public sealed record CommentRequest(string Body, IReadOnlyList<Guid>? Mentions);
 
 public sealed class CommentRequestValidator : AbstractValidator<CommentRequest>

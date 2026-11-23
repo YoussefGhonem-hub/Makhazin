@@ -23,6 +23,7 @@ public sealed class SampleRequestRow
     public Guid BranchId { get; set; }
     public string PartnerName { get; set; } = "";
     public decimal TotalAmount { get; set; }
+    public decimal TotalMargin { get; set; }
 }
 
 /// <summary>The sample requests grid: every list feature (filters, group-by with totals, custom fields, export).</summary>
@@ -48,6 +49,8 @@ internal sealed class SampleRequestsList : ListSource<SampleRequestRow>
         new("branchId", "الفرع", "Branch", ListFieldType.Id, Groupable: true, Hidden: true),
         new("partnerName", "الطرف", "Partner", ListFieldType.Text, Searchable: true, Groupable: true),
         new("totalAmount", "الإجمالي", "Total", ListFieldType.Money),
+        // Field-level hiding: the margin column disappears from the grid and its exports without "view margin" (SPEC §4.1).
+        new("totalMargin", "هامش الربح", "Margin", ListFieldType.Money, Filterable: false, SensitivePermission: Permissions.Sensitive.ViewMargin),
     ];
 
     public override async Task<IQueryable<SampleRequestRow>> QueryAsync(IServiceProvider services, CancellationToken ct)
@@ -64,6 +67,7 @@ internal sealed class SampleRequestsList : ListSource<SampleRequestRow>
         {
             Id = r.Id, Number = r.Number, DraftReference = r.DraftReference, Status = r.Status, DocumentDate = r.DocumentDate, BranchId = r.BranchId,
             PartnerName = r.PartnerName, TotalAmount = r.TotalAmount,
+            TotalMargin = r.TotalAmount - r.Lines.Sum(l => l.Quantity * l.UnitCost),
         });
     }
 }

@@ -42,8 +42,22 @@ public sealed class User : IdentityUser<Guid>
     public ThemeMode ThemeMode { get; set; } = ThemeMode.System;
     public DigitStyle DigitStyle { get; set; } = DigitStyle.Western;
 
-    /// <summary>Makhazin staff with access to the platform console.</summary>
+    /// <summary>Makhazin staff with access to the platform console (kept in step with <see cref="PlatformRoles"/> holding "admin").</summary>
     public bool IsPlatformAdmin { get; set; }
+
+    /// <summary>
+    /// The platform roles of a Makhazin staff account (P1: admin, support, billing, partners). Staff accounts are separate from
+    /// tenant users, and two-factor sign-in is mandatory for every one of them.
+    /// </summary>
+    public List<string> PlatformRoles { get; set; } = [];
+
+    public bool IsPlatformStaff => IsPlatformAdmin || PlatformRoles.Count > 0;
+
+    /// <summary>The platform roles in force (an admin flagged before the roles existed is an admin).</summary>
+    public IReadOnlyList<string> EffectivePlatformRoles =>
+        IsPlatformAdmin && !PlatformRoles.Contains(Makhazin.BuildingBlocks.Security.PlatformRoles.Admin)
+            ? [.. PlatformRoles, Makhazin.BuildingBlocks.Security.PlatformRoles.Admin]
+            : PlatformRoles;
 
     /// <summary>The tenant the user worked in last, picked by default at the next sign-in.</summary>
     public Guid? LastTenantId { get; set; }
@@ -57,6 +71,9 @@ public enum MembershipKind
 
     /// <summary>An accounting firm's user (P16). Not counted in the plan's user limit.</summary>
     ExternalAccountant,
+
+    /// <summary>A user whose roles are all external roles (portal users, the property owner). Not counted in the plan's user limit.</summary>
+    External,
 }
 
 public enum MembershipStatus
@@ -99,6 +116,12 @@ public sealed class Session : Entity
 
     /// <summary>A platform admin's support session (P1), entered with the owner's consent.</summary>
     public bool IsSupport { get; set; }
+
+    /// <summary>A support session the owner allowed to change data; otherwise support is read-only.</summary>
+    public bool SupportCanWrite { get; set; }
+
+    /// <summary>The tenant's trusted device the session was opened on (cashier device restriction, P2/P13).</summary>
+    public Guid? TrustedDeviceId { get; set; }
 
     public bool IsActiveAt(DateTimeOffset now) => RevokedAt is null && ExpiresAt > now;
 }
@@ -150,15 +173,36 @@ public sealed class Role : Entity, IHasTimestamps, IHasRowVersion, IBilingualNam
     public string? DescriptionEn { get; set; }
     public bool IsSystem { get; set; }
 
-    /// <summary>The General Manager role: every permission, including modules added later.</summary>
+    /// <summary>
+    /// The Account Owner and General Manager roles: every permission, including modules added later. Only the Account Owner
+    /// role also holds the owner-only permissions (subscription and billing, managing owners, support access).
+    /// </summary>
     public bool GrantsAll { get; set; }
 
     /// <summary>Holders must use two-factor sign-in (SPEC §4.1: mandatory for managers).</summary>
     public bool RequiresTwoFactor { get; set; }
 
-    /// <summary>The largest discount holders may give without approval (used by sales, P12).</summary>
-    public decimal? MaxDiscountPercent { get; set; }
+    /// <summary>A package role: shown and in force only while this module is on for the tenant.</summary>
+    public string? ModuleKey { get; set; }
+
+    /// <summary>An external role (portal users, the external accountant, the property owner): holders are not counted as plan users.</summary>
+    public bool IsExternal { get; set; }
+
+    /// <summary>Holders sign in only on a trusted device of their branches (the cashier device restriction).</summary>
+    public bool RequiresTrustedDevice { get; set; }
+
+    public int SortOrder { get; set; } = 100;
+
+    /// <summary>Allows and explicit denies (<see cref="RolePermission.IsDenied"/>).</summary>
     public List<RolePermission> Permissions { get; set; } = [];
+
+    /// <summary>The role's financial limits (SPEC §4.1 "حدود مالية لكل دور").</summary>
+    public List<RoleLimit> Limits { get; set; } = [];
+
+    /// <summary>The discount limit (kept for clients written before <see cref="Limits"/>).</summary>
+    public decimal? MaxDiscountPercent => Limits.FirstOrDefault(l => l.Kind == RoleLimitKinds.Discount)?.Amount;
+
+    public bool IsAccountOwner => Key == Makhazin.BuildingBlocks.Security.SystemRoles.AccountOwner;
 
     public DateTimeOffset CreatedAt { get; set; }
     public Guid? CreatedBy { get; set; }
@@ -167,16 +211,118 @@ public sealed class Role : Entity, IHasTimestamps, IHasRowVersion, IBilingualNam
     public byte[] RowVersion { get; set; } = [];
 }
 
+/// <summary>A permission of a role: an allow, or an explicit deny that wins over any allow the user gets from another role.</summary>
 public sealed class RolePermission
 {
     public Guid RoleId { get; set; }
     public string PermissionKey { get; set; } = "";
+    public bool IsDenied { get; set; }
 }
 
+/// <summary>A user's role (the <c>UserRole</c> of PHASES P2): a user holds any number of roles.</summary>
 public sealed class RoleAssignment
 {
     public Guid UserId { get; set; }
     public Guid RoleId { get; set; }
+}
+
+/// <summary>The kinds of <see cref="RoleLimit"/>.</summary>
+public static class RoleLimitKinds
+{
+    /// <summary>The largest discount in percent a holder may give without approval (enforced by sales, P12).</summary>
+    public const string Discount = "discount";
+
+    /// <summary>The largest amount, in the company's base currency, a holder may approve (enforced by the P3 approval engine).</summary>
+    public const string Approval = "approval";
+
+    /// <summary>The largest cash payment, in base currency, a holder may make from a cash box (enforced by the treasury, P7).</summary>
+    public const string CashPayout = "cashPayout";
+
+    public static readonly string[] All = [Discount, Approval, CashPayout];
+}
+
+/// <summary>
+/// One financial limit of a role. No row: the role sets no limit of this kind. A row with a null <see cref="Amount"/>: the role
+/// is explicitly unlimited. With several roles the most permissive applies; a limit binds only when one of the user's roles sets it.
+/// </summary>
+public sealed class RoleLimit
+{
+    public Guid RoleId { get; set; }
+    public string Kind { get; set; } = "";
+    public decimal? Amount { get; set; }
+}
+
+/// <summary>
+/// Segregation of duties (SPEC §4.1): two permissions one person should not hold together, such as creating a purchase order and
+/// paying the vendor. Holding both gives a warning (on the role, on the user, in the access review), never a block. A rule may
+/// name a permission a later phase registers (<c>pu.orders.create</c> until P11): it stays dormant until the key exists.
+/// </summary>
+public sealed class RoleConflictRule : Entity, IHasTimestamps
+{
+    /// <summary>Set for the seeded rules.</summary>
+    public string? Key { get; set; }
+    public string PermissionA { get; set; } = "";
+    public string PermissionB { get; set; } = "";
+    public string NameAr { get; set; } = "";
+    public string NameEn { get; set; } = "";
+    public bool IsActive { get; set; } = true;
+    public bool IsSystem { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid? CreatedBy { get; set; }
+    public DateTimeOffset? UpdatedAt { get; set; }
+    public Guid? UpdatedBy { get; set; }
+}
+
+/// <summary>
+/// A device registered for a branch by a manager (the cashier device restriction, used by P13 POS). The server issues the key
+/// once; the device keeps it and sends it when signing in and refreshing. Revoking it ends the sessions opened on it.
+/// </summary>
+public sealed class TrustedDevice : Entity, IHasTimestamps
+{
+    public Guid BranchId { get; set; }
+    public string Name { get; set; } = "";
+
+    [AuditMask]
+    public string KeyHash { get; set; } = "";
+    public DateTimeOffset? RevokedAt { get; set; }
+    public Guid? RevokedBy { get; set; }
+    public DateTimeOffset? LastUsedAt { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid? CreatedBy { get; set; }
+    public DateTimeOffset? UpdatedAt { get; set; }
+    public Guid? UpdatedBy { get; set; }
+
+    public bool IsActive => RevokedAt is null;
+}
+
+/// <summary>The tenant's security settings (one row).</summary>
+public sealed class AccessSettings : IHasTimestamps
+{
+    public const int SingletonId = 1;
+
+    public int Id { get; set; } = SingletonId;
+
+    /// <summary>Signs a session out after this many idle minutes (SPEC §4.1 "خروج تلقائي بعد مدة خمول"); null = never.</summary>
+    public int? IdleTimeoutMinutes { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid? CreatedBy { get; set; }
+    public DateTimeOffset? UpdatedAt { get; set; }
+    public Guid? UpdatedBy { get; set; }
+}
+
+/// <summary>
+/// A default grant this tenant's predefined role already received once. A default reaches a role only once, so a grant the
+/// tenant removed stays removed, and a grant added to the defaults later (a new module, a revised matrix) still arrives.
+/// </summary>
+[NotAudited]
+public sealed class KnownRoleGrant
+{
+    public string RoleKey { get; set; } = "";
+    public string PermissionKey { get; set; } = "";
+    public DateTimeOffset AddedAt { get; set; }
 }
 
 /// <summary>What part of the tenant a user may see (SPEC §4.1 data scope).</summary>
@@ -197,10 +343,14 @@ public sealed class TenantUser
     public string DisplayName { get; set; } = "";
     public string Email { get; set; } = "";
     public string? Phone { get; set; }
+    /// <summary>Holds the Account Owner role (kept in step with the role assignment and the catalog membership).</summary>
     public bool IsOwner { get; set; }
     public bool IsActive { get; set; } = true;
     public string Kind { get; set; } = nameof(MembershipKind.Member);
     public DateTimeOffset JoinedAt { get; set; }
+
+    /// <summary>The device restriction for this user: null follows their roles, true or false overrides them.</summary>
+    public bool? RequiresTrustedDevice { get; set; }
 }
 
 /// <summary>Permission keys this tenant has already seen, so new module permissions reach predefined roles once.</summary>

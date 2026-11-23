@@ -15,6 +15,9 @@ public sealed class PlatformModule : IModule
 {
     public const string SubscriptionResource = "platform.subscription";
 
+    /// <summary>Letting Makhazin support enter the account (owner-only, SPEC §4.1).</summary>
+    public const string SupportAccessResource = "platform.supportAccess";
+
     public ModuleInfo Info { get; } = new(ModuleKeys.Platform, "المنصة", "Platform", IsSystem: true);
 
     public void Register(IServiceCollection services, IConfiguration configuration)
@@ -34,8 +37,13 @@ public sealed class PlatformModule : IModule
             services.AddSingleton<IStartupTask, TenantUpgradeTask>();
         }
 
-        services.AddPermissions(new PermissionResource(SubscriptionResource, ModuleKeys.Platform,
-            "الإعدادات", "Settings", "الاشتراك", "Subscription", [PermissionAction.View]));
+        // SPEC §4.1: subscription and billing, and support access, belong to the account owner alone (the General Manager has
+        // "everything except the subscription").
+        services.AddPermissions(
+            new PermissionResource(SubscriptionResource, ModuleKeys.Platform, "الإعدادات", "Settings", "الاشتراك والفوترة", "Subscription and billing",
+                [PermissionAction.View], OwnerOnly: true),
+            new PermissionResource(SupportAccessResource, ModuleKeys.Platform, "الإعدادات", "Settings", "إذن الدعم الفني", "Support access",
+                [PermissionAction.View, PermissionAction.Create, PermissionAction.Edit], OwnerOnly: true));
     }
 
     private sealed class PlanSeederTask : IStartupTask

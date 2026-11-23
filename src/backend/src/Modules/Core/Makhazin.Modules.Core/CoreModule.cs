@@ -34,6 +34,7 @@ public sealed class CoreModule : IModule
         services.AddScoped<IDocumentNumbering>(sp => sp.GetRequiredService<NumberingService>());
         services.AddScoped<ApprovalEngine>();
         services.AddScoped<ApprovalQueries>();
+        services.AddScoped<DelegationService>();
         services.AddScoped<TimelineWriter>();
         services.AddScoped<IActivityLog, ActivityLog>();
         services.AddScoped<DocumentLinks>();
@@ -59,7 +60,16 @@ public sealed class CoreModule : IModule
                 [PermissionAction.Edit]),
             new PermissionResource(Audit, ModuleKeys.Core, "الإعدادات", "Settings", "سجل التدقيق", "Audit log",
                 [PermissionAction.View, PermissionAction.Export]));
+        // SPEC §4.1 matrix: document settings are the managers'; approval rules (payment approval) are also a financial setting.
+        services.AddResourceAreas(
+            ResourceArea.In(NumberSeries, AccessArea.Settings),
+            ResourceArea.In(ApprovalRules, AccessArea.Settings, AccessFacets.Financial),
+            ResourceArea.In(Attachments, AccessArea.Settings),
+            ResourceArea.In(Audit, AccessArea.Settings));
         services.AddDefaultRoleGrants(SystemRoles.Accountant, Permissions.Key(Audit, PermissionAction.View));
+        // The auditor reads the audit log (SPEC §4.1 "سجل التدقيق"); the finance manager reviews it too.
+        services.AddDefaultRoleGrants(SystemRoles.Auditor, Permissions.Key(Audit, PermissionAction.View), Permissions.Key(Audit, PermissionAction.Export));
+        services.AddDefaultRoleGrants(SystemRoles.FinanceManager, Permissions.Key(Audit, PermissionAction.View), Permissions.Key(Audit, PermissionAction.Export));
         services.AddAlerts(
             new AlertDefinition(ApprovalEngine.RequestedAlert, ModuleKeys.Core, "مستند ينتظر اعتمادك", "A document is waiting for your approval",
                 [NotificationChannel.InApp, NotificationChannel.Email]),

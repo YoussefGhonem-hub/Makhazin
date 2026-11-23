@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Makhazin.Modules.Partners.Contracts</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Makhazin.SharedKernel\Makhazin.SharedKernel.csproj" />
+    <!-- The subledger contract builds and posts journal lines through the ledger's contract (ADR 0007). Contracts may use other contracts, never modules. -->
+    <ProjectReference Include="..\..\Accounting\Makhazin.Modules.Accounting.Contracts\Makhazin.Modules.Accounting.Contracts.csproj" />
+  </ItemGroup>
+</Project>

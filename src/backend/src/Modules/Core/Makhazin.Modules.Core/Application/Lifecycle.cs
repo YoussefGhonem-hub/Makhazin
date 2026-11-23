@@ -28,6 +28,8 @@ public sealed class DocumentLifecycle(
     IPermissionChecker permissions,
     IFeatureChecker features,
     IDataScopeProvider scopes,
+    IUserPermissions userPermissions,
+    ITenantUserDirectory directory,
     ICurrentUser user,
     IRequestInfo request,
     TimeProvider time) : IDocumentLifecycle
@@ -49,7 +51,14 @@ public sealed class DocumentLifecycle(
             var userId = user.RequireUserId();
             doc.SubmittedBy = userId;
             doc.SubmittedAt = now;
-            started = await approvals.StartAsync(doc, store.ApprovalFacts(doc), userId, ct);
+            await store.OnSubmittingAsync(doc, ct);
+            var facts = store.ApprovalFacts(doc);
+            started = await approvals.StartAsync(doc, facts, userId, ct);
+            if (started is null && RequiresApproval(facts))
+            {
+                throw ApiException.Conflict(CoreErrorCodes.ApprovalRuleRequired, "The document must be approved, but no approval rule of its type matches it.");
+            }
+
             if (started is null)
             {
                 doc.Status = DocumentStatus.Approved;
@@ -106,10 +115,20 @@ public sealed class DocumentLifecycle(
             var from = doc.Status;
             if (doc.Status == DocumentStatus.Draft)
             {
-                // One-step posting is allowed only when no approval rule applies (ADR 0003).
-                if (def.SupportsApproval && await approvals.FindRuleAsync(doc, store.ApprovalFacts(doc), ct) is not null)
+                // One-step posting is allowed only when no approval rule applies (ADR 0003), and never when the store requires an approval.
+                if (def.SupportsApproval)
                 {
-                    throw ApiException.Conflict(CoreErrorCodes.ApprovalRequired);
+                    await store.OnSubmittingAsync(doc, ct);
+                    var facts = store.ApprovalFacts(doc);
+                    if (await approvals.FindRuleAsync(doc, facts, ct) is not null)
+                    {
+                        throw ApiException.Conflict(CoreErrorCodes.ApprovalRequired);
+                    }
+
+                    if (RequiresApproval(facts))
+                    {
+                        throw ApiException.Conflict(CoreErrorCodes.ApprovalRuleRequired, "The document must be approved, but no approval rule of its type matches it.");
+                    }
                 }
 
                 var now = time.GetUtcNow();
@@ -139,6 +158,44 @@ public sealed class DocumentLifecycle(
             return result;
         }, ct: ct);
     }
+
+    public async Task<LifecycleResult> PostForProcessAsync(string typeKey, Guid id, CancellationToken ct) =>
+        await database.InTransactionAsync(async () =>
+        {
+            var definition = registry.Get(typeKey);
+            var store = Store(typeKey);
+            var doc = await store.FindForUpdateAsync(id, ct) ?? throw ApiException.NotFound();
+            if (!definition.SupportsPosting || definition.SupportsApproval || doc.Status != DocumentStatus.Draft)
+            {
+                throw Invalid(doc, "post");
+            }
+
+            var now = time.GetUtcNow();
+            doc.SubmittedBy = doc.ApprovedBy = user.RequireUserId();
+            doc.SubmittedAt = doc.ApprovedAt = now;
+            await PostInternalAsync(store, doc, DocumentStatus.Draft, ct);
+            await SaveAsync(store, ct);
+            return Result(doc);
+        }, ct: ct);
+
+    public async Task<LifecycleResult> PostApprovedByProcessAsync(string typeKey, Guid id, CancellationToken ct) =>
+        await database.InTransactionAsync(async () =>
+        {
+            var definition = registry.Get(typeKey);
+            var store = Store(typeKey);
+            var doc = await store.FindForUpdateAsync(id, ct) ?? throw ApiException.NotFound();
+            if (!definition.SupportsPosting || doc.Status != DocumentStatus.Draft)
+            {
+                throw Invalid(doc, "post");
+            }
+
+            var now = time.GetUtcNow();
+            doc.SubmittedBy = doc.ApprovedBy = user.RequireUserId();
+            doc.SubmittedAt = doc.ApprovedAt = now;
+            await PostInternalAsync(store, doc, DocumentStatus.Draft, ct);
+            await SaveAsync(store, ct);
+            return Result(doc);
+        }, ct: ct);
 
     public async Task<LifecycleResult> CancelAsync(string typeKey, Guid id, string reason, CancellationToken ct)
     {
@@ -232,24 +289,55 @@ public sealed class DocumentLifecycle(
         var finished = false;
         var result = await database.InTransactionAsync(async () =>
         {
-            var (def, store, doc) = await LoadAsync(typeKey, id, PermissionAction.Approve, ct);
+            // The approve permission is checked below: a delegate decides with the authority of the approver they stand in for.
+            var (def, store, doc) = await LoadAsync(typeKey, id, PermissionAction.Approve, ct, demand: false);
             definition = def;
+            var approveKey = Permissions.Key(def.PermissionResource, PermissionAction.Approve);
+            var userId = user.RequireUserId();
+            var own = await permissions.HasAsync(approveKey, ct) && (await scopes.GetAsync(ct)).Allows(doc.BranchId);
             if (doc.Status != DocumentStatus.PendingApproval)
             {
+                if (!own)
+                {
+                    throw ApiException.Forbidden(ErrorCodes.PermissionDenied);
+                }
+
                 throw Invalid(doc, approve ? "approve" : "reject");
             }
 
             request = await approvals.ActiveRequestAsync(typeKey, id, ct) ?? throw Invalid(doc, "approve");
-            var userId = user.RequireUserId();
-            if (!await approvals.CanDecideAsync(request, userId, ct))
+            var authority = await approvals.AuthorityAsync(request, userId, ct);
+            if (!own && !(authority.OnBehalfOf is { } principal && await userPermissions.HasAsync(principal, approveKey, ct)
+                          && await directory.CanAccessBranchAsync(principal, doc.BranchId, ct)))
+            {
+                if (!await permissions.HasAsync(approveKey, ct))
+                {
+                    throw new ApiException(403, ErrorCodes.PermissionDenied, details: new { permission = approveKey });
+                }
+
+                throw ApiException.NotFound();
+            }
+
+            if (!authority.CanDecide)
             {
                 throw ApiException.Forbidden(CoreErrorCodes.NotAnApprover);
             }
 
+            if (approve && authority.Block != ApprovalBlock.None)
+            {
+                throw new ApiException(403, authority.Block == ApprovalBlock.Limit ? CoreErrorCodes.ApprovalLimitExceeded : CoreErrorCodes.CreatorCannotApprove,
+                    details: new { limit = authority.Limit, amount = authority.Amount });
+            }
+
             var step = ApprovalEngine.CurrentStep(request).Order;
-            var allApproved = approvals.Decide(request, userId, approve, comment, channel);
+            var allApproved = approvals.Decide(request, userId, approve, comment, channel, authority.OnBehalfOf);
+            if (approve && !allApproved)
+            {
+                await approvals.RouteCurrentAsync(request, ct);
+            }
+
             timeline.Add(doc.TypeKey, doc.Id, ActivityKind.Approval, comment,
-                new { decision = approve ? "approved" : "rejected", step, of = request.Steps.Count, channel });
+                new { decision = approve ? "approved" : "rejected", step, of = request.Steps.Count, channel, onBehalfOf = authority.OnBehalfOf });
             if (!approve)
             {
                 doc.Status = DocumentStatus.Draft;
@@ -286,7 +374,8 @@ public sealed class DocumentLifecycle(
     private async Task PostInternalAsync(IDocumentStore store, Document doc, DocumentStatus from, CancellationToken ct)
     {
         var now = time.GetUtcNow();
-        doc.Number = await numbering.AssignAsync(doc, request.DeviceId, ct);
+        // A document that inherits its official number keeps it (P11: a purchase order revision is its order's number with an -R{n} suffix).
+        doc.Number ??= await numbering.AssignAsync(doc, request.DeviceId, ct);
         doc.Status = DocumentStatus.Posted;
         doc.PostedBy = user.RequireUserId();
         doc.PostedAt = now;
@@ -296,7 +385,7 @@ public sealed class DocumentLifecycle(
     }
 
     private async Task<(DocumentTypeDefinition Definition, IDocumentStore Store, Document Document)> LoadAsync(
-        string typeKey, Guid id, PermissionAction action, CancellationToken ct)
+        string typeKey, Guid id, PermissionAction action, CancellationToken ct, bool demand = true)
     {
         var definition = registry.Get(typeKey);
         if (!await features.IsEnabledAsync(definition.ModuleKey, ct))
@@ -304,16 +393,23 @@ public sealed class DocumentLifecycle(
             throw ApiException.Forbidden(ErrorCodes.ModuleDisabled);
         }
 
-        await permissions.DemandAsync(Permissions.Key(definition.PermissionResource, action), ct);
+        if (demand)
+        {
+            await permissions.DemandAsync(Permissions.Key(definition.PermissionResource, action), ct);
+        }
+
         var store = Store(typeKey);
         var document = await store.FindForUpdateAsync(id, ct) ?? throw ApiException.NotFound();
-        if (!(await scopes.GetAsync(ct)).Allows(document.BranchId))
+        if (demand && !(await scopes.GetAsync(ct)).Allows(document.BranchId))
         {
             throw ApiException.NotFound();
         }
 
         return (definition, store, document);
     }
+
+    private static bool RequiresApproval(IReadOnlyDictionary<string, decimal> facts) =>
+        facts.TryGetValue(IDocumentStore.ApprovalRequiredFact, out var required) && required > 0;
 
     private IDocumentStore Store(string typeKey) =>
         stores.FirstOrDefault(s => s.TypeKey == typeKey) ?? throw ApiException.NotFound(CoreErrorCodes.UnknownDocumentType);

@@ -78,7 +78,10 @@ public sealed record BranchDto(
     string? TaxRegistrationNumber,
     string? ActivityCode,
     bool IsActive,
-    string RowVersion);
+    string RowVersion,
+    string? BuildingNumber = null,
+    string? District = null,
+    string? TaxBranchCode = null);
 
 public sealed record SaveBranchRequest(
     Guid CompanyId,
@@ -93,7 +96,10 @@ public sealed record SaveBranchRequest(
     string? TaxRegistrationNumber,
     string? ActivityCode,
     bool IsActive = true,
-    string? RowVersion = null);
+    string? RowVersion = null,
+    string? BuildingNumber = null,
+    string? District = null,
+    string? TaxBranchCode = null);
 
 public sealed class SaveBranchRequestValidator : AbstractValidator<SaveBranchRequest>
 {
@@ -110,6 +116,9 @@ public sealed class SaveBranchRequestValidator : AbstractValidator<SaveBranchReq
         RuleFor(x => x.Phone).MaximumLength(30);
         RuleFor(x => x.TaxRegistrationNumber).MaximumLength(30);
         RuleFor(x => x.ActivityCode).MaximumLength(20);
+        RuleFor(x => x.BuildingNumber).MaximumLength(20);
+        RuleFor(x => x.District).MaximumLength(100);
+        RuleFor(x => x.TaxBranchCode).MaximumLength(20);
     }
 }
 
@@ -387,9 +396,13 @@ public sealed class BranchesController(OrganizationDbContext db, IDataScopeProvi
         b.Phone = r.Phone;
         b.TaxRegistrationNumber = r.TaxRegistrationNumber;
         b.ActivityCode = r.ActivityCode;
+        // The e-invoice address fields (P8) are kept when a client that does not know them leaves them out; an empty string clears them.
+        b.BuildingNumber = r.BuildingNumber is null ? b.BuildingNumber : r.BuildingNumber.Trim() is { Length: > 0 } building ? building : null;
+        b.District = r.District is null ? b.District : r.District.Trim() is { Length: > 0 } district ? district : null;
+        b.TaxBranchCode = r.TaxBranchCode is null ? b.TaxBranchCode : r.TaxBranchCode.Trim() is { Length: > 0 } code ? code : null;
         b.IsActive = r.IsActive;
     }
 
     internal static BranchDto ToDto(Branch b) => new(b.Id, b.CompanyId, b.Code, b.NameAr, b.NameEn, b.Address, b.City, b.Region, b.PostalCode,
-        b.Phone, b.TaxRegistrationNumber, b.ActivityCode, b.IsActive, RowVersions.Encode(b.RowVersion));
+        b.Phone, b.TaxRegistrationNumber, b.ActivityCode, b.IsActive, RowVersions.Encode(b.RowVersion), b.BuildingNumber, b.District, b.TaxBranchCode);
 }

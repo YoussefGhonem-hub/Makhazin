@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Makhazin.Modules.Sales.Contracts</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Makhazin.SharedKernel\Makhazin.SharedKernel.csproj" />
+    <!-- The e-invoice event (SalesDocumentIssued) is an outbox integration event P21, P44, P45 and P46 subscribe to: it needs the
+         IIntegrationEvent marker of the building blocks (no module). -->
+    <ProjectReference Include="..\..\..\Makhazin.BuildingBlocks\Makhazin.BuildingBlocks.csproj" />
+    <!-- Document statuses (Core), the e-invoice status, buyer and tax result (Tax), and the payment method of POS payments (Treasury). No
+         contract references the sales contract (ADR 0014). -->
+    <ProjectReference Include="..\..\Core\Makhazin.Modules.Core.Contracts\Makhazin.Modules.Core.Contracts.csproj" />
+    <ProjectReference Include="..\..\Tax\Makhazin.Modules.Tax.Contracts\Makhazin.Modules.Tax.Contracts.csproj" />
+    <ProjectReference Include="..\..\Treasury\Makhazin.Modules.Treasury.Contracts\Makhazin.Modules.Treasury.Contracts.csproj" />
+  </ItemGroup>
+</Project>

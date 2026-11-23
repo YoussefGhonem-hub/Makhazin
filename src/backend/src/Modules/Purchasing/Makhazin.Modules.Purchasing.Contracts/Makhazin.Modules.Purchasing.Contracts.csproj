@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Makhazin.Modules.Purchasing.Contracts</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Makhazin.SharedKernel\Makhazin.SharedKernel.csproj" />
+    <!-- The purchasing contract reports document statuses (Core). It builds on no other contract, so P12, P23 and P24 can use it freely
+         (ADR 0004, ADR 0013). -->
+    <ProjectReference Include="..\..\Core\Makhazin.Modules.Core.Contracts\Makhazin.Modules.Core.Contracts.csproj" />
+  </ItemGroup>
+</Project>

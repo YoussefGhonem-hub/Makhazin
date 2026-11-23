@@ -7,11 +7,19 @@ using Makhazin.BuildingBlocks.Infrastructure;
 using Makhazin.BuildingBlocks.Modules;
 using Makhazin.BuildingBlocks.Security;
 using Makhazin.BuildingBlocks.Web;
+using Makhazin.Modules.Accounting;
 using Makhazin.Modules.Core;
 using Makhazin.Modules.Identity;
+using Makhazin.Modules.Inventory;
 using Makhazin.Modules.Organization;
+using Makhazin.Modules.Partners;
 using Makhazin.Modules.Platform;
+using Makhazin.Modules.Pos;
+using Makhazin.Modules.Purchasing;
+using Makhazin.Modules.Sales;
 using Makhazin.Modules.Samples;
+using Makhazin.Modules.Tax;
+using Makhazin.Modules.Treasury;
 using Makhazin.Modules.Workspace;
 using Hangfire;
 using Hangfire.Dashboard;
@@ -35,6 +43,14 @@ internal static class HostSetup
         new OrganizationModule(),
         new CoreModule(),
         new WorkspaceModule(),
+        new AccountingModule(),
+        new PartnersModule(),
+        new TreasuryModule(),
+        new TaxModule(),
+        new InventoryModule(),
+        new PurchasingModule(),
+        new SalesModule(),
+        new PosModule(),
         new SamplesModule(),
     ];
 

@@ -27,6 +27,8 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
     public DbSet<ActivityEntry> Activities => Set<ActivityEntry>();
     public DbSet<Attachment> Attachments => Set<Attachment>();
     public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
+    public DbSet<ApprovalDelegation> ApprovalDelegations => Set<ApprovalDelegation>();
+    public DbSet<ApprovalSettings> ApprovalSettings => Set<ApprovalSettings>();
 
     protected override void ConfigureModel(ModelBuilder b)
     {
@@ -77,10 +79,27 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
             e.HasIndex(x => x.Status);
         });
 
+        b.Entity<ApprovalDelegation>(e =>
+        {
+            e.Property(x => x.DocumentTypeKey).HasMaxLength(60);
+            e.Property(x => x.Reason).HasMaxLength(500);
+            e.HasIndex(x => new { x.ToUserId, x.EndsAt });
+            e.HasIndex(x => new { x.FromUserId, x.EndsAt });
+            e.ToTable(t => t.IsTemporal());
+        });
+
+        b.Entity<ApprovalSettings>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.ToTable(t => t.IsTemporal());
+        });
+
         b.Entity<ApprovalStepState>(e =>
         {
             e.Property(x => x.Comment).HasMaxLength(1000);
             e.Property(x => x.Channel).HasMaxLength(20);
+            e.Property(x => x.EscalationReason).HasMaxLength(30);
             e.HasIndex(x => new { x.Status, x.ApproverUserId });
             e.HasIndex(x => new { x.Status, x.ApproverRoleId });
             e.HasIndex(x => new { x.Status, x.AssignedUserId });

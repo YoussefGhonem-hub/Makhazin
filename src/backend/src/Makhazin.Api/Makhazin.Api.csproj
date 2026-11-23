@@ -34,6 +34,14 @@
     <ProjectReference Include="..\Modules\Organization\Makhazin.Modules.Organization\Makhazin.Modules.Organization.csproj" />
     <ProjectReference Include="..\Modules\Core\Makhazin.Modules.Core\Makhazin.Modules.Core.csproj" />
     <ProjectReference Include="..\Modules\Workspace\Makhazin.Modules.Workspace\Makhazin.Modules.Workspace.csproj" />
+    <ProjectReference Include="..\Modules\Accounting\Makhazin.Modules.Accounting\Makhazin.Modules.Accounting.csproj" />
+    <ProjectReference Include="..\Modules\Partners\Makhazin.Modules.Partners\Makhazin.Modules.Partners.csproj" />
+    <ProjectReference Include="..\Modules\Treasury\Makhazin.Modules.Treasury\Makhazin.Modules.Treasury.csproj" />
+    <ProjectReference Include="..\Modules\Tax\Makhazin.Modules.Tax\Makhazin.Modules.Tax.csproj" />
+    <ProjectReference Include="..\Modules\Inventory\Makhazin.Modules.Inventory\Makhazin.Modules.Inventory.csproj" />
+    <ProjectReference Include="..\Modules\Purchasing\Makhazin.Modules.Purchasing\Makhazin.Modules.Purchasing.csproj" />
+    <ProjectReference Include="..\Modules\Sales\Makhazin.Modules.Sales\Makhazin.Modules.Sales.csproj" />
+    <ProjectReference Include="..\Modules\Pos\Makhazin.Modules.Pos\Makhazin.Modules.Pos.csproj" />
     <ProjectReference Include="..\Modules\Samples\Makhazin.Modules.Samples\Makhazin.Modules.Samples.csproj" />
   </ItemGroup>
   <ItemGroup>

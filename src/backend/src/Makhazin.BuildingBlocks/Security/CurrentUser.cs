@@ -12,6 +12,12 @@ public static class MakhazinClaims
     public const string Name = "name";
     public const string PlatformAdmin = "pa";
     public const string Support = "sup";
+
+    /// <summary>A support session in which the owner allowed changes ("true"); without it support is read-only.</summary>
+    public const string SupportWrite = "supw";
+
+    /// <summary>The platform roles of Makhazin staff (space separated, see <see cref="Security.PlatformRoles"/>).</summary>
+    public const string PlatformRoles = "prl";
 }
 
 /// <summary>Who is acting in the current scope: a signed-in user, or a background job.</summary>
@@ -24,6 +30,12 @@ public interface ICurrentUser
     string? DisplayName { get; }
     bool IsPlatformAdmin { get; }
     bool IsSupport { get; }
+
+    /// <summary>A support session in which the owner allowed changes (support is read-only by default).</summary>
+    bool SupportCanWrite => false;
+
+    /// <summary>The platform roles of a Makhazin staff account (empty for tenant users).</summary>
+    IReadOnlySet<string> PlatformRoles => new HashSet<string>();
 
     /// <summary>A background job or public link acting for the tenant itself, with no user.</summary>
     bool IsSystem { get; }
@@ -55,6 +67,12 @@ public sealed class CurrentUser(IHttpContextAccessor accessor) : ICurrentUser
     public bool IsPlatformAdmin => _override is null && Principal?.FindFirstValue(MakhazinClaims.PlatformAdmin) == "true";
 
     public bool IsSupport => _override is null && Principal?.FindFirstValue(MakhazinClaims.Support) == "true";
+
+    public bool SupportCanWrite => IsSupport && Principal?.FindFirstValue(MakhazinClaims.SupportWrite) == "true";
+
+    public IReadOnlySet<string> PlatformRoles => _override is not null
+        ? new HashSet<string>()
+        : (Principal?.FindFirstValue(MakhazinClaims.PlatformRoles) ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
 
     public bool IsSystem => _override is { UserId: null };
 

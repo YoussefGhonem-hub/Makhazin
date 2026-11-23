@@ -104,5 +104,8 @@ public sealed class SupportAccessGrant : Entity
     public DateTimeOffset? RevokedAt { get; set; }
     public string? Reason { get; set; }
 
+    /// <summary>The owner also allowed support to change data; without it support sessions are read-only (P1).</summary>
+    public bool AllowChanges { get; set; }
+
     public bool IsActiveAt(DateTimeOffset now) => RevokedAt is null && ExpiresAt > now;
 }

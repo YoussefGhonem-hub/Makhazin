@@ -38,6 +38,14 @@ public interface IHasTimestamps
 [AttributeUsage(AttributeTargets.Class)]
 public sealed class NotAuditedAttribute : Attribute;
 
+/// <summary>
+/// A line-like entity a posting writes by the hundred (document lines, ledger rows, derived balances). Inside a transaction its new and
+/// changed rows are written with one statement per table and column set (<c>SetBasedWritesInterceptor</c>), after the guards, timestamps
+/// and audit rows of the save, instead of one statement per row whose text changes with the row count.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class)]
+public sealed class SetBasedWritesAttribute : Attribute;
+
 /// <summary>A property whose value is never written to the audit log (hashes, secrets).</summary>
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class AuditMaskAttribute : Attribute;

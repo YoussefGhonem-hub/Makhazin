@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Makhazin.Modules.Tax.Contracts</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Makhazin.SharedKernel\Makhazin.SharedKernel.csproj" />
+    <!-- The tax contract builds journal lines (Accounting), names the partner types of e-invoicing (Partners) and returns the print
+         model of a tax invoice (Workspace). Contracts may use other contracts, never modules (ADR 0004, ADR 0009). -->
+    <ProjectReference Include="..\..\Accounting\Makhazin.Modules.Accounting.Contracts\Makhazin.Modules.Accounting.Contracts.csproj" />
+    <ProjectReference Include="..\..\Partners\Makhazin.Modules.Partners.Contracts\Makhazin.Modules.Partners.Contracts.csproj" />
+    <ProjectReference Include="..\..\Workspace\Makhazin.Modules.Workspace.Contracts\Makhazin.Modules.Workspace.Contracts.csproj" />
+  </ItemGroup>
+</Project>

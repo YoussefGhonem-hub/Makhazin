@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Makhazin.Modules.Inventory.Contracts</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Makhazin.SharedKernel\Makhazin.SharedKernel.csproj" />
+    <!-- The stock ledger builds journal lines (Accounting), and items carry their e-invoice code (Tax: ItemTaxCode, the GS1 check).
+         Contracts may use other contracts, never modules (ADR 0004, ADR 0010). -->
+    <ProjectReference Include="..\..\Accounting\Makhazin.Modules.Accounting.Contracts\Makhazin.Modules.Accounting.Contracts.csproj" />
+    <ProjectReference Include="..\..\Tax\Makhazin.Modules.Tax.Contracts\Makhazin.Modules.Tax.Contracts.csproj" />
+  </ItemGroup>
+</Project>

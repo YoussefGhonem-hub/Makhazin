@@ -80,6 +80,36 @@ public interface IListSource
 }
 
 // ------------------------------------------------------------------------------------------------
+// Report export (SPEC §4.6): any report a module computes itself, as Excel or PDF.
+// ------------------------------------------------------------------------------------------------
+
+/// <param name="SensitivePermission">
+/// Like <c>[SensitiveField]</c> on a response: the exporter drops the column (and its values) for a user without this permission
+/// (<c>sensitive.viewCost</c>, <c>sensitive.viewPurchasePrice</c>, <c>sensitive.viewMargin</c>), so an export never shows what the screen hides.
+/// </param>
+public sealed record ExportColumn(string Key, string LabelAr, string LabelEn, ListFieldType Type = ListFieldType.Text, string? SensitivePermission = null);
+
+/// <summary>A computed report as a flat table. <see cref="Subtitle"/> holds the filters (company, period, branch).</summary>
+public sealed record ExportTable(
+    string Key,
+    string TitleAr,
+    string TitleEn,
+    IReadOnlyList<ExportColumn> Columns,
+    IReadOnlyList<IReadOnlyDictionary<string, object?>> Rows,
+    string? SubtitleAr = null,
+    string? SubtitleEn = null);
+
+public sealed record ExportedFile(byte[] Content, string ContentType, string FileName);
+
+/// <summary>Turns a module's report into Excel or PDF with the same layout as list exports. Every export is audited.</summary>
+public interface ITableExporter
+{
+    /// <param name="format"><c>xlsx</c> or <c>pdf</c>.</param>
+    /// <param name="language"><c>ar</c> (right to left) or <c>en</c>.</param>
+    Task<ExportedFile> ExportAsync(ExportTable table, string format, string language, CancellationToken ct = default);
+}
+
+// ------------------------------------------------------------------------------------------------
 // Excel import (SPEC §4.6): template, column mapping, preview, per-row errors before anything is saved.
 // ------------------------------------------------------------------------------------------------
 
@@ -113,7 +143,27 @@ public sealed record ImportRow(int RowNumber, IReadOnlyDictionary<string, string
 
 public sealed record ImportRowError(int RowNumber, string? Column, string Code);
 
-/// <summary>An importable data set, for example branches or opening balances. Modules register one per set.</summary>
+/// <summary>
+/// A value given once for the whole file when it is uploaded, not per row: for example the bank account of a bank
+/// statement. The client sends it as a form field (or query parameter) named <see cref="Key"/> with the file.
+/// </summary>
+public sealed record ImportParameter(string Key, string LabelAr, string LabelEn, ImportColumnType Type, bool Required, int MaxLength = 200);
+
+/// <summary>
+/// The upload's <see cref="ImportParameter"/> values, for a definition's <see cref="IImportDefinition.ValidateAsync"/> and
+/// <see cref="IImportDefinition.ImportAsync"/> (resolve it from the services they receive).
+/// </summary>
+public interface IImportContext
+{
+    IReadOnlyDictionary<string, string> Parameters { get; }
+
+    string? Parameter(string key) => Parameters.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
+}
+
+/// <summary>
+/// An importable data set, for example branches or opening balances. Modules register one per set. Files are Excel
+/// (<c>.xlsx</c>, first sheet) or CSV (UTF-8 with or without a BOM, comma or semicolon separated); the first row holds the headers.
+/// </summary>
 public interface IImportDefinition
 {
     string Key { get; }
@@ -124,6 +174,9 @@ public interface IImportDefinition
     /// <summary>The permission needed to run this import.</summary>
     string Permission { get; }
     IReadOnlyList<ImportColumn> Columns { get; }
+
+    /// <summary>Values given once on upload (see <see cref="ImportParameter"/>); none by default.</summary>
+    IReadOnlyList<ImportParameter> Parameters => [];
 
     /// <summary>
     /// Business checks on top of the column types (unknown codes, duplicates in the file or the
@@ -294,6 +347,11 @@ public sealed record PrintField(string Key, string LabelAr, string LabelEn, stri
 
 public sealed record PrintColumn(string Key, string LabelAr, string LabelEn, bool Numeric = false);
 
+/// <summary>A table printed after the lines and totals (a tax invoice's totals per VAT category, P8).</summary>
+public sealed record PrintTable(string TitleAr, string TitleEn, IReadOnlyList<PrintColumn> Columns, IReadOnlyList<IReadOnlyDictionary<string, string>> Rows);
+
+/// <param name="Tables">Extra tables after the totals.</param>
+/// <param name="QrCode">A PNG printed at the end (the ZATCA QR code of a Saudi tax invoice, P8).</param>
 public sealed record PrintModel(
     string TitleAr,
     string TitleEn,
@@ -308,7 +366,9 @@ public sealed record PrintModel(
     IReadOnlyList<PrintField> Totals,
     decimal? AmountForWords,
     string? Notes,
-    string Status);
+    string Status,
+    IReadOnlyList<PrintTable>? Tables = null,
+    byte[]? QrCode = null);
 
 public interface IPrintModelProvider
 {
@@ -317,8 +377,47 @@ public interface IPrintModelProvider
     Task<PrintModel> BuildAsync(Guid documentId, CancellationToken ct);
 }
 
+/// <summary>
+/// Something printable that is not a document, such as a partner statement (P6): it has print templates of its
+/// own (keyed by <see cref="Key"/>) and the module checks <see cref="PrintPermission"/> before rendering.
+/// </summary>
+/// <param name="Thermal">Its default template is the 80 mm thermal roll (P13: a POS receipt, a shift report); an A4 one is seeded beside it.</param>
+public sealed record PrintableDefinition(string Key, string ModuleKey, string NameAr, string NameEn, string PrintPermission, bool Thermal = false);
+
+/// <summary>Renders a print model the module built itself (a statement, a report) with the tenant's templates for a <see cref="PrintableDefinition"/>.</summary>
+public interface IPrintRenderer
+{
+    /// <param name="templateId">A template of <paramref name="printableKey"/>; null picks the company's default, then the tenant's.</param>
+    Task<ExportedFile> RenderAsync(string printableKey, PrintModel model, Guid? templateId = null, CancellationToken ct = default);
+}
+
+// ------------------------------------------------------------------------------------------------
+// Share-link responses (SPEC §7 "عرض سعر ... رابط يوافق عليه العميل"): the module that owns a document hears the recipient's accept or reject.
+// ------------------------------------------------------------------------------------------------
+
+/// <summary>A recipient accepted or rejected a document through its approval share link: who (the name they typed), when, from which address.</summary>
+public sealed record ShareLinkResponse(Guid LinkId, string EntityType, Guid EntityId, bool Accepted, string Name, string? Comment, string? IpAddress, string? UserAgent,
+    DateTimeOffset RespondedAt);
+
+/// <summary>
+/// Implemented by the module of a document type that customers answer through a share link (P12 quotations). Called inside the response's
+/// transaction before it is saved: throwing refuses the response (an expired quotation), and the link stays unanswered.
+/// </summary>
+public interface IShareLinkResponseHandler
+{
+    bool Handles(string entityType);
+
+    Task OnRespondedAsync(ShareLinkResponse response, CancellationToken ct);
+}
+
 public static class WorkspaceRegistration
 {
+    public static IServiceCollection AddShareLinkResponseHandler<THandler>(this IServiceCollection services) where THandler : class, IShareLinkResponseHandler
+    {
+        services.AddScoped<IShareLinkResponseHandler, THandler>();
+        return services;
+    }
+
     public static IServiceCollection AddListSource<TSource>(this IServiceCollection services) where TSource : class, IListSource
     {
         services.AddSingleton<IListSource, TSource>();
@@ -352,6 +451,13 @@ public static class WorkspaceRegistration
     public static IServiceCollection AddCustomizableEntity(this IServiceCollection services, CustomizableEntity entity)
     {
         services.AddSingleton(entity);
+        return services;
+    }
+
+    /// <summary>Registers a printable that is not a document; it gets default templates and can be rendered with <see cref="IPrintRenderer"/>.</summary>
+    public static IServiceCollection AddPrintable(this IServiceCollection services, PrintableDefinition definition)
+    {
+        services.AddSingleton(definition);
         return services;
     }
 }

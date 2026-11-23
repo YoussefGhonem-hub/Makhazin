@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Makhazin.Modules.Accounting.Contracts</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- IServiceCollection for the registration helpers (posting purposes, FX revaluation sources). -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Makhazin.SharedKernel\Makhazin.SharedKernel.csproj" />
+  </ItemGroup>
+</Project>
