@@ -133,10 +133,14 @@ export class MemberPage implements OnInit {
     this.rolesStatus.set('loading');
     try {
       const roleIds = [...this.selectedRoles()];
-      await this.users.setRoles(member.userId, roleIds);
+      const result = await this.users.setRoles(member.userId, roleIds);
       this.rolesStatus.set('success');
       this.member.set({ ...member, roleIds });
       this.notify.success('users.rolesSaved');
+      // Segregation of duties (SPEC §4.1): conflicting roles are allowed, recorded and shown.
+      for (const conflict of result.warnings) {
+        this.notify.info('users.dutyConflict', { rule: this.i18n.name(conflict) });
+      }
       if (this.isSelf()) void this.session.reload();
       setTimeout(() => this.rolesStatus.set('idle'), 900);
     } catch (error) {

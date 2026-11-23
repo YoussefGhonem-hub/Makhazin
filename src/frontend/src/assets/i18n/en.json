@@ -367,6 +367,7 @@
     "noRoleAccess": "You can't see the roles of this account.",
     "saveRoles": "Save roles",
     "rolesSaved": "Roles saved.",
+    "dutyConflict": "Separation of duties: together these roles break the rule “{rule}”. The change is allowed and recorded.",
     "scopeSaved": "Data scope saved.",
     "disable": "Turn off access",
     "enable": "Turn on access",
@@ -478,7 +479,12 @@
       "revoked": "Support access ended.",
       "history": "Recent access",
       "expired": "Ended",
-      "revokedState": "Ended by you"
+      "revokedState": "Ended by you",
+      "access": "What support may do",
+      "allowChanges": "Support may also make changes",
+      "allowChangesHint": "Off: support can only look. Every change they make is recorded.",
+      "viewOnly": "View only",
+      "canChange": "Can make changes"
     }
   },
   "platform": {
@@ -753,6 +759,16 @@
     "TENANT_NOT_SUSPENDED": "The account isn't suspended.",
     "TENANT_ALREADY_PROVISIONED": "The account is already set up.",
     "CONCURRENCY_CONFLICT": "Someone else changed this in the meantime. Reload to see their changes, then try again.",
+    "LAST_ACCOUNT_OWNER": "The account needs at least one active owner. Make someone else an owner first.",
+    "OWNER_ONLY_PERMISSION": "Only the account owner role can hold this permission.",
+    "ROLE_MODULE_DISABLED": "This role belongs to a part of Makhazin that isn't switched on for your account.",
+    "UNKNOWN_LIMIT": "That limit doesn't exist.",
+    "DEVICE_NOT_TRUSTED": "Your role can only sign in from a registered device of your branch.",
+    "SESSION_IDLE": "You were signed out after a period without activity. Sign in again.",
+    "APPROVAL_LIMIT_EXCEEDED": "The amount is above your approval limit, so a higher approver decides.",
+    "CREATOR_CANNOT_APPROVE": "You created this document, so someone else must approve it.",
+    "APPROVAL_RULE_REQUIRED": "This document needs an approval, but no approval rule covers it. Ask an administrator to add one.",
+    "SYSTEM_RULE": "This built-in rule can't be changed this way. Turn it off instead, or add another rule.",
     "RATE_LIMITED": "Too many attempts. Wait a minute and try again.",
     "DUPLICATE_CODE": "This code is already used.",
     "IN_USE": "It's in use and can't be removed.",

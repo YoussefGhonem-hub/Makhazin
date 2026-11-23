@@ -16,6 +16,7 @@ import type {
   LoginResult,
   MeDto,
   MemberDto,
+  UserRolesResult,
   ModuleDto,
   PagedTenants,
   PermissionCatalogDto,
@@ -185,7 +186,7 @@ export class UsersApi extends ApiClient {
     return this.get<MemberDto>(`/api/users/${id}`);
   }
   setRoles(id: string, roleIds: string[]) {
-    return this.put(`/api/users/${id}/roles`, { roleIds });
+    return this.put<UserRolesResult>(`/api/users/${id}/roles`, { roleIds });
   }
   setScope(id: string, scope: ScopeDto) {
     return this.put(`/api/users/${id}/scope`, scope);

@@ -26,6 +26,7 @@ export type UpdateProfileRequest = S['UpdateProfileRequest'];
 export type UpdatePreferencesRequest = S['UpdatePreferencesRequest'];
 
 export type MemberDto = S['MemberDto'];
+export type UserRolesResult = S['UserRolesResult'];
 export type InvitationDto = S['InvitationDto'];
 export type InviteRequest = S['InviteRequest'];
 export type PublicInvitationDto = S['PublicInvitationDto'];

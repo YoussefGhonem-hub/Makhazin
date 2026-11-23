@@ -66,6 +66,7 @@
                     <mk-icon name="verified" [size]="20" />
                     <span class="grant-text">
                       {{ 'subscription.support.activeUntil' | t }} <bdi>{{ g.expiresAt | mkDate: 'datetime' }}</bdi>
+                      <span class="mk-muted">· {{ (g.allowChanges ? 'subscription.support.canChange' : 'subscription.support.viewOnly') | t }}</span>
                       @if (g.reason) {
                         <span class="mk-muted" dir="auto">· {{ g.reason }}</span>
                       }
@@ -79,6 +80,12 @@
                     </mk-field>
                     <mk-field for="reason" [label]="'subscription.support.reason' | t" [control]="grantForm.controls.reason">
                       <input mkInput id="reason" formControlName="reason" dir="auto" />
+                    </mk-field>
+                    <mk-field for="allowChanges" [label]="'subscription.support.access' | t" [hint]="'subscription.support.allowChangesHint' | t">
+                      <label class="mk-check-row">
+                        <mk-switch inputId="allowChanges" formControlName="allowChanges" />
+                        {{ 'subscription.support.allowChanges' | t }}
+                      </label>
                     </mk-field>
                     <div class="grant-actions">
                       <mk-submit-button [status]="grantStatus()">{{ 'subscription.support.grant' | t }}</mk-submit-button>
@@ -96,6 +103,7 @@
                             {{ (g.isActive ? 'common.active' : g.revokedAt ? 'subscription.support.revokedState' : 'subscription.support.expired') | t }}
                           </mk-badge>
                           <span class="mk-body-s">{{ g.grantedAt | mkDate: 'datetime' }} – {{ g.expiresAt | mkDate: 'datetime' }}</span>
+                          <span class="mk-body-s mk-muted">{{ (g.allowChanges ? 'subscription.support.canChange' : 'subscription.support.viewOnly') | t }}</span>
                           @if (g.reason) {
                             <span class="mk-body-s mk-muted" dir="auto">{{ g.reason }}</span>
                           }

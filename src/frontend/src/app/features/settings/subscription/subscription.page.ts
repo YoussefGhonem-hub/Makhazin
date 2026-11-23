@@ -21,6 +21,7 @@ import { TicketCard } from '../../../shared/ui/ticket-card';
 import { loadable } from '../../../shared/util/loadable';
 import { MkInput } from '../../../shared/ui/input';
 import { MkSelect } from '../../../shared/ui/select';
+import { MkSwitch } from '../../../shared/ui/switch';
 
 /**
  * Settings → Subscription (P1): the plan, its status and limits, the modules switched on, and —
@@ -28,7 +29,7 @@ import { MkSelect } from '../../../shared/ui/select';
  */
 @Component({
   selector: 'mk-subscription-page',
-  imports: [ReactiveFormsModule, MkInput, MkSelect, TranslatePipe, DatePipe, NumberPipe, Page, TicketCard, Badge, Icon, Skeleton, StateSwitcher, StateTemplate, FormSection, Field, SubmitButton],
+  imports: [ReactiveFormsModule, MkInput, MkSelect, MkSwitch, TranslatePipe, DatePipe, NumberPipe, Page, TicketCard, Badge, Icon, Skeleton, StateSwitcher, StateTemplate, FormSection, Field, SubmitButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './subscription.page.html',
   styleUrl: './subscription.page.scss',
@@ -66,6 +67,7 @@ export class SubscriptionPage implements OnInit {
   protected readonly grantForm = inject(FormBuilder).nonNullable.group({
     hours: [24, [Validators.required, Validators.min(1), Validators.max(168)]],
     reason: ['', [Validators.maxLength(500)]],
+    allowChanges: [false],
   });
   protected readonly grantStatus = signal<SubmitStatus>('idle');
 
@@ -100,13 +102,13 @@ export class SubscriptionPage implements OnInit {
     const v = this.grantForm.getRawValue();
     this.grantStatus.set('loading');
     try {
-      const grant = await this.api.grantSupport({ hours: Number(v.hours), reason: v.reason.trim() || null });
+      const grant = await this.api.grantSupport({ hours: Number(v.hours), reason: v.reason.trim() || null, allowChanges: v.allowChanges });
       this.grantStatus.set('success');
       this.grants.update((list) => [grant, ...(list ?? [])]);
       this.notify.success('subscription.support.granted');
       setTimeout(() => {
         this.grantStatus.set('idle');
-        this.grantForm.reset({ hours: 24, reason: '' });
+        this.grantForm.reset({ hours: 24, reason: '', allowChanges: false });
       }, 900);
     } catch (error) {
       this.grantStatus.set('idle');

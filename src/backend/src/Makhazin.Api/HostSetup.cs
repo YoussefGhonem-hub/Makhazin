@@ -101,7 +101,7 @@ internal static class HostSetup
             o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
         });
 
-        services.AddOpenApi();
+        services.AddOpenApi(o => o.CreateSchemaReferenceId = SchemaIds.Create);
         services.AddHealthChecks();
         services.AddCors(o => o.AddDefaultPolicy(p => p
             .WithOrigins(configuration.GetSection("Cors:Origins").Get<string[]>() ?? ["http://localhost:4200"])

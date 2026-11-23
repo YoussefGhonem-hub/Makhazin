@@ -30,7 +30,7 @@ dotnet run --project src/Makhazin.Api -- seed-platform-admin you@example.com --n
 The second command prints a temporary password once. Add `--roles support,billing,partners` for another platform team role (admin by default); afterwards an administrator manages staff at `/api/platform/staff`. Every platform account must set up two-factor sign-in on its first sign-in.
 
 4. Run the API with `dotnet run --project src/Makhazin.Api`. It listens on http://localhost:5080 and serves:
-   - the OpenAPI document at `/openapi/v1.json`;
+   - the OpenAPI document at `/openapi/v1.json` (a DTO whose name another module also uses gets its module as a prefix there, for example `PurchasingReturnDto`; two types left with one name fail the document: `SchemaIds`);
    - the Scalar UI at `/scalar` (Development);
    - the Hangfire dashboard at `/hangfire` (Development, local requests only).
 
@@ -382,7 +382,7 @@ dotnet test tests/Makhazin.IntegrationTests   # needs SQL Server; set MAKHAZIN_T
   - Commission per item group applies to the sales basis only; there is no commission on margin and no target per item group. Price lists per branch, promotions, coupons and loyalty are P21.
   - Customer statements by email reuse P6's statement and P4's email (WhatsApp is P46).
 - **Point of sale (P13) leftovers:**
-  - The Angular PWA (IndexedDB cache, service worker, sync queue, cashier screen, printing) is not built; it is built against the bootstrap, delta and sync contract of ADR 0015 §5 and the pure rules in `Pos.Contracts`. The OpenAPI file was not regenerated for the POS endpoints.
+  - The Angular PWA (IndexedDB cache, service worker, sync queue, cashier screen, printing) is not built; it is built against the bootstrap, delta and sync contract of ADR 0015 §5 and the pure rules in `Pos.Contracts`.
   - Decision D11 (Egyptian e-receipts issued offline) is open: receipts carry their `EInvoiceStatus` and the `SalesDocumentIssued` event; nothing is sent to the ETA or ZATCA (P44, P45), and the ZATCA Phase 2 device certificate (`Device.AuthoritySerial`) is unused.
   - The per-shift GL mode summarizes walk-in receipts only (customer receipts and receipts synced after the close post on their own); tills sell in the company's base currency.
   - An override typed offline is checked at the sync (the PIN never leaves the server) and flagged when wrong; offline items are ordered and cut off at revocation by the device's own clock.

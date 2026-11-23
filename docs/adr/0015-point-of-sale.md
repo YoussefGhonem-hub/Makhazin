@@ -188,7 +188,7 @@ Lists `pos.shifts`, `pos.receipts`, `pos.cashMovements`, `pos.terminals` (`/api/
 
 ## Not done (open items)
 
-- **The PWA client** (Angular, IndexedDB cache, service worker, sync queue, keyboard and touch UI, receipt printing via the print model or ESC/POS): not in this code. The server contract above, the pure rules in the contracts and the tests' `Till` driver (`tests/Makhazin.IntegrationTests/PosFixtures.cs`) are what it is built against; the OpenAPI file was not regenerated.
+- **The PWA client** (Angular, IndexedDB cache, service worker, sync queue, keyboard and touch UI, receipt printing via the print model or ESC/POS): not in this code. The server contract above, the pure rules in the contracts and the tests' `Till` driver (`tests/Makhazin.IntegrationTests/PosFixtures.cs`) are what it is built against; the POS endpoints are in the OpenAPI snapshot (`src/frontend/openapi/v1.json`).
 - **D11** (Egyptian rules for issuing e-receipts offline): open. Every receipt carries its `EInvoiceStatus` and the outbox event; whether an Egyptian e-receipt may be handed over before the ETA accepts it, and the offline e-receipt UUID/QR, wait for D11 and P44. The receipt prints the authority's id and QR once P44 records them.
 - ZATCA Phase 2 (XML, signing, the device's CSID — `Device.AuthoritySerial` is the slot) is P45; the Phase 1 QR is printed now.
 - An offline supervisor override cannot be verified on the device (no PIN data leaves the server): it is verified at the sync and flagged when wrong.
