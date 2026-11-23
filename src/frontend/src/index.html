@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light" data-density="touch">
+  <head>
+    <meta charset="utf-8" />
+    <title>مخازن · Makhazin</title>
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#0F4C45" />
+    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <link
+      rel="preload"
+      href="fonts/Alexandria-Regular.ttf"
+      as="font"
+      type="font/ttf"
+      crossorigin=""
+    />
+    <script>
+      // Applies the saved language, theme and density before Angular starts, so the first paint is
+      // already right (no flash of the wrong direction or a white page in dark mode).
+      // ThemeService takes over once the app runs; the keys match core/theme/theme.service.ts.
+      (function () {
+        var root = document.documentElement;
+        var read = function (key) {
+          try {
+            return localStorage.getItem(key);
+          } catch (e) {
+            return null;
+          }
+        };
+        var locale = read('mk.locale');
+        if (locale !== 'ar' && locale !== 'en') {
+          var nav = (navigator.language || 'ar').slice(0, 2).toLowerCase();
+          locale = nav === 'en' ? 'en' : 'ar';
+        }
+        var mode = read('mk.theme') || 'System';
+        var dark =
+          mode === 'Dark' ||
+          (mode !== 'Light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        root.lang = locale;
+        root.dir = locale === 'ar' ? 'rtl' : 'ltr';
+        root.setAttribute('data-theme', dark ? 'dark' : 'light');
+        root.setAttribute(
+          'data-density',
+          window.matchMedia('(pointer: fine)').matches ? 'desktop' : 'touch',
+        );
+      })();
+    </script>
+    <link rel="manifest" href="manifest.webmanifest" />
+  </head>
+  <body>
+    <mk-root></mk-root>
+    <noscript>يحتاج مخازن إلى JavaScript · Makhazin needs JavaScript.</noscript>
+  </body>
+</html>

@@ -1,0 +1,123 @@
+<mk-page [title]="tenant()?.name ?? null" [subtitle]="tenant()?.slug ?? null">
+  @if (tenant(); as t) {
+    <div mkActions class="page-actions">
+      @if (t.supportAccessActive) {
+        <button type="button" class="mk-btn mk-btn--filled" [disabled]="busy() !== null" (click)="enterAsSupport()">
+          <mk-icon name="sign-in" [size]="18" />{{ 'platform.enterSupport' | t }}
+        </button>
+      }
+      @if (t.status === 'Failed' || t.status === 'Provisioning') {
+        <button type="button" class="mk-btn mk-btn--tonal" [disabled]="busy() !== null" (click)="retry()">
+          <mk-icon name="refresh" [size]="18" />{{ 'platform.retryProvisioning' | t }}
+        </button>
+      }
+      @if (t.status === 'Suspended') {
+        <button type="button" class="mk-btn mk-btn--tonal" [disabled]="busy() !== null" (click)="reactivate()">
+          <mk-icon name="play-circle" [size]="18" />{{ 'platform.reactivate' | t }}
+        </button>
+      } @else if (t.status === 'Active') {
+        <button type="button" class="mk-btn mk-btn--danger-text" [disabled]="busy() !== null" (click)="suspending.set(true)">
+          <mk-icon name="pause-circle" [size]="18" />{{ 'platform.suspend' | t }}
+        </button>
+      }
+    </div>
+  }
+
+  <mk-state-switcher [state]="state()" [errorMessage]="loadError()" (retry)="load()">
+    <ng-template mkState="loading">
+      <div class="detail-grid"><mk-skeleton height="260px" radius="18px" /><mk-skeleton height="360px" radius="18px" /></div>
+    </ng-template>
+    <ng-template mkState="content">
+      @if (tenant(); as t) {
+        <div class="detail-grid">
+          <section class="mk-card info mk-enter-item" style="--mk-i: 0">
+            <div class="badges">
+              <mk-badge [tone]="tenantTones[t.status]">{{ 'tenantStatus.' + t.status | t }}</mk-badge>
+              <mk-badge [tone]="subscriptionTones[t.subscription.status]">{{ 'subscriptionStatus.' + t.subscription.status | t }}</mk-badge>
+              @if (t.supportAccessActive) {
+                <mk-badge tone="info"><mk-icon name="verified" [size]="12" />{{ 'platform.supportOpen' | t }}</mk-badge>
+              }
+            </div>
+            <dl class="mk-key-values">
+              <dt>{{ 'org.country' | t }}</dt>
+              <dd>{{ 'countries.' + t.country | t }}</dd>
+              <dt>{{ 'platform.database' | t }}</dt>
+              <dd><bdi dir="ltr">{{ t.databaseName }}</bdi></dd>
+              <dt>{{ 'platform.created' | t }}</dt>
+              <dd><bdi>{{ t.createdAt | mkDate: 'datetime' }}</bdi></dd>
+              @if (t.activatedAt) {
+                <dt>{{ 'platform.activated' | t }}</dt>
+                <dd><bdi>{{ t.activatedAt | mkDate: 'datetime' }}</bdi></dd>
+              }
+              <dt>{{ 'subscription.users' | t }}</dt>
+              <dd><bdi dir="ltr" class="mk-num">{{ t.usersUsed | mkNumber }}</bdi></dd>
+              <dt>{{ 'platform.lastActivity' | t }}</dt>
+              <dd>
+                @if (t.lastActivityAt) {
+                  <bdi>{{ t.lastActivityAt | mkDate: 'relative' }}</bdi>
+                } @else {
+                  {{ 'platform.never' | t }}
+                }
+              </dd>
+              @if (t.suspendedAt) {
+                <dt>{{ 'platform.suspendedAt' | t }}</dt>
+                <dd><bdi>{{ t.suspendedAt | mkDate: 'datetime' }}</bdi> · <span dir="auto">{{ t.suspensionReason }}</span></dd>
+              }
+            </dl>
+            @if (t.provisioningError) {
+              <p class="problem" role="alert"><mk-icon name="exclamation-triangle" [size]="18" /><span dir="ltr">{{ t.provisioningError }}</span></p>
+            }
+          </section>
+
+          <form class="mk-enter-item" style="--mk-i: 1" [formGroup]="form" (ngSubmit)="save()" novalidate>
+            <mk-form-section [title]="'platform.subscriptionEditor' | t" [description]="'platform.subscriptionHint' | t">
+              <mk-field for="planKey" [label]="'platform.plan' | t" [control]="form.controls.planKey" required>
+                <mk-select inputId="planKey" formControlName="planKey" [options]="planOptions()" />
+              </mk-field>
+              <mk-field for="subStatus" [label]="'common.status' | t" [control]="form.controls.status" required>
+                <mk-select inputId="subStatus" formControlName="status" [options]="statusOptions()" />
+              </mk-field>
+              <mk-field for="trialEndsAt" [label]="'platform.trialEnds' | t" [control]="form.controls.trialEndsAt">
+                <input mkInput id="trialEndsAt" type="date" formControlName="trialEndsAt" dir="ltr" />
+              </mk-field>
+              <mk-field for="currentPeriodEnd" [label]="'platform.periodEnds' | t" [control]="form.controls.currentPeriodEnd">
+                <input mkInput id="currentPeriodEnd" type="date" formControlName="currentPeriodEnd" dir="ltr" />
+              </mk-field>
+              <mk-field for="userLimitOverride" [label]="'platform.userLimit' | t" [hint]="'platform.userLimitHint' | t" [control]="form.controls.userLimitOverride">
+                <mk-number-input inputId="userLimitOverride" formControlName="userLimitOverride" [min]="1" [useGrouping]="false" />
+              </mk-field>
+              <mk-field for="addOnModules" [label]="'platform.addOns' | t" [control]="form.controls.addOnModules">
+                <mk-select multiple inputId="addOnModules" formControlName="addOnModules" [options]="moduleOptions()" />
+              </mk-field>
+              <mk-field class="wide" for="notes" [label]="'platform.notes' | t" [control]="form.controls.notes">
+                <textarea mkInput id="notes" formControlName="notes" rows="2" dir="auto"></textarea>
+              </mk-field>
+            </mk-form-section>
+            <mk-save-bar
+              [visible]="dirty.count() > 0 || saveStatus() !== 'idle'"
+              [dirty]="dirty.count()"
+              [status]="saveStatus()"
+              [error]="saveError()"
+              [failures]="failures()"
+              (save)="save()"
+              (discard)="discard()"
+            />
+          </form>
+        </div>
+      }
+    </ng-template>
+  </mk-state-switcher>
+</mk-page>
+
+<mk-dialog [visible]="suspending()" (visibleChange)="suspending.set($event)" [header]="'platform.suspendTitle' | t" width="28rem">
+  <form [formGroup]="suspendForm" (ngSubmit)="suspend()" class="dialog-form" novalidate>
+    <p class="mk-body-m mk-muted">{{ 'platform.suspendHint' | t }}</p>
+    <mk-field for="suspendReason" [label]="'platform.reason' | t" [control]="suspendForm.controls.reason" required>
+      <textarea mkInput id="suspendReason" formControlName="reason" rows="3" dir="auto"></textarea>
+    </mk-field>
+    <div class="dialog-actions">
+      <button type="button" class="mk-btn mk-btn--text" (click)="suspending.set(false)">{{ 'common.cancel' | t }}</button>
+      <mk-submit-button variant="danger" [status]="suspendStatus()">{{ 'platform.suspend' | t }}</mk-submit-button>
+    </div>
+  </form>
+</mk-dialog>

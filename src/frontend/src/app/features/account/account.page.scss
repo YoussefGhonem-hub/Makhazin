@@ -1,0 +1,102 @@
+.status-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.setup {
+  display: grid;
+  gap: 8px;
+  max-inline-size: 440px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.form-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mk-error);
+  font: var(--mk-body-m);
+}
+
+.dialog-form {
+  display: grid;
+  gap: 16px;
+}
+
+.sessions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.sessions-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.session-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.session {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+}
+
+.device-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 50%;
+  background: var(--mk-surface-container-high);
+  color: var(--mk-on-surface-variant);
+  flex: none;
+}
+
+.session-text {
+  flex: 1;
+  min-inline-size: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.session-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font: var(--mk-title-s);
+}
+
+.session-meta {
+  font: var(--mk-body-s);
+  color: var(--mk-on-surface-variant);
+}
+
+.must-change {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--mk-card-radius);
+  background: var(--mk-tertiary-container);
+  color: var(--mk-on-tertiary-container);
+  font: var(--mk-body-m);
+}

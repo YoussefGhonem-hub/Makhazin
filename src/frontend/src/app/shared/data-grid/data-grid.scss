@@ -1,0 +1,560 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-inline-size: 0;
+}
+
+// The panel toolbar above the grid (DESIGN §10.1).
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+}
+
+.search {
+  flex: 1 1 220px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 40px;
+  padding-inline: 12px;
+  border-radius: var(--mk-field-radius);
+  background: var(--mk-field);
+  border: var(--mk-field-border) solid var(--mk-outline-variant);
+  color: var(--mk-on-surface-variant);
+
+  &:focus-within {
+    border-color: var(--mk-primary);
+    box-shadow: inset 0 0 0 calc(2px - var(--mk-field-border)) var(--mk-primary);
+  }
+
+  input {
+    flex: 1;
+    min-inline-size: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--mk-on-surface);
+    font: var(--mk-body);
+  }
+}
+
+:host-context([data-density='desktop']) .search {
+  min-block-size: 32px;
+}
+
+.tools,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tools {
+  flex-wrap: wrap;
+  min-inline-size: 0;
+}
+
+.actions {
+  margin-inline-start: auto;
+  gap: 8px;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.mk-icon-btn.on {
+  color: var(--mk-primary);
+
+  &::before {
+    opacity: var(--mk-state-focus);
+  }
+}
+
+.group {
+  flex: 1 1 150px;
+  min-inline-size: 0;
+  max-inline-size: 220px;
+}
+
+.group-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.save-filter {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px;
+
+  input {
+    flex: 1;
+  }
+}
+
+.column-picker {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 240px;
+
+  .hint {
+    margin: 0 0 4px;
+  }
+}
+
+.column-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-block-size: 50vh;
+  overflow-y: auto;
+}
+
+.column-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 40px;
+  padding-inline: 4px 8px;
+  border-radius: 8px;
+  background: var(--mk-raised);
+
+  .drag {
+    display: inline-grid;
+    place-items: center;
+    color: var(--mk-on-surface-variant);
+    cursor: grab;
+  }
+}
+
+.column-item.cdk-drag-preview {
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--mk-shadow) 20%, transparent);
+  font: var(--mk-body);
+  color: var(--mk-on-surface);
+}
+
+.column-item.cdk-drag-placeholder {
+  opacity: 0.3;
+}
+
+.cdk-drop-list-dragging .column-item:not(.cdk-drag-placeholder) {
+  transition: transform var(--mk-normal) var(--mk-ease-standard);
+}
+
+.body {
+  min-inline-size: 0;
+}
+
+// Header cells.
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  mk-icon {
+    opacity: 0.55;
+  }
+
+  &.active {
+    color: var(--mk-primary);
+
+    mk-icon {
+      opacity: 1;
+    }
+  }
+}
+
+
+// Phones: each row is a card (18px radius) with the key fields and the status chip.
+.cards {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: var(--mk-card-radius);
+  background: var(--mk-card);
+
+  &.selected {
+    background: var(--mk-primary-container);
+    color: var(--mk-on-primary-container);
+  }
+}
+
+.card-select {
+  display: inline-flex;
+}
+
+.cards[aria-busy='true'] {
+  opacity: 0.7;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-title {
+  flex: 1;
+  min-inline-size: 0;
+  font: var(--mk-title-m);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-sub {
+  font: var(--mk-body-m);
+  color: var(--mk-on-surface-variant);
+}
+
+.card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font: var(--mk-body-s);
+  color: var(--mk-on-surface-variant);
+}
+
+.phone-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-block-start: 8px;
+}
+
+// Saved filters popover.
+.saved-list {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 240px;
+  max-inline-size: 320px;
+}
+
+.saved-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.saved-apply {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 36px;
+  padding-inline: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mk-on-surface);
+  font: var(--mk-body-m);
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--mk-hover-layer);
+  }
+}
+
+.saved-name {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.saved-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--mk-surface-container-high);
+  color: var(--mk-on-surface-variant);
+  font: var(--mk-label-s);
+}
+
+.small.mk-icon-btn {
+  inline-size: 32px;
+  block-size: 32px;
+}
+
+// The table (DESIGN §10.1): header in the panel colour with label-M text, 52px rows on touch and
+// 40px on desktop, hairline row lines, hover, selection and a 2px focus ring on the active cell.
+.table-panel {
+  position: relative;
+  min-inline-size: 0;
+  border: 1px solid var(--mk-outline-variant);
+  border-radius: var(--mk-panel-radius, var(--mk-card-radius));
+  background: var(--mk-card);
+  overflow: hidden;
+}
+
+.reloading {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
+  z-index: 3;
+  border-radius: 0;
+}
+
+// The table scrolls inside its panel (both ways), so the header and first column can stay put.
+.table-wrap {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: max(360px, calc(100dvh - 240px));
+  overscroll-behavior: contain;
+}
+
+cdk-virtual-scroll-viewport.table-wrap {
+  max-block-size: none;
+}
+
+.grid {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font: var(--mk-body);
+  color: var(--mk-on-surface);
+}
+
+.grid th,
+.grid td {
+  padding: 6px 12px;
+  border-block-end: 1px solid var(--mk-outline-variant);
+  text-align: start;
+  vertical-align: middle;
+  outline: none;
+}
+
+// The header (with the filter row) stays on top while the body scrolls.
+.grid thead {
+  position: sticky;
+  inset-block-start: var(--mk-sticky-top, 0);
+  z-index: 2;
+}
+
+.grid thead th {
+  padding-block: 10px;
+  background: var(--mk-panel);
+  color: var(--mk-on-surface-variant);
+  font: var(--mk-label-m);
+  white-space: nowrap;
+}
+
+.grid .filter-row th {
+  padding-block: 6px;
+  font: var(--mk-body-m);
+}
+
+.grid tbody tr[data-row='data'] {
+  block-size: 52px;
+  background: var(--mk-card);
+
+  &.clickable {
+    cursor: pointer;
+  }
+
+  &:hover > td {
+    background-image: linear-gradient(var(--mk-hover-layer), var(--mk-hover-layer));
+  }
+
+  &.selected > td {
+    background-color: var(--mk-primary-container);
+    color: var(--mk-on-primary-container);
+  }
+}
+
+.grid tbody tr:last-child > td {
+  border-block-end: 0;
+}
+
+// The active cell: a 2px primary ring inside the cell.
+.grid [data-cell]:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--mk-primary);
+}
+
+.grid td,
+.grid tbody th {
+  background: var(--mk-card);
+}
+
+// Header cells hold the absolutely placed resize handle.
+.grid thead th:not(.sticky, .select-cell) {
+  position: relative;
+}
+
+// Sticky first column (and the selection column before it).
+.grid .sticky,
+.sticky-first .select-cell {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+}
+
+.grid .sticky {
+  box-shadow: inset calc(var(--mk-sticky-shadow, -1) * 1px) 0 0 var(--mk-outline-variant);
+}
+
+.has-select .sticky {
+  inset-inline-start: 48px;
+}
+
+.grid thead .sticky,
+.sticky-first thead .select-cell {
+  z-index: 3;
+}
+
+:host-context([dir='rtl']) .sticky-first {
+  --mk-sticky-shadow: 1;
+}
+
+.select-col,
+.select-cell {
+  inline-size: 48px;
+}
+
+.grid .select-cell {
+  padding-inline: 12px 0;
+}
+
+.actions-col,
+.actions-cell {
+  inline-size: 56px;
+}
+
+.grid .actions-cell {
+  padding-block: 0;
+  padding-inline: 4px;
+  text-align: end;
+}
+
+// Header cells: the sort button and the resize handle at the inline end.
+.th-inner {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+
+  &.end {
+    justify-content: flex-end;
+  }
+}
+
+.resize {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: 8px;
+  cursor: col-resize;
+  touch-action: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset-block: 25%;
+    inset-inline-end: 3px;
+    inline-size: 2px;
+    border-radius: 1px;
+    background: var(--mk-outline-variant);
+    opacity: 0;
+    transition: opacity var(--mk-fast) var(--mk-ease-enter);
+  }
+}
+
+th:hover .resize::after,
+.resize:active::after {
+  opacity: 1;
+  background: var(--mk-primary);
+}
+
+.filter-input,
+.filter-date {
+  min-inline-size: 110px;
+}
+
+.filter-date {
+  min-inline-size: 200px;
+}
+
+.no-matches > td {
+  padding: 24px 12px;
+}
+
+:host-context([data-density='desktop']) {
+  .grid tbody tr[data-row='data'] {
+    block-size: 40px;
+  }
+
+  .grid td {
+    padding-block: 4px;
+  }
+}
+
+// Group headers: collapsible, with the count and the sums of numeric columns.
+.group-row > td {
+  padding: 0 !important;
+  background: var(--mk-surface-container);
+}
+
+.group-toggle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  inline-size: 100%;
+  min-block-size: 40px;
+  padding: 6px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--mk-on-surface);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.group-title {
+  font: var(--mk-title-s);
+}
+
+.group-count {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--mk-surface-container-high);
+  font: var(--mk-label-s);
+}
+
+.group-sum {
+  font: var(--mk-body-s);
+  color: var(--mk-on-surface-variant);
+}
+
+.card-group {
+  list-style: none;
+
+  .group-toggle {
+    border-radius: var(--mk-card-radius);
+    background: var(--mk-surface-container);
+  }
+}
+

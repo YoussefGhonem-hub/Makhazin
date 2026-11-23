@@ -1,0 +1,77 @@
+<mk-page [title]="'nav.users' | t" [subtitle]="'users.hint' | t">
+  <button mkActions *mkCan="'identity.users.create'" type="button" class="mk-btn mk-btn--filled" (click)="inviting.set(true)">
+    <mk-icon name="user-plus" [size]="18" />{{ 'users.invite.action' | t }}
+  </button>
+
+  <mk-tabs [value]="current()" (valueChange)="select($any($event))">
+    <mk-tab-list>
+      <mk-tab value="members">
+        {{ 'users.members' | t }}
+        @if (!list.loading() || list.total()) {
+          <span class="count"><bdi dir="ltr">{{ list.total() | mkNumber }}</bdi></span>
+        }
+      </mk-tab>
+      <mk-tab value="invitations">
+        {{ 'users.invitations' | t }}
+        @if (invitations.value(); as list) {
+          @if (list.length) {
+            <span class="count"><bdi dir="ltr">{{ list.length | mkNumber }}</bdi></span>
+          }
+        }
+      </mk-tab>
+    </mk-tab-list>
+      <mk-tab-panel value="members">
+        <mk-data-grid
+          gridId="members"
+          [source]="list"
+          [emptyTitle]="'users.noMembers' | t"
+          [emptyActionLabel]="session.can('identity.users.create') ? ('users.invite.action' | t) : null"
+          (emptyAction)="inviting.set(true)"
+          (rowClick)="open($event)"
+        >
+          <ng-template mkCell="displayName" let-row>
+            <span class="person">
+              <span class="avatar" aria-hidden="true">{{ (row.displayName || '?')[0] }}</span>
+              <span dir="auto" class="person-name">{{ row.displayName }}</span>
+              @if (row.isOwner) {
+                <mk-badge tone="info">{{ 'shell.roleOwner' | t }}</mk-badge>
+              }
+            </span>
+          </ng-template>
+          <ng-template mkCell="isActive" let-row>
+            <mk-badge [tone]="row.isActive ? 'success' : 'neutral'">{{ (row.isActive ? 'common.active' : 'users.disabled') | t }}</mk-badge>
+          </ng-template>
+        </mk-data-grid>
+      </mk-tab-panel>
+
+      <mk-tab-panel value="invitations">
+        <mk-data-grid
+          gridId="invitations"
+          [rows]="invitations.value() ?? []"
+          [columns]="invitationColumns"
+          [loading]="invitations.loading()"
+          [error]="invitations.error()"
+          [clickable]="false"
+          [savedFilters]="null"
+          [emptyTitle]="'users.noInvitations' | t"
+          [emptyMessage]="'users.noInvitationsHint' | t"
+          [emptyActionLabel]="session.can('identity.users.create') ? ('users.invite.action' | t) : null"
+          (emptyAction)="inviting.set(true)"
+          (retry)="invitations.load()"
+        >
+          <ng-template mkCell="actions" let-row>
+            <span class="row-actions">
+              <button *mkCan="'identity.users.create'" type="button" class="mk-btn mk-btn--text mk-btn--sm" (click)="resend(row)">
+                <mk-icon name="send" [size]="16" />{{ 'users.invite.resend' | t }}
+              </button>
+              <button *mkCan="'identity.users.edit'" type="button" class="mk-btn mk-btn--danger-text mk-btn--sm" (click)="revoke(row)">
+                {{ 'users.invite.revoke' | t }}
+              </button>
+            </span>
+          </ng-template>
+        </mk-data-grid>
+      </mk-tab-panel>
+  </mk-tabs>
+</mk-page>
+
+<mk-invite-dialog [(visible)]="inviting" [roles]="roles()" [branches]="branches()" (invited)="onInvited($event)" />

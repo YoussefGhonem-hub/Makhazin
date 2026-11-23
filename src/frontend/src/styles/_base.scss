@@ -1,0 +1,149 @@
+// Aliases built only from tokens (no new values): context colours that components override.
+:root {
+  --mk-focus-ring: var(--mk-primary);
+  --mk-notch: var(--mk-surface);          // what shows through a ticket's notches
+  --mk-icon-knockout: var(--mk-surface);  // inner details of a filled icon
+  --mk-hover-layer: color-mix(in srgb, var(--mk-on-surface) calc(var(--mk-state-hover) * 100%), transparent);
+  --mk-pressed-layer: color-mix(in srgb, var(--mk-on-surface) calc(var(--mk-state-pressed) * 100%), transparent);
+  // White on pine (DESIGN §12: text on the brand surfaces is white or mint), taken from the
+  // on-pine state layer token so no colour is typed here.
+  --mk-on-pine: rgb(from var(--mk-on-pine-hover) r g b / 1);
+}
+
+// On pine surfaces (side menu, bottom bar, hero ticket, brand backdrop) focus rings are mint.
+.mk-on-pine {
+  --mk-focus-ring: var(--mk-nav-indicator);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-block-size: 100%;
+}
+
+body {
+  background: var(--mk-surface);
+  color: var(--mk-on-surface);
+  font: var(--mk-body);
+  letter-spacing: 0;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  text-rendering: optimizeLegibility;
+}
+
+// Arabic joins break with letter spacing (DESIGN §2.7).
+* {
+  letter-spacing: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--mk-primary);
+}
+
+h1, h2, h3, h4, p {
+  margin: 0;
+}
+
+img {
+  max-inline-size: 100%;
+}
+
+// One focus ring everywhere: 2px primary (mint on pine).
+:focus-visible {
+  outline: 2px solid var(--mk-focus-ring);
+  outline-offset: 2px;
+}
+
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+// Desktop scrollbars: 6px, 3px radius, on-surface-variant at 35% (DESIGN §5).
+:root[data-density='desktop'] {
+  scrollbar-color: color-mix(in srgb, var(--mk-on-surface-variant) 35%, transparent) transparent;
+
+  ::-webkit-scrollbar {
+    inline-size: var(--mk-scrollbar-size);
+    block-size: var(--mk-scrollbar-size);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--mk-on-surface-variant) 35%, transparent);
+    border-radius: 3px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+// Type ramp helpers.
+.mk-display-s { font: var(--mk-display-s); }
+.mk-headline-l { font: var(--mk-headline-l); }
+.mk-headline-m { font: var(--mk-headline-m); }
+.mk-headline-s { font: var(--mk-headline-s); }
+.mk-title-l { font: var(--mk-title-l); }
+.mk-title-m { font: var(--mk-title-m); }
+.mk-title-s { font: var(--mk-title-s); }
+.mk-body-l { font: var(--mk-body-l); }
+.mk-body-m { font: var(--mk-body-m); }
+.mk-body-s { font: var(--mk-body-s); }
+.mk-label-l { font: var(--mk-label-l); }
+.mk-label-m { font: var(--mk-label-m); }
+.mk-label-s { font: var(--mk-label-s); }
+.mk-muted { color: var(--mk-on-surface-variant); }
+.mk-error-text { color: var(--mk-error); }
+
+// Numbers read LTR and use tabular figures (DESIGN §4.3).
+.mk-num,
+bdi[dir='ltr'] {
+  font-variant-numeric: tabular-nums;
+  unicode-bidi: isolate;
+}
+
+.mk-visually-hidden {
+  position: absolute !important;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+// Raised surfaces in the app's own components.
+.mk-card {
+  background: var(--mk-card);
+  border-radius: var(--mk-card-radius);
+  color: var(--mk-on-surface);
+}
+
+:root[data-density='desktop'] .mk-card {
+  background: var(--mk-desktop-card);
+  border: 1px solid var(--mk-outline-variant);
+}
+
+// A panel groups content on the canvas: toolbars, filter bars (DESIGN §6).
+.mk-panel {
+  background: var(--mk-panel);
+  border-radius: var(--mk-panel-radius, var(--mk-card-radius));
+}
+
+.mk-divider {
+  border: 0;
+  border-block-start: 1px solid var(--mk-outline-variant);
+  margin: 0;
+}

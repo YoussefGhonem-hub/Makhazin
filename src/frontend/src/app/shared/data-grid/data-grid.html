@@ -1,0 +1,453 @@
+<div class="toolbar mk-panel" role="toolbar" [attr.aria-label]="'grid.toolbar' | t">
+  @if (searchable()) {
+    <label class="search">
+      <mk-icon name="search" [size]="18" />
+      <span class="mk-visually-hidden">{{ 'grid.search' | t }}</span>
+      <input type="search" [placeholder]="'grid.search' | t" [value]="search()" (input)="setSearch($any($event.target).value)" dir="auto" />
+    </label>
+  }
+  <div class="tools">
+    @if (filterable()) {
+      <button type="button" mkIconButton [label]="'grid.filters' | t" [pressed]="showFilters()" [class.on]="showFilters()" (click)="showFilters.set(!showFilters())">
+        <mk-icon name="filter" />
+      </button>
+    }
+    @if (store()) {
+      <button type="button" mkIconButton [label]="'grid.savedFilters' | t" aria-haspopup="dialog" [attr.aria-expanded]="savedPop.visible()" (click)="savedPop.toggle($event)">
+        <mk-icon name="bookmark" />
+      </button>
+      <mk-popover #savedPop [ariaLabel]="'grid.savedFilters' | t">
+        <div class="saved-list">
+          <span class="mk-label-m mk-muted">{{ 'grid.savedFilters' | t }}</span>
+          @for (filter of saved(); track filter.id) {
+            <div class="saved-item">
+              <button type="button" class="saved-apply" (click)="apply(filter.state); savedPop.hide()">
+                <mk-icon name="bookmark" [size]="16" />
+                <span class="saved-name" dir="auto">{{ filter.name }}</span>
+                @if (filter.isDefault) {
+                  <span class="saved-tag">{{ 'grid.default' | t }}</span>
+                }
+                @if (filter.isShared) {
+                  <span class="saved-tag">{{ 'grid.shared' | t }}</span>
+                }
+              </button>
+              @if (filter.isMine !== false) {
+                <button type="button" mkIconButton class="small" [label]="'grid.removeFilter' | t: { name: filter.name }" (click)="removeFilter(filter)">
+                  <mk-icon name="trash" [size]="16" />
+                </button>
+              }
+            </div>
+          } @empty {
+            <p class="mk-body-s mk-muted">{{ 'grid.noSavedFilters' | t }}</p>
+          }
+          <hr class="mk-divider" />
+          <button type="button" mkButton="text" size="sm" (click)="savingFilter.set(true); savedPop.hide()">
+            <mk-icon name="plus" [size]="16" />{{ 'grid.saveFilter' | t }}
+          </button>
+          <button type="button" mkButton="text" size="sm" (click)="apply({}); savedPop.hide()">
+            <mk-icon name="filter-slash" [size]="16" />{{ 'grid.clearFilters' | t }}
+          </button>
+        </div>
+      </mk-popover>
+    }
+    @if (groupable().length) {
+      <mk-select class="group" [options]="groupOptions()" [value]="groupBy()" (valueChange)="setGroup($any($event))" [ariaLabel]="'grid.groupBy' | t" />
+    }
+    @if (exportFn()) {
+      <mk-menu-button [items]="exportItems()" icon="download" [label]="'grid.export' | t" />
+    }
+    <button type="button" mkIconButton [label]="'grid.columns' | t" aria-haspopup="dialog" [attr.aria-expanded]="columnsPop.visible()" (click)="columnsPop.toggle($event)">
+      <mk-icon name="columns-2" />
+    </button>
+    <mk-popover #columnsPop [ariaLabel]="'grid.columns' | t" position="end">
+      <div class="column-picker">
+        <span class="mk-label-m mk-muted" [id]="gridId() + '-columns-label'">{{ 'grid.columns' | t }}</span>
+        <p class="mk-body-s mk-muted hint">{{ 'grid.columnsHint' | t }}</p>
+        <ul class="column-list" cdkDropList [attr.aria-labelledby]="gridId() + '-columns-label'" (cdkDropListDropped)="dropColumn($event)">
+          @for (column of orderedColumns(); track column.field; let i = $index) {
+            <!-- Alt + arrows from the checkbox inside move the column. -->
+            <!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -->
+            <li class="column-item" cdkDrag cdkDragLockAxis="y" (keydown)="moveColumn($event, i)">
+              <span class="drag" cdkDragHandle aria-hidden="true"><mk-icon name="grip-vertical" [size]="16" /></span>
+              <mk-checkbox [value]="!hiddenColumns().has(column.field)" (valueChange)="toggleColumn(column.field, $event)" [label]="label(column)" />
+            </li>
+          }
+        </ul>
+        <button type="button" mkButton="text" size="sm" (click)="resetColumns()">
+          <mk-icon name="undo" [size]="16" />{{ 'grid.resetColumns' | t }}
+        </button>
+      </div>
+    </mk-popover>
+  </div>
+  <div class="actions"><ng-content select="[mkGridActions]" /></div>
+</div>
+
+@if (savingFilter()) {
+  <form class="save-filter mk-panel mk-fade-in" (submit)="saveCurrent($event)">
+    <label class="mk-visually-hidden" for="mk-filter-name-{{ gridId() }}">{{ 'grid.saveFilterPrompt' | t }}</label>
+    <input
+      mkInput
+      id="mk-filter-name-{{ gridId() }}"
+      name="filterName"
+      [placeholder]="'grid.saveFilterPrompt' | t"
+      [value]="newFilterName()"
+      (input)="newFilterName.set($any($event.target).value)"
+      dir="auto"
+    />
+    @if (store()?.supportsSharing) {
+      <mk-checkbox [value]="newFilterShared()" (valueChange)="newFilterShared.set($event)" [label]="'grid.shareFilter' | t" />
+      <mk-checkbox [value]="newFilterDefault()" (valueChange)="newFilterDefault.set($event)" [label]="'grid.defaultFilter' | t" />
+    }
+    <button type="submit" mkButton="filled" size="sm" [disabled]="!newFilterName().trim()">{{ 'common.save' | t }}</button>
+    <button type="button" mkButton="text" size="sm" (click)="savingFilter.set(false)">{{ 'common.cancel' | t }}</button>
+  </form>
+}
+
+<mk-state-switcher class="body" [state]="viewState()" [errorMessage]="failure()" (retry)="onRetry()">
+  <ng-template mkState="loading">
+    <mk-skeleton-list [count]="8" [columns]="layout.phone() ? 0 : 3" />
+  </ng-template>
+
+  <ng-template mkState="empty">
+    <mk-empty-state
+      [title]="emptyTitle() || ('grid.emptyTitle' | t)"
+      [message]="emptyMessage()"
+      [actionLabel]="emptyActionLabel()"
+      (action)="emptyAction.emit()"
+    />
+  </ng-template>
+
+  <ng-template mkState="content">
+    @if (layout.phone()) {
+      @if (noMatches()) {
+        <mk-empty-state [title]="'grid.noMatches' | t" [actionLabel]="'grid.clearFilters' | t" [compact]="true" (action)="clearCriteria()" />
+      } @else {
+        @if (busy()) {
+          <mk-progress-bar class="reloading" [label]="'ui.loading' | t" />
+        }
+        <ul class="cards" [attr.aria-busy]="busy() || null">
+          @for (entry of entries(); track trackEntry($index, entry); let i = $index) {
+            @if (entry.kind === 'group') {
+              <li class="card-group">
+                <button type="button" class="group-toggle" [attr.aria-expanded]="!collapsed().has(entry.group.key)" (click)="toggleGroup(entry.group.key)">
+                  <mk-icon [name]="collapsed().has(entry.group.key) ? 'chevron-right' : 'chevron-down'" [size]="16" />
+                  <span class="group-title" dir="auto">{{ entry.group.label }}</span>
+                  <span class="group-count"><bdi dir="ltr">{{ entry.group.count | mkNumber }}</bdi></span>
+                </button>
+              </li>
+            } @else {
+              <li class="mk-enter-item" [style.--mk-i]="i">
+                @if (clickable()) {
+                  <div class="card" [class.selected]="selectable() && isSelected(entry.row)" mkPressable (pressed)="open(entry.row)">
+                    <ng-container *ngTemplateOutlet="cardBody; context: { $implicit: entry.row }" />
+                  </div>
+                } @else {
+                  <div class="card" [class.selected]="selectable() && isSelected(entry.row)">
+                    <ng-container *ngTemplateOutlet="cardBody; context: { $implicit: entry.row }" />
+                  </div>
+                }
+              </li>
+            }
+          }
+        </ul>
+        @if (total() > rowsPerPage()) {
+          <nav class="phone-pager" [attr.aria-label]="'grid.pages' | t">
+            <button type="button" mkIconButton [label]="'grid.previous' | t" [disabled]="first() === 0" (click)="phonePage(-1)">
+              <mk-icon name="chevron-left" />
+            </button>
+            <span class="mk-body-m"
+              ><bdi dir="ltr">{{ first() + 1 | mkNumber }}–{{ (first() + rowsPerPage() > total() ? total() : first() + rowsPerPage()) | mkNumber }}</bdi> /
+              <bdi dir="ltr">{{ total() | mkNumber }}</bdi></span
+            >
+            <button type="button" mkIconButton [label]="'grid.next' | t" [disabled]="first() + rowsPerPage() >= total()" (click)="phonePage(1)">
+              <mk-icon name="chevron-right" />
+            </button>
+          </nav>
+        }
+      }
+    } @else {
+      <div class="table-panel">
+        @if (busy()) {
+          <mk-progress-bar class="reloading" [label]="'ui.loading' | t" />
+        }
+        @if (isVirtual()) {
+          <cdk-virtual-scroll-viewport class="table-wrap" [itemSize]="layout.desktop() ? 40 : 52" [style.block-size.px]="height()">
+            <table
+              class="grid"
+              role="grid"
+              tabindex="-1"
+              [class.sticky-first]="stickyFirstColumn()"
+              [class.has-select]="selectable()"
+              [style.--mk-sticky-top.px]="-stickyOffset()"
+              [attr.aria-rowcount]="total() + 1"
+              [attr.aria-colcount]="columnCount()"
+              [attr.aria-multiselectable]="selectable() || null"
+              [attr.aria-busy]="busy() || null"
+              [attr.aria-label]="'grid.table' | t"
+              (keydown)="onGridKeydown($event)"
+              (focusin)="onGridFocusIn($event)"
+            >
+              <ng-container *ngTemplateOutlet="headTpl" />
+              <tbody>
+                <ng-container *cdkVirtualFor="let entry of entries(); let i = index; trackBy: trackEntry">
+                  <ng-container *ngTemplateOutlet="rowTpl; context: { $implicit: entry, i: i }" />
+                </ng-container>
+              </tbody>
+            </table>
+          </cdk-virtual-scroll-viewport>
+        } @else {
+          <div class="table-wrap">
+            <table
+              class="grid"
+              role="grid"
+              tabindex="-1"
+              [class.sticky-first]="stickyFirstColumn()"
+              [class.has-select]="selectable()"
+              [style.--mk-sticky-top.px]="-stickyOffset()"
+              [attr.aria-rowcount]="total() + 1"
+              [attr.aria-colcount]="columnCount()"
+              [attr.aria-multiselectable]="selectable() || null"
+              [attr.aria-busy]="busy() || null"
+              [attr.aria-label]="'grid.table' | t"
+              (keydown)="onGridKeydown($event)"
+              (focusin)="onGridFocusIn($event)"
+            >
+              <ng-container *ngTemplateOutlet="headTpl" />
+              <tbody>
+                @for (entry of entries(); track trackEntry($index, entry); let i = $index) {
+                  <ng-container *ngTemplateOutlet="rowTpl; context: { $implicit: entry, i: i }" />
+                }
+                @if (noMatches()) {
+                  <tr class="no-matches">
+                    <td [attr.colspan]="columnCount()">
+                      <mk-empty-state [title]="'grid.noMatches' | t" [actionLabel]="'grid.clearFilters' | t" [compact]="true" (action)="clearCriteria()" />
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+      @if (!isVirtual() && (total() > rowsPerPage() || first() > 0)) {
+        <mk-paginator [page]="state().page" [pageSize]="rowsPerPage()" [total]="total()" [pageSizes]="pageSizes" (pageChange)="onPage($event)" />
+      }
+    }
+  </ng-template>
+</mk-state-switcher>
+
+<ng-template #headTpl>
+  <colgroup>
+    @if (selectable()) {
+      <col class="select-col" />
+    }
+    @for (column of visibleColumns(); track column.field) {
+      <col [style.inline-size]="width(column)" />
+    }
+    @if (hasActions()) {
+      <col class="actions-col" />
+    }
+  </colgroup>
+  <thead>
+    <tr data-row="header" aria-rowindex="1">
+      @if (selectable()) {
+        <th class="select-cell" scope="col" data-cell="header-select" [tabIndex]="isFocusCell(0, 0) ? 0 : -1">
+          <mk-checkbox [value]="allSelected()" [indeterminate]="someSelected()" (valueChange)="toggleAll($event)" [ariaLabel]="'grid.selectAll' | t" />
+        </th>
+      }
+      @for (column of visibleColumns(); track column.field; let c = $index; let firstColumn = $first) {
+        <th
+          scope="col"
+          data-cell="header"
+          [attr.data-field]="column.field"
+          [class.sticky]="firstColumn && stickyFirstColumn()"
+          [style.inline-size]="width(column)"
+          [style.text-align]="align(column)"
+          [attr.aria-sort]="ariaSort(column)"
+          [tabIndex]="isFocusCell(0, c + (selectable() ? 1 : 0)) ? 0 : -1"
+          (keydown)="$event.altKey && resizeByKey($event, column)"
+        >
+          <span class="th-inner" [class.end]="align(column) === 'end'">
+            @if (column.sortable !== false) {
+              <button type="button" class="sort" tabindex="-1" [class.active]="sortField() === column.field" (click)="sortBy(column)">
+                {{ label(column) }}
+                <mk-icon [name]="sortField() !== column.field ? 'sort-alt' : sortOrder() === 1 ? 'arrow-up' : 'arrow-down'" [size]="14" />
+              </button>
+            } @else {
+              <span>{{ label(column) }}</span>
+            }
+          </span>
+          <!-- A pointer handle; the keyboard resizes with Alt + arrows on the header cell. -->
+          <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events -->
+          <span
+            class="resize"
+            role="separator"
+            aria-orientation="vertical"
+            [attr.aria-label]="'grid.resizeColumn' | t: { name: label(column) }"
+            [attr.aria-valuenow]="currentWidth(column) || null"
+            [attr.aria-valuemin]="64"
+            (pointerdown)="startResize($event, column)"
+            (click)="$event.stopPropagation()"
+          ></span>
+        </th>
+      }
+      @if (hasActions()) {
+        <th class="actions-cell" scope="col" data-cell="header-actions" [tabIndex]="isFocusCell(0, columnCount() - 1) ? 0 : -1">
+          <span class="mk-visually-hidden">{{ 'grid.rowActions' | t }}</span>
+        </th>
+      }
+    </tr>
+    @if (showFilters()) {
+      <tr class="filter-row">
+        @if (selectable()) {
+          <th class="select-cell"></th>
+        }
+        @for (column of visibleColumns(); track column.field; let firstColumn = $first) {
+          <th [class.sticky]="firstColumn && stickyFirstColumn()">
+            @switch (column.filter) {
+              @case ('select') {
+                <mk-select [options]="optionsFor(column)" [value]="filters()[column.field] ?? ''" (valueChange)="setFilter(column.field, $any($event) ?? '')" [ariaLabel]="label(column)" />
+              }
+              @case ('boolean') {
+                <mk-select [options]="booleanOptions()" [value]="filters()[column.field] ?? ''" (valueChange)="setFilter(column.field, $any($event) ?? '')" [ariaLabel]="label(column)" />
+              }
+              @case ('date') {
+                <mk-date-range-picker class="filter-date" [value]="dateFilter(column.field)" (valueChange)="setDateFilter(column.field, $event)" [ariaLabel]="label(column)" />
+              }
+              @case ('number') {
+                <mk-number-input class="filter-input" [value]="numberFilter(column.field)" [fractionDigits]="2" (valueChange)="setFilter(column.field, $event === null ? '' : '' + $event)" [ariaLabel]="label(column)" />
+              }
+              @case ('text') {
+                <input mkInput class="filter-input" [attr.aria-label]="label(column)" [value]="filters()[column.field] ?? ''" (input)="setFilter(column.field, $any($event.target).value)" dir="auto" />
+              }
+            }
+          </th>
+        }
+        @if (hasActions()) {
+          <th class="actions-cell"></th>
+        }
+      </tr>
+    }
+  </thead>
+</ng-template>
+
+<ng-template #rowTpl let-entry let-i="i">
+  @if (entry.kind === 'group') {
+    <tr class="group-row" data-row="group" [attr.aria-rowindex]="rowIndex(i) + 1">
+      <td data-cell="group" [attr.colspan]="columnCount()" [tabIndex]="isFocusCell(rowIndex(i), 0) ? 0 : -1">
+        <button type="button" class="group-toggle" tabindex="-1" [attr.aria-expanded]="!collapsed().has(entry.group.key)" (click)="toggleGroup(entry.group.key)">
+          <mk-icon [name]="collapsed().has(entry.group.key) ? 'chevron-right' : 'chevron-down'" [size]="16" />
+          <span class="group-title" dir="auto">{{ entry.group.label }}</span>
+          <span class="group-count"><bdi dir="ltr">{{ entry.group.count | mkNumber }}</bdi></span>
+          @for (column of sumColumns(); track column.field) {
+            @if (entry.group.sums[column.field] !== undefined) {
+              <span class="group-sum">
+                {{ label(column) }}:
+                <bdi dir="ltr" class="mk-num">{{ entry.group.sums[column.field] | mkNumber: { minimumFractionDigits: column.type === 'money' ? 2 : 0, maximumFractionDigits: 2 } }}</bdi>
+              </span>
+            }
+          }
+        </button>
+      </td>
+    </tr>
+  } @else {
+    <tr
+      data-row="data"
+      [attr.aria-rowindex]="rowIndex(i) + 1"
+      class="mk-enter-item"
+      [style.--mk-i]="entry.index"
+      [class.clickable]="clickable()"
+      [class.selected]="selectable() && isSelected(entry.row)"
+      [attr.aria-selected]="selectable() ? isSelected(entry.row) : null"
+      [mkContextMenuTriggerFor]="actionsMenu"
+      [mkContextMenuTriggerData]="{ $implicit: entry.row }"
+      [mkContextMenuDisabled]="!hasActions()"
+      (click)="open(entry.row)"
+    >
+      @if (selectable()) {
+        <td class="select-cell" data-cell="select" [tabIndex]="isFocusCell(rowIndex(i), 0) ? 0 : -1" (click)="$event.stopPropagation()">
+          <mk-checkbox [value]="isSelected(entry.row)" (valueChange)="toggleRow(entry.row, $event)" [ariaLabel]="'grid.selectRow' | t" />
+        </td>
+      }
+      @for (column of visibleColumns(); track column.field; let c = $index; let firstColumn = $first) {
+        <td data-cell="data" [class.sticky]="firstColumn && stickyFirstColumn()" [style.text-align]="align(column)" [tabIndex]="isFocusCell(rowIndex(i), c + (selectable() ? 1 : 0)) ? 0 : -1">
+          <ng-container [ngTemplateOutlet]="cellTpl" [ngTemplateOutletContext]="{ row: entry.row, column }" />
+        </td>
+      }
+      @if (rowActions(); as actions) {
+        <td class="actions-cell" data-cell="actions" [tabIndex]="isFocusCell(rowIndex(i), columnCount() - 1) ? 0 : -1" (click)="$event.stopPropagation()">
+          <mk-menu-button [items]="actions(entry.row)" [label]="'grid.rowActions' | t" />
+        </td>
+      }
+    </tr>
+  }
+</ng-template>
+
+<!-- A phone card's content (shared by clickable and plain cards). -->
+<ng-template #cardBody let-row>
+                  <div class="card-head">
+                    @if (selectable()) {
+                      <!-- Keeps a tap on the checkbox from opening the row. -->
+                      <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+                      <span class="card-select" (click)="$event.stopPropagation()" (pointerdown)="$event.stopPropagation()">
+                        <mk-checkbox [value]="isSelected(row)" (valueChange)="toggleRow(row, $event)" [ariaLabel]="'grid.selectRow' | t" />
+                      </span>
+                    }
+                    <span class="card-title" dir="auto">
+                      <ng-container [ngTemplateOutlet]="cellTpl" [ngTemplateOutletContext]="{ row: row, column: titleColumn() }" />
+                    </span>
+                    @if (statusColumn(); as status) {
+                      <ng-container [ngTemplateOutlet]="cellTpl" [ngTemplateOutletContext]="{ row: row, column: status }" />
+                    }
+                    @if (rowActions(); as actions) {
+                      <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+                      <span (click)="$event.stopPropagation()" (pointerdown)="$event.stopPropagation()">
+                        <mk-menu-button [items]="actions(row)" [label]="'grid.rowActions' | t" />
+                      </span>
+                    }
+                  </div>
+                  @for (column of subtitleColumns(); track column.field) {
+                    <div class="card-sub"><ng-container [ngTemplateOutlet]="cellTpl" [ngTemplateOutletContext]="{ row: row, column }" /></div>
+                  }
+                  @if (metaColumns().length) {
+                    <div class="card-meta">
+                      @for (column of metaColumns(); track column.field) {
+                        <span><ng-container [ngTemplateOutlet]="cellTpl" [ngTemplateOutletContext]="{ row: row, column }" /></span>
+                      }
+                    </div>
+                  }
+                </ng-template>
+
+<ng-template #actionsMenu let-row>
+  @if (rowActions(); as actions) {
+    <mk-menu-list [items]="actions(row)" />
+  }
+</ng-template>
+
+<ng-template #cellTpl let-row="row" let-column="column">
+  @if (cellTemplateFor(column.field); as custom) {
+    <ng-container [ngTemplateOutlet]="custom" [ngTemplateOutletContext]="{ $implicit: row }" />
+  } @else {
+    @switch (column.type) {
+      @case ('number') {
+        <bdi dir="ltr" class="mk-num">{{ $any(raw(row, column)) | mkNumber }}</bdi>
+      }
+      @case ('money') {
+        <bdi dir="ltr" class="mk-num">{{ $any(raw(row, column)) | mkNumber: { minimumFractionDigits: 2, maximumFractionDigits: 2 } }}</bdi>
+      }
+      @case ('date') {
+        <bdi class="mk-num">{{ $any(raw(row, column)) | mkDate }}</bdi>
+      }
+      @case ('datetime') {
+        <bdi class="mk-num">{{ $any(raw(row, column)) | mkDate: 'datetime' }}</bdi>
+      }
+      @default {
+        @if (column.ltr) {
+          <bdi dir="ltr">{{ text(row, column) | mkDigits }}</bdi>
+        } @else {
+          <span dir="auto">{{ text(row, column) }}</span>
+        }
+      }
+    }
+  }
+</ng-template>

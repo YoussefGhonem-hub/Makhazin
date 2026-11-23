@@ -1,0 +1,263 @@
+// Auth pages (Doctory login_screen.dart): sheet on narrow windows, queue ticket on wide ones.
+:host {
+  display: block;
+  min-block-size: 100dvh;
+}
+
+.auth {
+  position: relative;
+  min-block-size: 100dvh;
+  background: var(--mk-surface);
+}
+
+.ticket {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100dvh;
+}
+
+.stub {
+  flex: none;
+  block-size: clamp(220px, 34vh, 300px);
+  padding-block-start: env(safe-area-inset-top, 0px);
+  display: grid;
+  place-items: center;
+}
+
+.brand {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+  animation: brand-rise calc(var(--mk-slow) * 2) var(--mk-ease-spring) both;
+}
+
+.medallion {
+  display: grid;
+  place-items: center;
+  inline-size: 88px;
+  block-size: 88px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--mk-on-pine-highlight), var(--mk-on-pine-hover));
+  border: 1px solid var(--mk-on-pine-highlight);
+  box-shadow: 0 0 48px 4px color-mix(in srgb, var(--mk-mint) 22%, transparent);
+  font-size: 44px;
+  --mk-wordmark-color: var(--mk-on-pine);
+  --mk-wordmark-accent: var(--mk-mint);
+}
+
+.product {
+  margin-block-start: 10px;
+  font-size: 30px;
+  --mk-wordmark-color: var(--mk-on-pine);
+  --mk-wordmark-accent: var(--mk-mint);
+}
+
+.tagline {
+  font: var(--mk-body-l);
+  color: var(--mk-mint);
+}
+
+.sheet {
+  position: relative;
+  flex: 1;
+  margin-block-start: -28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 24px calc(24px + env(safe-area-inset-bottom, 0px));
+  background: var(--mk-surface-container-lowest);
+  border-start-start-radius: 36px;
+  border-start-end-radius: 36px;
+  box-shadow: 0 -6px 40px color-mix(in srgb, var(--mk-shadow) 18%, transparent);
+  animation: sheet-up calc(var(--mk-slow) * 2) var(--mk-ease-spring) both;
+  animation-delay: calc(var(--mk-normal) / 2);
+}
+
+.grabber {
+  inline-size: 44px;
+  block-size: 5px;
+  border-radius: 3px;
+  background: var(--mk-outline-variant);
+  margin-block-end: 24px;
+}
+
+.form-area {
+  inline-size: min(440px, 100%);
+}
+
+.heading {
+  margin-block-end: 24px;
+
+  h1 {
+    font: var(--mk-headline-m);
+  }
+}
+
+.subtitle {
+  font: var(--mk-body-l);
+  color: var(--mk-on-surface-variant);
+  margin-block-start: 6px;
+}
+
+.settings {
+  position: absolute;
+  inset-block-start: calc(env(safe-area-inset-top, 0px) + 4px);
+  inset-inline-end: 4px;
+  z-index: 2;
+  animation: mk-fade-in var(--mk-slow) var(--mk-ease-enter) both;
+  animation-delay: var(--mk-slow);
+  --mk-focus-ring: var(--mk-nav-indicator);
+
+  ::ng-deep .mk-icon-btn {
+    color: var(--mk-on-pine);
+  }
+}
+
+.tear,
+.notch {
+  display: none;
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(70vh);
+  }
+}
+
+@keyframes brand-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18vh) scale(1.3);
+  }
+}
+
+// Wide windows: the login is a queue ticket on the page colour.
+@media (min-width: 840px) {
+  .auth {
+    display: grid;
+    place-items: center;
+    padding: 36px 48px;
+  }
+
+  .ticket {
+    --stub: clamp(300px, 38%, 400px);
+    --tear-inset: 16px;
+    --notch: 11px;
+    display: grid;
+    grid-template-columns: var(--stub) 1fr;
+    inline-size: min(100%, 1000px);
+    min-block-size: min(calc(100dvh - 72px), 640px);
+    border-radius: 28px;
+    box-shadow: 0 18px 56px color-mix(in srgb, var(--mk-shadow) 12%, transparent);
+  }
+
+  .stub {
+    block-size: auto;
+    border-start-start-radius: 28px;
+    border-end-start-radius: 28px;
+    border-start-end-radius: 6px;
+    border-end-end-radius: 6px;
+  }
+
+  .medallion {
+    inline-size: 132px;
+    block-size: 132px;
+    font-size: 64px;
+  }
+
+  .product {
+    font-size: 36px;
+  }
+
+  .sheet {
+    margin: 0;
+    justify-content: center;
+    padding: 44px 56px;
+    border-radius: 0;
+    border-start-start-radius: 6px;
+    border-end-start-radius: 6px;
+    border-start-end-radius: 28px;
+    border-end-end-radius: 28px;
+    box-shadow: none;
+    animation-name: body-slide;
+  }
+
+  .grabber {
+    display: none;
+  }
+
+  .form-area {
+    inline-size: min(400px, 100%);
+  }
+
+  .tear {
+    display: block;
+    position: absolute;
+    inset-block: calc(var(--notch) + 8px);
+    inset-inline-start: calc(var(--stub) - var(--tear-inset) - 0.75px);
+    inline-size: 1.5px;
+    background: repeating-linear-gradient(to bottom, var(--mk-on-pine-highlight) 0 6px, transparent 6px 11px);
+    transform-origin: top;
+    animation: stitch calc(var(--mk-slow) * 2) var(--mk-ease-standard) both;
+    animation-delay: var(--mk-slow);
+  }
+
+  .notch {
+    display: block;
+    position: absolute;
+    inline-size: calc(var(--notch) * 2);
+    block-size: calc(var(--notch) * 2);
+    inset-inline-start: calc(var(--stub) - var(--tear-inset) - var(--notch));
+    border-radius: 50%;
+    background: var(--mk-surface);
+    animation: mk-pop var(--mk-slow) var(--mk-ease-spring) both;
+    animation-delay: calc(var(--mk-slow) * 1.5);
+
+    &.top {
+      inset-block-start: calc(var(--notch) * -1);
+    }
+
+    &.bottom {
+      inset-block-end: calc(var(--notch) * -1);
+    }
+  }
+
+  .settings {
+    inset-block-start: 20px;
+    inset-inline-end: 20px;
+
+    ::ng-deep .mk-icon-btn {
+      color: var(--mk-on-surface-variant);
+    }
+  }
+
+  @keyframes body-slide {
+    from {
+      opacity: 0;
+      transform: translateX(calc(var(--mk-axis-sign, 1) * -60px));
+    }
+  }
+
+  @keyframes stitch {
+    from {
+      transform: scaleY(0);
+    }
+  }
+}
+
+:host-context([data-theme='dark']) .sheet {
+  background: var(--mk-surface-container-low);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand,
+  .sheet,
+  .tear,
+  .notch,
+  .settings {
+    animation: mk-fade-in var(--mk-fast) var(--mk-ease-enter) both;
+    animation-delay: 0ms;
+  }
+}

@@ -1,0 +1,176 @@
+// Buttons (DESIGN §5): 44px pills on touch, 32px / 6px radius on desktop (Fluent 2).
+// State layers: hover 8%, pressed 10% of the content colour (Material 3).
+.mk-btn {
+  --mk-btn-bg: transparent;
+  --mk-btn-fg: var(--mk-primary);
+  --mk-btn-border: transparent;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-block-size: var(--mk-button-height);
+  padding-inline: var(--mk-button-padding-x);
+  border-radius: var(--mk-button-radius);
+  border: var(--mk-field-border) solid var(--mk-btn-border);
+  background: var(--mk-btn-bg);
+  color: var(--mk-btn-fg);
+  font: var(--mk-button-text);
+  white-space: nowrap;
+  cursor: pointer;
+  isolation: isolate;
+  user-select: none;
+  text-decoration: none;
+  transition: transform var(--mk-fast) var(--mk-ease-spring), background-color var(--mk-fast) var(--mk-ease-enter),
+    color var(--mk-fast) var(--mk-ease-enter), border-color var(--mk-fast) var(--mk-ease-enter);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: currentColor;
+    opacity: 0;
+    transition: opacity var(--mk-fast) var(--mk-ease-enter);
+    z-index: -1;
+  }
+
+  &:hover:not(:disabled)::before {
+    opacity: var(--mk-state-hover);
+  }
+
+  &:active:not(:disabled)::before {
+    opacity: var(--mk-state-pressed);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+    transition-duration: var(--mk-press);
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    cursor: default;
+    opacity: 0.45;
+  }
+
+  .mk-icon {
+    --mk-icon-size: var(--mk-icon-size, 18px);
+  }
+}
+
+.mk-btn--filled {
+  --mk-btn-bg: var(--mk-primary);
+  --mk-btn-fg: var(--mk-on-primary);
+}
+
+.mk-btn--tonal {
+  --mk-btn-bg: var(--mk-secondary-container);
+  --mk-btn-fg: var(--mk-on-secondary-container);
+}
+
+.mk-btn--outlined {
+  --mk-btn-border: var(--mk-primary);
+  --mk-btn-fg: var(--mk-primary);
+}
+
+.mk-btn--danger {
+  --mk-btn-bg: var(--mk-error);
+  --mk-btn-fg: var(--mk-on-error);
+}
+
+.mk-btn--danger-text {
+  --mk-btn-fg: var(--mk-error);
+}
+
+.mk-btn--text {
+  min-block-size: var(--mk-text-button-height);
+  padding-inline: 12px;
+}
+
+.mk-btn--block {
+  inline-size: 100%;
+}
+
+.mk-btn--sm {
+  min-block-size: 32px;
+  padding-inline: 12px;
+}
+
+// Icon-only buttons: a 48px target on touch, 32px square on desktop.
+.mk-icon-btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--mk-touch-target);
+  block-size: var(--mk-touch-target);
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mk-on-surface-variant);
+  cursor: pointer;
+  isolation: isolate;
+  transition: transform var(--mk-fast) var(--mk-ease-spring), color var(--mk-fast) var(--mk-ease-enter);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border-radius: inherit;
+    background: currentColor;
+    opacity: 0;
+    z-index: -1;
+    transition: opacity var(--mk-fast) var(--mk-ease-enter);
+  }
+
+  &:hover:not(:disabled) {
+    color: var(--mk-on-surface);
+
+    &::before {
+      opacity: var(--mk-state-hover);
+    }
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.9);
+    transition-duration: var(--mk-press);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  .mk-icon {
+    --mk-icon-size: 22px;
+  }
+}
+
+:root[data-density='desktop'] {
+  .mk-btn--outlined {
+    --mk-btn-border: var(--mk-outline);
+  }
+
+  .mk-icon-btn {
+    inline-size: var(--mk-icon-button-size);
+    block-size: var(--mk-icon-button-size);
+    border-radius: 6px;
+
+    &::before {
+      inset: 0;
+    }
+
+    .mk-icon {
+      --mk-icon-size: 20px;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-btn:active:not(:disabled),
+  .mk-icon-btn:active:not(:disabled) {
+    transform: none;
+    opacity: 0.7;
+  }
+}

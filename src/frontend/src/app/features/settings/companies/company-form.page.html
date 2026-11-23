@@ -1,0 +1,149 @@
+<mk-page [title]="isNew() ? ('org.company.new' | t) : (company() | mkName)" [subtitle]="company()?.code ?? null">
+  @if (!isNew() && company()) {
+    <button mkActions *mkCan="'org.companies.edit'" type="button" class="mk-btn mk-btn--danger-text" (click)="remove()">
+      <mk-icon name="trash" [size]="18" />{{ 'common.delete' | t }}
+    </button>
+  }
+
+  <mk-state-switcher [state]="state()" [errorMessage]="loadError()" (retry)="load()">
+    <ng-template mkState="loading">
+      <div class="form-skeleton">
+        <mk-skeleton height="220px" radius="18px" />
+        <mk-skeleton height="160px" radius="18px" />
+      </div>
+    </ng-template>
+
+    <ng-template mkState="content">
+      <div class="form-columns">
+        <form [formGroup]="form" (ngSubmit)="save()" mkEnterNext novalidate>
+          <mk-form-layout>
+            @if (conflict()) {
+              <div class="conflict" role="alert">
+                <mk-icon name="exclamation-triangle" [size]="18" />
+                <span>{{ 'errors.CONCURRENCY_CONFLICT' | t }}</span>
+                <button type="button" class="mk-btn mk-btn--text mk-btn--sm" (click)="load()">{{ 'common.reload' | t }}</button>
+              </div>
+            }
+            <mk-form-section [title]="'org.company.identity' | t">
+              <mk-field for="code" [label]="'org.code' | t" [hint]="'org.codeHint' | t" [control]="form.controls.code" patternKey="validation.INVALID_CODE" required>
+                <input mkInput id="code" formControlName="code" dir="ltr" autocapitalize="characters" />
+              </mk-field>
+              <mk-field for="isActive" [label]="'common.status' | t">
+                <label class="mk-check-row">
+                  <mk-switch inputId="isActive" formControlName="isActive" />
+                  {{ (form.controls.isActive.value ? 'common.active' : 'common.inactive') | t }}
+                </label>
+              </mk-field>
+              <mk-field for="nameAr" [label]="'org.nameAr' | t" [control]="form.controls.nameAr" required>
+                <input mkInput id="nameAr" formControlName="nameAr" dir="rtl" lang="ar" />
+              </mk-field>
+              <mk-field for="nameEn" [label]="'org.nameEn' | t" [control]="form.controls.nameEn" required>
+                <input mkInput id="nameEn" formControlName="nameEn" dir="ltr" lang="en" />
+              </mk-field>
+            </mk-form-section>
+
+            <mk-form-section [title]="'org.company.legal' | t">
+              <mk-field for="country" [label]="'org.country' | t" [control]="form.controls.country" required>
+                <mk-select inputId="country" formControlName="country" [options]="countries()" />
+              </mk-field>
+              <mk-field for="baseCurrency" [label]="'org.baseCurrency' | t" [control]="form.controls.baseCurrency" required>
+                <mk-select inputId="baseCurrency" formControlName="baseCurrency" [options]="currencies" />
+              </mk-field>
+              <mk-field for="taxNumber" [label]="'org.taxNumber' | t" [control]="form.controls.taxNumber">
+                <input mkInput id="taxNumber" formControlName="taxNumber" dir="ltr" inputmode="numeric" />
+              </mk-field>
+              <mk-field for="commercialRegistration" [label]="'org.commercialRegistration' | t" [control]="form.controls.commercialRegistration">
+                <input mkInput id="commercialRegistration" formControlName="commercialRegistration" dir="ltr" />
+              </mk-field>
+              <mk-field for="fiscalYearStartMonth" [label]="'org.fiscalYearStart' | t" [control]="form.controls.fiscalYearStartMonth" required>
+                <mk-select inputId="fiscalYearStartMonth" formControlName="fiscalYearStartMonth" [options]="months()" />
+              </mk-field>
+              @if (company(); as c) {
+                <mk-field for="timeZone" [label]="'org.timeZone' | t">
+                  <input mkInput id="timeZone" [value]="c.timeZone" readonly dir="ltr" />
+                </mk-field>
+              }
+            </mk-form-section>
+
+            <mk-form-section [title]="'org.contact' | t">
+              <mk-field for="phone" [label]="'org.phone' | t" [control]="form.controls.phone">
+                <input mkInput id="phone" type="tel" formControlName="phone" dir="ltr" />
+              </mk-field>
+              <mk-field for="email" [label]="'auth.email' | t" [control]="form.controls.email">
+                <input mkInput id="email" type="email" formControlName="email" dir="ltr" />
+              </mk-field>
+              <mk-field class="wide" for="address" [label]="'org.address' | t" [control]="form.controls.address">
+                <textarea mkInput id="address" formControlName="address" rows="2" dir="auto"></textarea>
+              </mk-field>
+            </mk-form-section>
+
+            @if (company(); as c) {
+              <mk-custom-fields entityType="org.company" [entityId]="c.id" [standalone]="true" [readonly]="!canEdit()" />
+            }
+          </mk-form-layout>
+
+          <mk-save-bar
+            [visible]="canEdit() && (isNew() || dirty.count() > 0 || status() !== 'idle')"
+            [dirty]="dirty.count()"
+            [status]="status()"
+            [error]="saveError()"
+            [failures]="failures()"
+            [label]="isNew() ? ('org.company.newLabel' | t) : null"
+            [saveLabel]="isNew() ? ('common.create' | t) : null"
+            (save)="save()"
+            (discard)="discard()"
+          />
+        </form>
+
+        @if (company(); as c) {
+          <aside class="side">
+            <section class="mk-card side-card">
+              <h2 class="side-title">{{ 'org.company.logo' | t }}</h2>
+              <div class="logo">
+                @if (logoUrl()) {
+                  <img [src]="logoUrl()" [alt]="'org.company.logo' | t" />
+                } @else {
+                  <mk-icon name="image" [size]="32" />
+                }
+              </div>
+              <label *mkCan="'org.companies.edit'" class="mk-btn mk-btn--outlined upload" [class.busy]="uploading()">
+                <mk-icon name="upload" [size]="18" />{{ 'org.company.uploadLogo' | t }}
+                <input type="file" accept="image/png,image/jpeg,image/webp" class="mk-visually-hidden" [disabled]="uploading()" (change)="uploadLogo($event)" />
+              </label>
+              <p class="mk-body-s mk-muted">{{ 'org.company.logoHint' | t }}</p>
+            </section>
+
+            @if (branches(); as list) {
+              <section class="mk-card side-card">
+                <div class="side-head">
+                  <h2 class="side-title">{{ 'nav.branches' | t }}</h2>
+                  <a *mkCan="'org.branches.create'" class="mk-btn mk-btn--text mk-btn--sm" routerLink="/settings/branches/new" [queryParams]="{ company: c.id }">
+                    <mk-icon name="plus" [size]="16" />{{ 'org.branch.new' | t }}
+                  </a>
+                </div>
+                @if (list.length) {
+                  <ul class="mk-tile-list">
+                    @for (b of list; track b.id) {
+                      <li>
+                        <a class="mk-tile" mkPressable [routerLink]="['/settings/branches', b.id]">
+                          <mk-icon name="map-marker" [size]="20" />
+                          <span class="tile-label" dir="auto">{{ b | mkName }}</span>
+                          <bdi dir="ltr" class="mk-body-s mk-muted">{{ b.code | mkDigits }}</bdi>
+                          @if (!b.isActive) {
+                            <mk-badge>{{ 'common.inactive' | t }}</mk-badge>
+                          }
+                        </a>
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <mk-empty-state [compact]="true" [title]="'org.noBranches' | t" />
+                }
+              </section>
+            }
+          </aside>
+        }
+      </div>
+    </ng-template>
+  </mk-state-switcher>
+</mk-page>

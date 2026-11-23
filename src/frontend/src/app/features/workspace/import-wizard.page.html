@@ -1,0 +1,180 @@
+<mk-page [title]="definition() ? (definition() | mkName) : ('nav.imports' | t)" [subtitle]="'imports.wizardHint' | t">
+  @if (loadError(); as message) {
+    <div class="card failed" role="alert">
+      <mk-icon name="exclamation-triangle" [size]="22" />
+      <p>{{ message }}</p>
+      <a mkButton="outlined" routerLink="/imports">{{ 'imports.all' | t }}</a>
+    </div>
+  } @else if (!definition()) {
+    <mk-skeleton-list [count]="3" />
+  } @else {
+    <mk-stepper class="steps" [steps]="steps()" [active]="step()" (stepSelected)="goTo($event)" [ariaLabel]="'imports.progress' | t" />
+
+    <div class="card body" [attr.aria-busy]="busy() || null">
+      @if (busy()) {
+        <mk-progress-bar class="busy" [label]="'ui.loading' | t" />
+      }
+      @if (problem(); as message) {
+        <p class="alert" role="alert"><mk-icon name="exclamation-circle" [size]="18" /><span>{{ message }}</span></p>
+      }
+
+      @switch (step()) {
+        @case ('upload') {
+          <section class="step" aria-labelledby="h-upload">
+            <h2 id="h-upload">{{ 'imports.steps.upload' | t }}</h2>
+            <p class="lead">{{ 'imports.uploadHint' | t }}</p>
+            <mk-file-drop icon="file-up" [accept]="accept" [maxSize]="maxBytes" [disabled]="busy()" (files)="upload($event)" (rejected)="rejected($event)" />
+            <div class="columns-help">
+              <h3>{{ 'imports.expected' | t }}</h3>
+              <ul>
+                @for (column of columns(); track column.key) {
+                  <li>
+                    <span dir="auto">{{ label(column) }}</span>
+                    @if (column.required) {
+                      <span class="req">{{ 'imports.requiredTag' | t }}</span>
+                    }
+                    @if (column.example) {
+                      <span class="example" dir="auto">{{ 'imports.example' | t: { value: column.example } }}</span>
+                    }
+                  </li>
+                }
+              </ul>
+            </div>
+          </section>
+        }
+
+        @case ('map') {
+          <section class="step" aria-labelledby="h-map">
+            <h2 id="h-map">{{ 'imports.steps.map' | t }}</h2>
+            <p class="lead">
+              {{ 'imports.mapHint' | t: { file: current()?.fileName ?? '' } }}
+            </p>
+            <div class="map" role="table" [attr.aria-label]="'imports.steps.map' | t">
+              <div class="map-head" role="row">
+                <span role="columnheader">{{ 'imports.ourColumn' | t }}</span>
+                <span role="columnheader">{{ 'imports.fileColumn' | t }}</span>
+              </div>
+              @for (column of columns(); track column.key) {
+                <div class="map-row" role="row" [class.missing]="showMissing() && column.required && !mapping()[column.key]">
+                  <span role="cell" class="ours">
+                    <label [for]="'map-' + column.key" dir="auto">{{ label(column) }}</label>
+                    @if (column.required) {
+                      <span class="req" aria-hidden="true">*</span>
+                    }
+                    @if (column.example) {
+                      <span class="example" dir="auto">{{ 'imports.example' | t: { value: column.example } }}</span>
+                    }
+                  </span>
+                  <span role="cell" class="theirs">
+                    <mk-select
+                      [inputId]="'map-' + column.key"
+                      [options]="headerOptions()"
+                      [value]="mapping()[column.key] ?? null"
+                      (valueChange)="setColumn(column.key, $any($event))"
+                    />
+                    @if (showMissing() && column.required && !mapping()[column.key]) {
+                      <span class="field-error">{{ 'imports.chooseColumn' | t }}</span>
+                    }
+                  </span>
+                </div>
+              }
+            </div>
+            <div class="footer">
+              <button type="button" mkButton="text" (click)="restart()">{{ 'imports.otherFile' | t }}</button>
+              <button type="button" mkButton="filled" id="import-check" [loading]="busy()" (click)="check()">
+                <mk-icon name="list-check" [size]="18" />{{ 'imports.check' | t }}
+              </button>
+            </div>
+          </section>
+        }
+
+        @case ('validate') {
+          @if (validation(); as result) {
+            <section class="step" aria-labelledby="h-validate">
+              <h2 id="h-validate">{{ 'imports.steps.validate' | t }}</h2>
+              <div class="tiles">
+                <div class="tile"><span class="n">{{ result.job.totalRows | mkNumber }}</span><span>{{ 'imports.totalRows' | t }}</span></div>
+                <div class="tile ok"><span class="n">{{ validRows() | mkNumber }}</span><span>{{ 'imports.validRows' | t }}</span></div>
+                <div class="tile" [class.bad]="result.job.errorRows > 0"><span class="n">{{ result.job.errorRows | mkNumber }}</span><span>{{ 'imports.errorRows' | t }}</span></div>
+              </div>
+
+              @if (result.errors.length) {
+                <div class="callout" role="status">
+                  <mk-icon name="exclamation-triangle" [size]="20" />
+                  <span>{{ 'imports.fixAndUpload' | t: { count: result.job.errorRows } }}</span>
+                  <button type="button" mkButton="text" size="sm" (click)="errorReport()"><mk-icon name="download" [size]="16" />{{ 'imports.errorReport' | t }}</button>
+                </div>
+                <h3>{{ 'imports.problems' | t }}</h3>
+                <mk-data-grid
+                  class="problems"
+                  gridId="import-problems"
+                  [rows]="problems()"
+                  [columns]="problemColumns()"
+                  [clickable]="layout.phone()"
+                  [savedFilters]="null"
+                  [pageSize]="10"
+                />
+              } @else {
+                <div class="callout good" role="status">
+                  <mk-icon name="check-circle" [size]="20" />
+                  <span>{{ 'imports.allGood' | t: { count: result.job.totalRows } }}</span>
+                </div>
+              }
+
+              @if (preview().length) {
+                <h3>{{ 'imports.preview' | t: { count: preview().length } }}</h3>
+                <div class="preview-wrap">
+                  <table class="preview">
+                    <thead>
+                      <tr>
+                        <th scope="col">{{ 'imports.row' | t }}</th>
+                        @for (column of columns(); track column.key) {
+                          <th scope="col" dir="auto">{{ label(column) }}</th>
+                        }
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of preview(); track $index; let i = $index) {
+                        <tr>
+                          <th scope="row"><bdi dir="ltr">{{ i + 2 | mkDigits }}</bdi></th>
+                          @for (column of columns(); track column.key) {
+                            <td [class.bad]="isBad(i, column.key)" dir="auto">
+                              {{ cell($any(row), column.key) }}
+                              @if (isBad(i, column.key)) {
+                                <span class="mk-visually-hidden">({{ 'imports.hasProblem' | t }})</span>
+                              }
+                            </td>
+                          }
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+
+              <div class="footer">
+                <button type="button" mkButton="text" (click)="back('map')">{{ 'imports.backToColumns' | t }}</button>
+                <button type="button" mkButton="outlined" (click)="restart()"><mk-icon name="upload" [size]="18" />{{ 'imports.correctedFile' | t }}</button>
+                <button type="button" id="import-commit" [mkButton]="result.errors.length ? 'outlined' : 'filled'" [loading]="busy()" (click)="commit()">
+                  {{ 'imports.import' | t: { count: validRows() } }}
+                </button>
+              </div>
+            </section>
+          }
+        }
+
+        @case ('done') {
+          <section class="step done" aria-labelledby="h-done">
+            <span class="done-icon" aria-hidden="true"><mk-icon name="check" [size]="32" /></span>
+            <h2 id="h-done">{{ 'imports.doneTitle' | t }}</h2>
+            <p class="lead">{{ 'imports.doneText' | t: { count: current()?.importedRows ?? 0 } }}</p>
+            <div class="footer center">
+              <button type="button" mkButton="outlined" (click)="restart()">{{ 'imports.another' | t }}</button>
+              <a mkButton="filled" routerLink="/imports">{{ 'imports.all' | t }}</a>
+            </div>
+          </section>
+        }
+      }
+    </div>
+  }
+</mk-page>

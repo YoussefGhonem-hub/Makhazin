@@ -1,0 +1,287 @@
+// The ticket-stub side menu (DESIGN §7.4, Doctory side_menu.dart).
+:host {
+  display: block;
+  inline-size: calc(264px + 12px);
+  block-size: 100%;
+  padding: 12px 0 12px 12px;
+  padding-inline: 12px 0;
+  flex: none;
+  // Elevation 4, pine at 30%: on the wrapper so it follows the notched shape.
+  filter: drop-shadow(0 2px 5px color-mix(in srgb, var(--mk-pine) 30%, transparent));
+  --tear-inset: 14px;
+  --notch: 9px;
+  --row: 44px;
+}
+
+.stub {
+  --tear-x: calc(100% - var(--tear-inset));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  inline-size: 264px;
+  block-size: 100%;
+  background: var(--mk-nav-bar);
+  color: var(--mk-on-nav-bar);
+  border-start-start-radius: 26px;
+  border-end-start-radius: 26px;
+  border-start-end-radius: 6px;
+  border-end-end-radius: 6px;
+  // Two half-circle notches where the tear line meets the top and the bottom.
+  mask:
+    radial-gradient(circle at var(--tear-x) 0, transparent calc(var(--notch) - 0.5px), #000 var(--notch)) top / 100% 51% no-repeat,
+    radial-gradient(circle at var(--tear-x) 100%, transparent calc(var(--notch) - 0.5px), #000 var(--notch)) bottom / 100% 51% no-repeat;
+}
+
+:host-context([dir='rtl']) .stub {
+  --tear-x: var(--tear-inset);
+}
+
+.tear {
+  position: absolute;
+  inset-block: calc(var(--notch) + 8px);
+  inset-inline-end: calc(var(--tear-inset) - 0.75px);
+  inline-size: 1.5px;
+  background: repeating-linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--mk-on-nav-bar) 32%, transparent) 0 6px,
+    transparent 6px 11px
+  );
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+// Brand: the mark in a 52px disc, the product name, and "company · branch" in mint.
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 22px 14px;
+  padding-inline: 20px calc(var(--tear-inset) * 2 + 4px);
+}
+
+.disc {
+  display: grid;
+  place-items: center;
+  inline-size: 52px;
+  block-size: 52px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--mk-on-pine-hover);
+  border: 1px solid var(--mk-on-pine-highlight);
+  font-size: 26px;
+  --mk-wordmark-color: var(--mk-on-pine);
+  --mk-wordmark-accent: var(--mk-mint);
+}
+
+.brand-text {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.product {
+  font: var(--mk-title-l);
+  line-height: 1.25;
+  color: var(--mk-on-pine);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.context {
+  font: var(--mk-body-s);
+  color: var(--mk-nav-indicator);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// Items: 44px rows, 2px apart, 19px between groups; from 12px in to the tear line's lane.
+.scroll {
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-block: 6px;
+  scrollbar-width: none;
+}
+
+.items {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row,
+.marker,
+.rule {
+  position: absolute;
+  inset-block-start: 0;
+  transform: translateY(var(--y));
+}
+
+.row {
+  inset-inline: 12px calc(var(--tear-inset) * 2);
+  block-size: var(--row);
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  block-size: 100%;
+  padding-inline: 16px 12px;
+  border-radius: 22px;
+  color: var(--mk-on-nav-bar);
+  text-decoration: none;
+  font: var(--mk-body-m);
+  font-weight: 500;
+  transition: color var(--mk-fast) var(--mk-ease-enter), background-color var(--mk-fast) var(--mk-ease-enter),
+    transform var(--mk-fast) var(--mk-ease-spring);
+  --mk-icon-knockout: var(--mk-nav-indicator);
+
+  &:hover:not(.selected) {
+    background: var(--mk-on-pine-hover);
+    color: var(--mk-on-pine);
+  }
+
+  &.selected {
+    color: var(--mk-on-nav-indicator);
+    font-weight: 600;
+  }
+
+  &:focus-visible {
+    outline-offset: 0;
+  }
+}
+
+.label {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rule {
+  inset-inline: 28px 44px;
+  block-size: 1.5px;
+  background: repeating-linear-gradient(
+    to right,
+    color-mix(in srgb, var(--mk-on-nav-bar) 28%, transparent) 0 4px,
+    transparent 4px 9px
+  );
+  border-radius: 1px;
+}
+
+// The mint pill and the punched hole travel together.
+.marker {
+  inset-inline: 0;
+  block-size: var(--row);
+  pointer-events: none;
+  transition: opacity var(--mk-fast) var(--mk-ease-enter);
+
+  &.moving {
+    transition: transform var(--mk-normal) var(--mk-ease-spring), opacity var(--mk-fast) var(--mk-ease-enter);
+  }
+
+  &.hidden {
+    opacity: 0;
+  }
+}
+
+.pill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: 12px calc(var(--tear-inset) * 2);
+  border-radius: 999px;
+  background: var(--mk-nav-indicator);
+}
+
+.hole {
+  position: absolute;
+  inset-block-start: calc(var(--row) / 2 - 5.5px);
+  inset-inline-end: calc(var(--tear-inset) - 5.5px);
+  inline-size: 11px;
+  block-size: 11px;
+  border-radius: 50%;
+  background: var(--mk-surface);
+  border: 2px solid var(--mk-nav-indicator);
+}
+
+// Account: a 40px mint avatar, name and role, Profile and Log out.
+.account {
+  padding-block: 8px 16px;
+  padding-inline: 12px calc(var(--tear-inset) * 2);
+}
+
+.account-box {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-block: 6px;
+  padding-inline: 6px 4px;
+  border-radius: 20px;
+  background: var(--mk-on-pine-hover);
+}
+
+.person {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px;
+  border-radius: 16px;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--mk-fast) var(--mk-ease-enter), transform var(--mk-fast) var(--mk-ease-spring);
+
+  &:hover {
+    background: var(--mk-on-pine-hover);
+  }
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--mk-nav-indicator);
+  color: var(--mk-on-nav-indicator);
+  font: var(--mk-title-m);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.who {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.name {
+  font: var(--mk-body-m);
+  font-weight: 600;
+  color: var(--mk-on-pine);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.role {
+  font: var(--mk-body-s);
+  color: var(--mk-on-nav-bar);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.logout {
+  color: var(--mk-on-nav-bar);
+
+  &:hover:not(:disabled) {
+    color: var(--mk-on-pine);
+  }
+}

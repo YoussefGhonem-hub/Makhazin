@@ -1,0 +1,100 @@
+<mk-page [title]="member()?.displayName ?? null" width="narrow">
+  <mk-state-switcher [state]="state()" [errorMessage]="loadError()" (retry)="load()">
+    <ng-template mkState="loading">
+      <div class="stack">
+        <mk-skeleton height="96px" radius="18px" />
+        <mk-skeleton height="200px" radius="18px" />
+        <mk-skeleton height="160px" radius="18px" />
+      </div>
+    </ng-template>
+
+    <ng-template mkState="content">
+      @if (member(); as m) {
+        <div class="stack">
+          <section class="profile mk-card mk-enter-item" style="--mk-i: 0">
+            <span class="avatar" aria-hidden="true">{{ (m.displayName || '?')[0] }}</span>
+            <div class="who">
+              <h2 class="name" dir="auto">{{ m.displayName }}</h2>
+              <bdi dir="ltr" class="email">{{ m.email }}</bdi>
+              @if (m.phone) {
+                <bdi dir="ltr" class="email">{{ m.phone | mkDigits }}</bdi>
+              }
+              <div class="badges">
+                <mk-badge [tone]="m.isActive ? 'success' : 'neutral'">{{ (m.isActive ? 'common.active' : 'users.disabled') | t }}</mk-badge>
+                @if (m.isOwner) {
+                  <mk-badge tone="info">{{ 'shell.roleOwner' | t }}</mk-badge>
+                }
+                <mk-badge>{{ 'users.kinds.' + m.kind | t }}</mk-badge>
+                <span class="mk-body-s mk-muted">{{ 'users.joined' | t }} <bdi>{{ m.joinedAt | mkDate }}</bdi></span>
+              </div>
+            </div>
+            @if (canEdit() && !m.isOwner && !isSelf()) {
+              <button type="button" class="mk-btn" [class.mk-btn--danger-text]="m.isActive" [class.mk-btn--tonal]="!m.isActive" [disabled]="accessBusy()" (click)="toggleAccess()">
+                <mk-icon [name]="m.isActive ? 'ban' : 'check-circle'" [size]="18" />{{ (m.isActive ? 'users.disable' : 'users.enable') | t }}
+              </button>
+            }
+          </section>
+
+          <mk-form-section class="mk-enter-item" style="--mk-i: 1" [title]="'users.roles' | t" [description]="m.isOwner ? ('users.ownerRolesHint' | t) : ('users.rolesHint' | t)" [columns]="1">
+            @if (roles().length) {
+              <div class="role-list">
+                @for (role of roles(); track role.id) {
+                  <label class="mk-check-row role">
+                    <mk-checkbox
+                      [inputId]="'r-' + role.id"
+                      [value]="selectedRoles().has(role.id)"
+                      (valueChange)="toggleRole(role.id, $event)"
+                      [disabled]="!canEdit()"
+                    />
+                    <span class="role-text">
+                      <span dir="auto">{{ role | mkName }}</span>
+                      @if (role.grantsAll) {
+                        <span class="mk-body-s mk-muted">{{ 'roles.allPermissions' | t }}</span>
+                      }
+                    </span>
+                    @if (role.requiresTwoFactor) {
+                      <mk-badge tone="info"><mk-icon name="lock" [size]="12" />{{ 'roles.requiresTwoFactorShort' | t }}</mk-badge>
+                    }
+                  </label>
+                }
+              </div>
+              @if (canEdit()) {
+                <div class="actions">
+                  <mk-submit-button type="button" [status]="rolesStatus()" [disabled]="!rolesDirty()" (pressed)="saveRoles()">{{ 'users.saveRoles' | t }}</mk-submit-button>
+                </div>
+              }
+            } @else {
+              <p class="mk-body-m mk-muted">{{ 'users.noRoleAccess' | t }}</p>
+            }
+          </mk-form-section>
+
+          <form class="mk-enter-item" style="--mk-i: 2" [formGroup]="scope" (ngSubmit)="saveScope()" novalidate>
+            <mk-form-section [title]="'users.scope.title' | t" [description]="'users.scope.hint' | t" [columns]="1">
+              <label class="mk-check-row">
+                <mk-switch inputId="all-branches" formControlName="allBranches" />
+                {{ 'users.scope.allBranches' | t }}
+              </label>
+              @if (!scope.controls.allBranches.value) {
+                <mk-field for="branches" [label]="'nav.branches' | t" [control]="scope.controls.branchIds" required>
+                  <mk-select multiple inputId="branches" formControlName="branchIds" [options]="branchOptions()" [placeholder]="'users.scope.pickBranches' | t" />
+                </mk-field>
+              }
+              <label class="mk-check-row">
+                <mk-switch inputId="own-customers" formControlName="ownCustomersOnly" />
+                {{ 'users.scope.ownCustomersOnly' | t }}
+              </label>
+              @if (scopeError()) {
+                <p class="form-error" role="alert"><mk-icon name="exclamation-circle" [size]="18" />{{ scopeError() }}</p>
+              }
+              @if (canEdit()) {
+                <div class="actions">
+                  <mk-submit-button [status]="scopeStatus()" [disabled]="!scope.dirty">{{ 'users.scope.save' | t }}</mk-submit-button>
+                </div>
+              }
+            </mk-form-section>
+          </form>
+        </div>
+      }
+    </ng-template>
+  </mk-state-switcher>
+</mk-page>

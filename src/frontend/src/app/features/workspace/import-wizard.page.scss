@@ -1,0 +1,304 @@
+:host {
+  display: block;
+}
+
+.steps {
+  margin-block-end: 16px;
+}
+
+.card {
+  position: relative;
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border-radius: var(--mk-card-radius);
+  background: var(--mk-card);
+  border: 1px solid var(--mk-outline-variant);
+  overflow: hidden;
+  min-inline-size: 0;
+}
+
+.failed {
+  justify-items: center;
+  text-align: center;
+  color: var(--mk-on-surface-variant);
+
+  p {
+    margin: 0;
+    font: var(--mk-body);
+  }
+}
+
+.busy {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
+  border-radius: 0;
+}
+
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--mk-field-radius);
+  background: var(--mk-error-container);
+  color: var(--mk-on-error-container);
+  font: var(--mk-body-m);
+}
+
+.step {
+  display: grid;
+  gap: 14px;
+  min-inline-size: 0;
+}
+
+h2 {
+  margin: 0;
+  font: var(--mk-title-l);
+}
+
+h3 {
+  margin: 8px 0 0;
+  font: var(--mk-title-s);
+}
+
+.lead {
+  margin: 0;
+  font: var(--mk-body);
+  color: var(--mk-on-surface-variant);
+}
+
+.columns-help ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--mk-outline-variant);
+    font: var(--mk-body-s);
+  }
+}
+
+.req {
+  color: var(--mk-error);
+  font: var(--mk-label-s);
+}
+
+.example {
+  color: var(--mk-on-surface-variant);
+  font: var(--mk-body-s);
+}
+
+// Column mapping: our column | the file's column.
+.map {
+  display: grid;
+  gap: 2px;
+}
+
+.map-head,
+.map-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: 16px;
+  padding: 8px 4px;
+}
+
+.map-head {
+  font: var(--mk-label-m);
+  color: var(--mk-on-surface-variant);
+  border-block-end: 1px solid var(--mk-outline-variant);
+}
+
+.map-row + .map-row {
+  border-block-start: 1px solid var(--mk-outline-variant);
+}
+
+.map-row.missing .ours label {
+  color: var(--mk-error);
+}
+
+.ours {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font: var(--mk-body);
+
+  label {
+    font-weight: 500;
+  }
+}
+
+.theirs {
+  display: grid;
+  gap: 4px;
+}
+
+.field-error {
+  font: var(--mk-body-s);
+  color: var(--mk-error);
+}
+
+@media (max-width: 599px) {
+  .map-head {
+    display: none;
+  }
+
+  .map-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-block-start: 8px;
+
+  &.center {
+    justify-content: center;
+  }
+}
+
+// The check: three tiles, then the problems and the preview.
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tile {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--mk-surface-container);
+  font: var(--mk-body-s);
+  color: var(--mk-on-surface-variant);
+
+  .n {
+    font: var(--mk-headline-s);
+    color: var(--mk-on-surface);
+  }
+
+  &.ok .n {
+    color: var(--mk-primary);
+  }
+
+  &.bad {
+    background: var(--mk-error-container);
+    color: var(--mk-on-error-container);
+
+    .n {
+      color: var(--mk-on-error-container);
+    }
+  }
+}
+
+.callout {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--mk-tertiary-container);
+  color: var(--mk-on-tertiary-container);
+  font: var(--mk-body-m);
+
+  span {
+    flex: 1 1 200px;
+  }
+
+  &.good {
+    background: var(--mk-success);
+    color: var(--mk-on-success);
+  }
+}
+
+.preview-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--mk-outline-variant);
+  border-radius: 10px;
+}
+
+.preview {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font: var(--mk-body-m);
+
+  th,
+  td {
+    padding: 6px 10px;
+    border-block-end: 1px solid var(--mk-outline-variant);
+    text-align: start;
+    white-space: nowrap;
+  }
+
+  thead th {
+    background: var(--mk-panel);
+    font: var(--mk-label-m);
+    color: var(--mk-on-surface-variant);
+  }
+
+  tbody th {
+    font: var(--mk-label-m);
+    color: var(--mk-on-surface-variant);
+  }
+
+  td.bad {
+    background: var(--mk-error-container);
+    color: var(--mk-on-error-container);
+    box-shadow: inset 0 0 0 1px var(--mk-error);
+  }
+
+  tbody tr:last-child > * {
+    border-block-end: 0;
+  }
+}
+
+.done {
+  justify-items: center;
+  text-align: center;
+  padding-block: 16px;
+}
+
+.done-icon {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 64px;
+  block-size: 64px;
+  border-radius: 50%;
+  background: var(--mk-secondary-container);
+  color: var(--mk-on-secondary-container);
+  animation: mk-pop var(--mk-slow) var(--mk-ease-spring-bouncy) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .done-icon {
+    animation: mk-fade-in var(--mk-fast) var(--mk-ease-enter) both;
+  }
+}
+
+@media (max-width: 599px) {
+  .tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .card {
+    padding: 16px;
+  }
+}

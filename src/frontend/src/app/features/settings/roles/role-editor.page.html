@@ -1,0 +1,97 @@
+<mk-page [title]="isNew() ? ('roles.new' | t) : (role() | mkName)" width="wide">
+  @if (role(); as r) {
+    @if (!r.isSystem && canEdit()) {
+      <button mkActions type="button" class="mk-btn mk-btn--danger-text" (click)="remove()">
+        <mk-icon name="trash" [size]="18" />{{ 'common.delete' | t }}
+      </button>
+    }
+  }
+
+  <mk-state-switcher [state]="state()" [errorMessage]="loadError()" (retry)="load()">
+    <ng-template mkState="loading">
+      <div class="skeleton">
+        <mk-skeleton height="180px" radius="18px" />
+        <mk-skeleton height="320px" radius="18px" />
+      </div>
+    </ng-template>
+
+    <ng-template mkState="content">
+      <form [formGroup]="form" (ngSubmit)="save()" novalidate class="editor">
+        <mk-form-layout class="details">
+          <mk-form-section [title]="'roles.details' | t">
+            <mk-field for="nameAr" [label]="'org.nameAr' | t" [control]="form.controls.nameAr" required>
+              <input mkInput id="nameAr" formControlName="nameAr" dir="rtl" lang="ar" />
+            </mk-field>
+            <mk-field for="nameEn" [label]="'org.nameEn' | t" [control]="form.controls.nameEn" required>
+              <input mkInput id="nameEn" formControlName="nameEn" dir="ltr" lang="en" />
+            </mk-field>
+            <mk-field for="descriptionAr" [label]="'roles.descriptionAr' | t" [control]="form.controls.descriptionAr">
+              <textarea mkInput id="descriptionAr" formControlName="descriptionAr" rows="2" dir="rtl" lang="ar"></textarea>
+            </mk-field>
+            <mk-field for="descriptionEn" [label]="'roles.descriptionEn' | t" [control]="form.controls.descriptionEn">
+              <textarea mkInput id="descriptionEn" formControlName="descriptionEn" rows="2" dir="ltr" lang="en"></textarea>
+            </mk-field>
+            <mk-field for="requiresTwoFactor" [label]="'roles.requiresTwoFactor' | t" [hint]="grantsAll() ? ('roles.gmTwoFactor' | t) : ('roles.requiresTwoFactorHint' | t)">
+              <label class="mk-check-row">
+                <mk-switch inputId="requiresTwoFactor" formControlName="requiresTwoFactor" />
+                {{ ((grantsAll() || form.controls.requiresTwoFactor.value) ? 'common.yes' : 'common.no') | t }}
+              </label>
+            </mk-field>
+            <mk-field for="maxDiscountPercent" [label]="'roles.maxDiscount' | t" [hint]="'roles.maxDiscountHint' | t" [control]="form.controls.maxDiscountPercent">
+              <mk-number-input inputId="maxDiscountPercent" formControlName="maxDiscountPercent" [min]="0" [max]="100" suffix="%" [fractionDigits]="2" />
+            </mk-field>
+          </mk-form-section>
+        </mk-form-layout>
+
+        <section class="permissions">
+          <header class="permissions-head">
+            <div>
+              <h2 class="title">{{ 'roles.permissions' | t }}</h2>
+              <p class="mk-body-m mk-muted">{{ 'roles.permissionsHint' | t }}</p>
+            </div>
+            <span class="count">
+              {{ 'roles.granted' | t }} <bdi dir="ltr" class="mk-num">{{ grantedCount() | mkNumber }}</bdi>
+            </span>
+          </header>
+
+          @if (grantsAll()) {
+            <p class="gm-note" role="note"><mk-icon name="verified" [size]="18" />{{ 'roles.gmNote' | t }}</p>
+          }
+
+          @if (catalog(); as c) {
+            <mk-permission-matrix [catalog]="c" [selected]="shown()" [readOnly]="readOnlyMatrix()" (changed)="setPermissions($event)" />
+
+            @if (c.sensitive.length) {
+              <mk-form-section class="sensitive" [title]="'roles.sensitive' | t" [description]="'roles.sensitiveHint' | t">
+                @for (item of c.sensitive; track item.key) {
+                  <label class="mk-check-row sensitive-row">
+                    <mk-switch [inputId]="item.key"
+                      [ngModel]="shown().has(item.key)"
+                      [ngModelOptions]="{ standalone: true }"
+                      [disabled]="readOnlyMatrix()"
+                      (ngModelChange)="toggleSensitive(item.key, $event)"
+                    />
+                    <span dir="auto">{{ item | mkName }}</span>
+                  </label>
+                }
+              </mk-form-section>
+            }
+          }
+        </section>
+
+        <mk-save-bar
+          class="save"
+          [visible]="canEdit() && (isNew() || changes() > 0 || status() !== 'idle')"
+          [dirty]="changes()"
+          [status]="status()"
+          [error]="saveError()"
+          [failures]="failures()"
+          [label]="isNew() ? ('roles.newLabel' | t) : null"
+          [saveLabel]="isNew() ? ('common.create' | t) : null"
+          (save)="save()"
+          (discard)="discard()"
+        />
+      </form>
+    </ng-template>
+  </mk-state-switcher>
+</mk-page>

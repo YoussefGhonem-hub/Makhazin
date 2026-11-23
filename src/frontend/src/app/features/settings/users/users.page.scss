@@ -1,0 +1,44 @@
+.count {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 22px;
+  block-size: 20px;
+  margin-inline-start: 6px;
+  padding-inline: 6px;
+  border-radius: 999px;
+  background: var(--mk-surface-container-high);
+  color: var(--mk-on-surface-variant);
+  font: var(--mk-label-s);
+}
+
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-inline-size: 0;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--mk-primary-container);
+  color: var(--mk-on-primary-container);
+  font: var(--mk-label-l);
+  text-transform: uppercase;
+}
+
+.person-name {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row-actions {
+  display: inline-flex;
+  gap: 4px;
+  justify-content: flex-end;
+}

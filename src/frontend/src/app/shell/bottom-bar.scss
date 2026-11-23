@@ -1,0 +1,135 @@
+// Phone bottom bar (DESIGN §7.2, Doctory app_bottom_bar.dart).
+:host {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: 20;
+  display: block;
+  transition: transform var(--mk-slow) var(--mk-ease-spring), opacity var(--mk-normal) var(--mk-ease-enter);
+  --mk-badge-ring: var(--mk-nav-bar);
+}
+
+:host(.away) {
+  transform: translateY(150%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform var(--mk-normal-exit) var(--mk-ease-exit), opacity var(--mk-normal-exit) var(--mk-ease-exit);
+}
+
+.bar {
+  display: flex;
+  align-items: stretch;
+  block-size: calc(64px + env(safe-area-inset-bottom, 0px));
+  padding-block-end: env(safe-area-inset-bottom, 0px);
+  background: var(--mk-nav-bar);
+  border-start-start-radius: 26px;
+  border-start-end-radius: 26px;
+  box-shadow: 0 -4px 20px color-mix(in srgb, var(--mk-shadow) 12%, transparent);
+}
+
+.side {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+}
+
+.hollow {
+  inline-size: calc(62px + 16px);
+  flex: none;
+}
+
+.item {
+  display: grid;
+  place-items: center;
+  inline-size: 52px;
+  block-size: 64px;
+  border-radius: 24px;
+  color: color-mix(in srgb, var(--mk-on-nav-bar) 75%, transparent);
+  transition: color var(--mk-normal) var(--mk-ease-enter), transform var(--mk-fast) var(--mk-ease-spring);
+  --mk-icon-knockout: var(--mk-nav-bar);
+
+  &.selected {
+    color: var(--mk-nav-indicator);
+
+    .icon {
+      animation: nav-bounce var(--mk-slow) var(--mk-ease-standard);
+    }
+
+    mk-icon {
+      filter: drop-shadow(0 0 7px color-mix(in srgb, var(--mk-nav-indicator) 80%, transparent));
+    }
+  }
+
+  &:focus-visible {
+    outline-offset: -6px;
+  }
+}
+
+.icon {
+  position: relative;
+  display: inline-flex;
+}
+
+.badge {
+  position: absolute;
+  inset-block-start: -3px;
+  inset-inline-end: -6px;
+}
+
+// The mark in a white disc cut into the bar's top edge, rising 22px; it glows and grows when open.
+.center {
+  position: absolute;
+  inset-block-start: -22px;
+  inset-inline-start: calc(50% - 31px);
+  display: grid;
+  place-items: center;
+  inline-size: 62px;
+  block-size: 62px;
+  border-radius: 50%;
+  background: var(--mk-surface-container-lowest);
+  border: 5px solid var(--mk-surface);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--mk-nav-bar) 28%, transparent);
+  font-size: 26px;
+  text-decoration: none;
+  transition: transform var(--mk-slow) var(--mk-ease-spring-bouncy), box-shadow var(--mk-normal) var(--mk-ease-enter);
+  --mk-focus-ring: var(--mk-primary);
+
+  &.selected {
+    transform: scale(1.06);
+    box-shadow: 0 0 22px 1px color-mix(in srgb, var(--mk-nav-indicator) 75%, transparent);
+  }
+
+  &.is-pressed {
+    transform: scale(0.9);
+  }
+}
+
+// Selected icon: a quick swell then a spring back (1 → 1.18 → 1).
+@keyframes nav-bounce {
+  30% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host,
+  :host(.away) {
+    transition: opacity var(--mk-fast) var(--mk-ease-enter);
+  }
+
+  :host(.away) {
+    transform: none;
+  }
+
+  .item.selected .icon {
+    animation: none;
+  }
+
+  .center.selected {
+    transform: none;
+  }
+}
