@@ -29,6 +29,8 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             e.Property(x => x.DatabaseName).HasMaxLength(128);
             e.Property(x => x.ConnectionStringOverride).HasMaxLength(1000);
             e.Property(x => x.Country).HasMaxLength(2);
+            e.Property(x => x.Region).HasMaxLength(32);
+            e.HasIndex(x => new { x.Region, x.Status });
             e.Property(x => x.SuspensionReason).HasMaxLength(500);
             e.Property(x => x.ProvisioningError).HasMaxLength(4000);
         });

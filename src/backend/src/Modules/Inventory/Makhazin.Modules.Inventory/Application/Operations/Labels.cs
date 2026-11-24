@@ -318,7 +318,7 @@ internal static class LabelRenderer
 
     public static byte[] Render(LabelTemplate t, IReadOnlyList<Label> labels, int skip, bool rtl)
     {
-        QuestPDF.Settings.License = LicenseType.Community;
+        // The QuestPDF licence is set once at start-up (Workspace's PdfLicensing, Pdf:License; ADR 0005).
         var slots = LabelLayout.Slots(t, labels.Count, skip);
         var font = (float)t.FontSize;
         var document = PdfDocument.Create(c =>

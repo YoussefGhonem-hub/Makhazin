@@ -32849,6 +32849,12 @@
           },
           "rowVersion": {
             "type": "string"
+          },
+          "seedKey": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -56461,6 +56467,13 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "escalateToRoleId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -69732,6 +69745,10 @@
           },
           "supportAccessActive": {
             "type": "boolean"
+          },
+          "region": {
+            "type": "string",
+            "default": ""
           }
         }
       },
@@ -69773,6 +69790,10 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "region": {
+            "type": "string",
+            "default": ""
           }
         }
       },

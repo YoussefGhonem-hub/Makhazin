@@ -1,0 +1,53 @@
+# A local production-like run (ADR 0002): SQL Server, and the production image of the API serving the PWA from the same origin.
+#
+#   1. Put the two local values in a .env file next to this one (never committed: .gitignore and .dockerignore keep it out):
+#        MAKHAZIN_SQL_PASSWORD=<a strong SQL Server sa password>
+#        MAKHAZIN_JWT_KEY=<48 random bytes in base64>
+#   2. docker compose up --build
+#   3. Open http://localhost:8080 (the PWA), http://localhost:8080/health, and create the first platform admin with
+#        docker compose exec api dotnet Makhazin.Api.dll seed-platform-admin you@example.com --name "First Last"
+#
+# Everything stays local: files, Data Protection keys and .eml emails go to the app-data volume (no Azure setting is set, so
+# Key Vault, Blob Storage, Redis, Application Insights and Communication Services stay off), and the stamp serves every region.
+name: makhazin
+
+services:
+  sql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MAKHAZIN_SQL_PASSWORD:?set MAKHAZIN_SQL_PASSWORD in .env}
+    volumes:
+      - sql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  api:
+    build:
+      context: .
+      dockerfile: deploy/api.Dockerfile
+    image: makhazin-api:local
+    depends_on:
+      sql:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Platform: "Server=sql,1433;Database=Makhazin_Platform;User Id=sa;Password=${MAKHAZIN_SQL_PASSWORD};TrustServerCertificate=True"
+      Jwt__SigningKey: ${MAKHAZIN_JWT_KEY:?set MAKHAZIN_JWT_KEY in .env}
+      App__PublicUrl: http://localhost:8080
+      Cors__Origins__0: http://localhost:8080
+      DataProtection__KeysPath: /app/App_Data/keys
+      Storage__LocalRoot: /app/App_Data/files
+      Email__PickupFolder: /app/App_Data/mail
+      # Sign-up offers the development plan here (every module), as in `dotnet run`.
+      Platform__DefaultPlanKey: development
+    ports:
+      - "8080:8080"
+    volumes:
+      - app-data:/app/App_Data
+
+volumes:
+  sql-data:
+  app-data:

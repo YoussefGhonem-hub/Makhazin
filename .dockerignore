@@ -1,0 +1,36 @@
+# The build context of deploy/api.Dockerfile is the repository root: keep it to what the image needs.
+.git
+.github
+.worktrees
+.vs
+.vscode
+.idea
+docs
+infra
+**/*.md
+!src/frontend/src/**/*.md
+
+# Build output and local state
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/.angular
+**/App_Data
+**/logs
+**/TestResults
+**/*.user
+
+# Frontend test tooling (not part of the production build)
+src/frontend/e2e
+src/frontend/playwright-report
+src/frontend/test-results
+src/frontend/coverage
+
+# Backend tests
+src/backend/tests
+
+# Local settings and secrets
+**/.env
+**/appsettings.*.local.json
+**/secrets.json

@@ -56,12 +56,13 @@ internal sealed class TenantStore(IServiceScopeFactory scopes, IMemoryCache cach
         return found is null ? null : await FindByIdAsync(found.Value, ct);
     }
 
+    /// <summary>The active tenants this stamp serves (ADR 0002): background jobs never touch another region's tenants.</summary>
     public async Task<IReadOnlyList<TenantInfo>> ListActiveAsync(CancellationToken ct = default)
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
         var tenants = await db.Tenants.AsNoTracking().Where(t => t.Status == TenantStatus.Active).ToListAsync(ct);
-        return tenants.Select(t => ToInfo(t, configuration)).ToList();
+        return tenants.Select(t => ToInfo(t, configuration)).Where(t => TenantRegions.Serves(configuration, t.Region)).ToList();
     }
 
     public void Invalidate(Guid id)
@@ -80,7 +81,12 @@ internal sealed class TenantStore(IServiceScopeFactory scopes, IMemoryCache cach
         t.Name,
         t.Status,
         t.ConnectionStringOverride ?? TenantConnectionStrings.Build(configuration, t.DatabaseName),
-        t.Country);
+        t.Country,
+        RegionOf(t, configuration));
+
+    /// <summary>The tenant's region; a row from before regions (not filled yet) takes its country's.</summary>
+    internal static string RegionOf(Tenant t, IConfiguration configuration) =>
+        t.Region is { Length: > 0 } region ? region : TenantRegions.ForCountry(configuration, t.Country) ?? "";
 
     private static string IdKey(Guid id) => $"tenant:{id}";
     private static string SlugKey(string slug) => $"tenant-slug:{slug}";
@@ -173,6 +179,9 @@ public sealed class TenantProvisioner(
         var tenant = await db.Tenants.FirstOrDefaultAsync(t => t.Id == tenantId, ct) ?? throw ApiException.NotFound(ErrorCodes.TenantNotFound);
         var seed = JsonSerializer.Deserialize<TenantSeedData>(tenant.SeedData ?? "null", OutboxExtensions.Json)
                    ?? throw new InvalidOperationException("The tenant has no seed data.");
+        // ADR 0002: the database goes on this stamp's server only for a tenant of this stamp's region.
+        tenant.Region = TenantStore.RegionOf(tenant, configuration);
+        TenantRegions.EnsureServed(configuration, TenantStore.ToInfo(tenant, configuration));
         tenant.Status = TenantStatus.Provisioning;
         tenant.ProvisioningError = null;
         await db.SaveChangesAsync(ct);
@@ -202,13 +211,13 @@ public sealed class TenantProvisioner(
     }
 
     /// <summary>
-    /// Brings every active tenant up to date at start-up: pending migrations, then the (idempotent)
+    /// Brings every active tenant of this stamp's region up to date at start-up: pending migrations, then the (idempotent)
     /// seeders, which give predefined roles the permissions of newly added modules.
     /// </summary>
     public async Task UpgradeAllAsync(CancellationToken ct)
     {
         var tenants = await db.Tenants.AsNoTracking().Where(t => t.Status == TenantStatus.Active || t.Status == TenantStatus.Suspended).ToListAsync(ct);
-        foreach (var tenant in tenants)
+        foreach (var tenant in tenants.Where(t => TenantRegions.Serves(configuration, TenantStore.RegionOf(t, configuration))))
         {
             var seed = JsonSerializer.Deserialize<TenantSeedData>(tenant.SeedData ?? "null", OutboxExtensions.Json);
             if (seed is null)

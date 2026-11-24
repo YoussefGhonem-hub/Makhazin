@@ -158,7 +158,9 @@ public sealed class SubscriptionController(
 // Platform admin console (internal): tenants, plans, modules.
 // ----------------------------------------------------------------------------------------------
 
-public sealed record TenantListItemDto(Guid Id, string Slug, string Name, string Country, TenantStatus Status, string PlanKey, SubscriptionStatus SubscriptionStatus, DateTimeOffset CreatedAt);
+/// <param name="Region">The region the tenant is pinned to (ADR 0002).</param>
+public sealed record TenantListItemDto(Guid Id, string Slug, string Name, string Country, TenantStatus Status, string PlanKey, SubscriptionStatus SubscriptionStatus, DateTimeOffset CreatedAt,
+    string Region = "");
 
 public sealed record TenantDetailDto(
     Guid Id,
@@ -175,7 +177,8 @@ public sealed record TenantDetailDto(
     TenantSubscriptionDto Subscription,
     int UsersUsed,
     DateTimeOffset? LastActivityAt,
-    bool SupportAccessActive);
+    bool SupportAccessActive,
+    string Region = "");
 
 public sealed record TenantSubscriptionDto(
     string PlanKey,
@@ -236,7 +239,7 @@ public sealed class PlatformTenantsController(
 
         var total = await query.CountAsync(ct);
         var items = await query.OrderByDescending(x => x.t.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(x => new TenantListItemDto(x.t.Id, x.t.Slug, x.t.Name, x.t.Country, x.t.Status, x.planKey, x.s.Status, x.t.CreatedAt))
+            .Select(x => new TenantListItemDto(x.t.Id, x.t.Slug, x.t.Name, x.t.Country, x.t.Status, x.planKey, x.s.Status, x.t.CreatedAt, x.t.Region))
             .ToListAsync(ct);
         return new PagedResult<TenantListItemDto>(items, total, page, pageSize);
     }
@@ -251,7 +254,7 @@ public sealed class PlatformTenantsController(
         return new TenantDetailDto(tenant.Id, tenant.Slug, tenant.Name, tenant.Country, tenant.Status, tenant.DatabaseName, tenant.CreatedAt,
             tenant.ActivatedAt, tenant.SuspendedAt, tenant.SuspensionReason, tenant.ProvisioningError,
             new TenantSubscriptionDto(s.Plan!.Key, s.Status, s.TrialEndsAt, s.CurrentPeriodEnd, s.UserLimitOverride, s.AddOnModules, s.Notes),
-            await memberships.CountBillableAsync(id, ct), await memberships.LastActivityAsync(id, ct), support);
+            await memberships.CountBillableAsync(id, ct), await memberships.LastActivityAsync(id, ct), support, tenant.Region);
     }
 
     /// <summary>Changes the plan, status, limits or add-ons (manual activation until P49).</summary>

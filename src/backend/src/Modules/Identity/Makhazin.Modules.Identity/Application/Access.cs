@@ -312,7 +312,11 @@ internal sealed class TenantUserDirectory(AccessDbContext access, AccessStore st
         await (from a in access.RoleAssignments
                join u in access.Users on a.UserId equals u.UserId
                where a.RoleId == roleId && u.IsActive
+               orderby u.JoinedAt
                select u.UserId).ToListAsync(ct);
+
+    public async Task<Guid?> RoleIdAsync(string roleKey, CancellationToken ct = default) =>
+        await access.Roles.AsNoTracking().Where(r => r.Key == roleKey).Select(r => (Guid?)r.Id).FirstOrDefaultAsync(ct);
 
     public Task<bool> IsActiveAsync(Guid userId, CancellationToken ct = default) =>
         access.Users.AnyAsync(u => u.UserId == userId && u.IsActive, ct);

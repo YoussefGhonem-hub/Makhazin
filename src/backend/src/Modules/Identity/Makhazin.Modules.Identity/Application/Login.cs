@@ -309,17 +309,29 @@ public sealed class LoginService(
         return phone is null ? null : await db.Users.FirstOrDefaultAsync(u => u.PhoneNumber == phone, ct);
     }
 
-    /// <summary>The requested tenant if the user belongs to it, else their only or last-used tenant, else none (pick later).</summary>
+    /// <summary>
+    /// The requested tenant if the user belongs to it, else their only or last-used tenant, else none (pick later). Tenants pinned to another
+    /// region are not this stamp's (ADR 0002): asking for one, or having only such tenants, answers 409 <c>TENANT_IN_OTHER_REGION</c> with
+    /// that region's URL.
+    /// </summary>
     private async Task<Guid?> ChooseTenantAsync(User user, string? hint, CancellationToken ct)
     {
         var memberships = await db.Memberships.AsNoTracking()
             .Where(m => m.UserId == user.Id && m.Status == MembershipStatus.Active).Select(m => m.TenantId).ToListAsync(ct);
         var active = new List<Guid>();
+        var elsewhere = new List<TenantInfo>();
         foreach (var id in memberships)
         {
-            if ((await tenants.FindByIdAsync(id, ct))?.Status is TenantStatus.Active or TenantStatus.Suspended)
+            if (await tenants.FindByIdAsync(id, ct) is { Status: TenantStatus.Active or TenantStatus.Suspended } info)
             {
-                active.Add(id);
+                if (TenantRegions.Serves(configuration, info.Region))
+                {
+                    active.Add(id);
+                }
+                else
+                {
+                    elsewhere.Add(info);
+                }
             }
         }
 
@@ -330,6 +342,19 @@ public sealed class LoginService(
             {
                 return tenant.Id;
             }
+
+            if (tenant is not null && elsewhere.Any(e => e.Id == tenant.Id))
+            {
+                await AuditAsync(user.Id, "SignInOtherRegion", tenant.Id.ToString(), ct);
+                throw TenantRegions.OtherRegion(configuration, tenant.Region);
+            }
+        }
+
+        if (active.Count == 0 && elsewhere.Count > 0)
+        {
+            var target = elsewhere.FirstOrDefault(e => e.Id == user.LastTenantId) ?? elsewhere[0];
+            await AuditAsync(user.Id, "SignInOtherRegion", target.Id.ToString(), ct);
+            throw TenantRegions.OtherRegion(configuration, target.Region);
         }
 
         if (active.Count == 1)

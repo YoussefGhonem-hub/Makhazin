@@ -110,10 +110,14 @@ public sealed class NumberSeriesController(CoreDbContext db, DocumentRegistry re
 
 public sealed record ConditionDto(string Fact, ConditionOperator Operator, decimal Value);
 
-public sealed record RuleStepDto(int Order, Guid? ApproverUserId, Guid? ApproverRoleId, int? EscalateAfterHours, Guid? EscalateToUserId);
+/// <param name="EscalateToUserId">The overdue step goes to this user; else to <paramref name="EscalateToRoleId"/>'s first active holder who may approve; else to the owner.</param>
+/// <param name="EscalateToRoleId">A role to escalate to, resolved to a holder when the step escalates (the seeded sales rules name the General Manager).</param>
+public sealed record RuleStepDto(int Order, Guid? ApproverUserId, Guid? ApproverRoleId, int? EscalateAfterHours, Guid? EscalateToUserId, Guid? EscalateToRoleId = null);
 
+/// <param name="SeedKey">The default the rule was seeded from (for example <c>sa.order:creditExceeded</c>); null for the tenant's own rules. A seeded rule is an
+/// ordinary rule: edit, deactivate or delete it; it is never seeded again.</param>
 public sealed record ApprovalRuleDto(Guid Id, string DocumentTypeKey, string NameAr, string NameEn, int Priority, bool IsActive, Guid? CompanyId, Guid? BranchId,
-    bool AllowSelfApproval, IReadOnlyList<ConditionDto> Conditions, IReadOnlyList<RuleStepDto> Steps, string RowVersion);
+    bool AllowSelfApproval, IReadOnlyList<ConditionDto> Conditions, IReadOnlyList<RuleStepDto> Steps, string RowVersion, string? SeedKey = null);
 
 public sealed record SaveApprovalRuleRequest(string DocumentTypeKey, string NameAr, string NameEn, int Priority, bool IsActive, Guid? CompanyId, Guid? BranchId,
     bool AllowSelfApproval, IReadOnlyList<ConditionDto> Conditions, IReadOnlyList<RuleStepDto> Steps, string? RowVersion = null);
@@ -221,6 +225,7 @@ public sealed class ApprovalRulesController(CoreDbContext db, DocumentRegistry r
                 ApproverRoleId = step.ApproverRoleId,
                 EscalateAfterHours = step.EscalateAfterHours,
                 EscalateToUserId = step.EscalateToUserId,
+                EscalateToRoleId = step.EscalateToRoleId,
             };
             rule.Steps.Add(entity);
             db.ApprovalRuleSteps.Add(entity);
@@ -229,8 +234,9 @@ public sealed class ApprovalRulesController(CoreDbContext db, DocumentRegistry r
 
     private static ApprovalRuleDto ToDto(ApprovalRule r) => new(r.Id, r.DocumentTypeKey, r.NameAr, r.NameEn, r.Priority, r.IsActive, r.CompanyId, r.BranchId,
         r.AllowSelfApproval, r.Conditions.Select(c => new ConditionDto(c.Fact, c.Operator, c.Value)).ToList(),
-        r.Steps.OrderBy(s => s.Order).Select(s => new RuleStepDto(s.Order, s.ApproverUserId, s.ApproverRoleId, s.EscalateAfterHours, s.EscalateToUserId)).ToList(),
-        Convert.ToBase64String(r.RowVersion));
+        r.Steps.OrderBy(s => s.Order).Select(s => new RuleStepDto(s.Order, s.ApproverUserId, s.ApproverRoleId, s.EscalateAfterHours, s.EscalateToUserId, s.EscalateToRoleId))
+            .ToList(),
+        Convert.ToBase64String(r.RowVersion), r.SeedKey);
 }
 
 /// <param name="CreatorApprovalLimit">

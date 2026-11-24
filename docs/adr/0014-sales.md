@@ -1,6 +1,6 @@
 # ADR 0014 — Sales: quotations accepted by link, orders with credit control and reservations, deliveries through the warehouse flows, invoices with taxes and e-invoice readiness, direct and POS sales, returns through inspection, credit notes, price lists, discount rules, minimum prices, reps and commissions
 
-- Status: Accepted (2026-11-23)
+- Status: Accepted (2026-11-23); seeded approval rules added on 2026-11-24 (§17)
 - Phase: P12 in [PHASES.md](../../PHASES.md) · builds on [ADR 0003](0003-document-lifecycle.md) (documents and approvals), [ADR 0006](0006-general-ledger.md) (journal), [ADR 0007](0007-partner-subledger.md) (customer subledger), [ADR 0008](0008-treasury.md) (receipt vouchers, treasury postings), [ADR 0009](0009-tax-engine.md) (taxes, e-invoice readiness), [ADR 0010](0010-inventory-core.md) (stock ledger), [ADR 0011](0011-inventory-operations.md) (warehouse flows, reservations, labels), [ADR 0012](0012-roles-limits-and-duties.md) (role limits, own-customers scope) and [ADR 0013](0013-purchasing.md) (the same document patterns on the buy side)
 
 ## Context
@@ -51,7 +51,7 @@ A rule: percent, amount (per base unit, in a currency) or **free goods** (buy X 
 
 ### 5. Discount limits and minimum price
 
-At save and again at submit (`IDocumentStore.OnSubmittingAsync`, §12): the **manual discount** of each line, combined with the document discount (`1 − (1 − line)(1 − doc)`), against the user's role limit (`IRoleLimits.MaxDiscountPercent`; `sensitive.discountAboveLimit` passes); the **net unit price** against the **minimum price** (`sensitive.sellBelowMinimum`, new, granted to the sales manager and the branch manager). Rule discounts are company policy and do not count against the user's limit. Per company setting: **Refuse** → 403 `SA_DISCOUNT_ABOVE_LIMIT` / `SA_BELOW_MINIMUM_PRICE` with the lines; **Approval** → the document is saved with `discountAboveLimit` / `belowMinimum` set and **must** be approved: the approval fact `approvalRequired` is 1, so without a matching approval rule of the type the submission fails with `APPROVAL_RULE_REQUIRED` (it is never approved automatically). Facts: `amount`, `amountBase`, `amountDocument`, `discountPercent` (the largest manual), `discountAboveLimit`, `belowMinimum`, `creditExceeded`, `lines`, `approvalRequired`.
+At save and again at submit (`IDocumentStore.OnSubmittingAsync`, §12): the **manual discount** of each line, combined with the document discount (`1 − (1 − line)(1 − doc)`), against the user's role limit (`IRoleLimits.MaxDiscountPercent`; `sensitive.discountAboveLimit` passes); the **net unit price** against the **minimum price** (`sensitive.sellBelowMinimum`, new, granted to the sales manager and the branch manager). Rule discounts are company policy and do not count against the user's limit. Per company setting: **Refuse** → 403 `SA_DISCOUNT_ABOVE_LIMIT` / `SA_BELOW_MINIMUM_PRICE` with the lines; **Approval** → the document is saved with `discountAboveLimit` / `belowMinimum` set and **must** be approved: the approval fact `approvalRequired` is 1, so without a matching approval rule of the type the submission fails with `APPROVAL_RULE_REQUIRED` (it is never approved automatically). Every tenant starts with the matching rules (§17). Facts: `amount`, `amountBase`, `amountDocument`, `discountPercent` (the largest manual), `discountAboveLimit`, `belowMinimum`, `creditExceeded`, `lines`, `approvalRequired`.
 
 ### 6. Credit control and locking
 
@@ -181,6 +181,26 @@ Sales also implements P10's `ILabelPriceSource` (shelf labels print the default 
 - **Workspace**: `IShareLinkResponseHandler` (+ `AddShareLinkResponseHandler<T>()`) called inside the response's transaction; the share link records the responder's **IP and user agent** (`ResponderIp`, `ResponderUserAgent`; migration `ShareLinkResponder`).
 - **BuildingBlocks**: `ModuleKeys.Sales`. **Platform**: sales in the standard and development plans. **Api**: the module registered.
 - **Tests**: the integration host no longer stands in for `ILabelPriceSource` (Sales implements it; the P10 label test creates its price list through the API).
+
+### 17. Seeded approval rules (added 2026-11-24)
+
+The approval path of §5 and §6 works out of the box: every tenant starts with **one approval rule per document type and exception fact**, so a document the company's setting sends for approval no longer fails with `APPROVAL_RULE_REQUIRED` until someone writes rules by hand.
+
+| Type | Facts (each its own rule: conditions are AND-ed, a rule tests one fact) |
+| --- | --- |
+| `sa.quotation` | `belowMinimum`, `discountAboveLimit` (a quotation is never credit-checked) |
+| `sa.order` | `creditExceeded`, `belowMinimum`, `discountAboveLimit` |
+| `sa.invoice` | `creditExceeded` (invoices not made from an order), `belowMinimum`, `discountAboveLimit` |
+
+POS sales, deliveries and returns have no approval; credit notes raise none of the facts.
+
+- **Each rule**: the condition *fact > 0*; names "تجاوز حد الائتمان | Credit limit exceeded", "سعر أقل من الحد الأدنى | Price below the minimum", "خصم فوق حد الدور | Discount above the role's limit" (they appear in the approval email and the inbox); **priority 10, 11 and 12**, ahead of the tenant's own rules (100 by default, such as an amount threshold): the engine applies the first matching active rule, so a document with an exception goes to the exception's rule (and the approver's approval limit still applies). With several exceptions the credit rule wins, then the minimum price.
+- **One step for the Sales Manager role** (SPEC §4.1: "اعتماد أوامر البيع", price lists and discounts), **escalating after 24 hours to the General Manager** ("اعتماد المستندات اللي فوق الحدود"): the step model gains `EscalateToRoleId` (rule step and request step, migration `DefaultApprovalRules`), resolved when the step escalates to the role's earliest active holder who may approve the amount; with no such holder the step goes to the account owner, as before. A Sales Manager who cannot approve an amount routes the step the same way at once (approval limits). The submitter never approves their own exception (`AllowSelfApproval = false`).
+- **The company's settings do not change**: discounts and minimum prices are still refused by default and the credit check follows the customer's control (Block by default); the rules only route what a company sends for approval. The rules are seeded whatever the plan, like the number series.
+- **New tenants** get them from `DefaultApprovalRulesSeeder` (Core, `ITenantSeeder` order 40, after the roles of Identity's seeder, order 20). Sales registers them with `AddDefaultApprovalRules` (Core contract `DefaultApprovalRule`); a later module adds its own the same way.
+- **Existing tenants** get them at the next start-up (the tenant upgrade runs the idempotent seeders, as the roles scope did for the Account Owner). Each rule is created **once**: a seed marker (`core.SeedMarkers`, key `approval-rule:{type}:{fact}`) is written with it, so a rule the tenant **edited, deactivated or deleted is never touched or created again**. A rule whose role is missing waits for a later start-up. The rule carries its `SeedKey` (in the API's `ApprovalRuleDto`), for information only.
+- **Not protected**: unlike the seeded segregation-of-duties rule (`SYSTEM_RULE`: it keeps its permissions and cannot be deleted, because it encodes a SPEC rule), a seeded approval rule is an **ordinary rule**: SPEC §4.3 leaves approval routing to the tenant ("قواعد اعتماد يعملها العميل"). Deactivating or deleting it brings back `APPROVAL_RULE_REQUIRED` for that exception, which is the tenant's choice.
+- Core and Identity: `ITenantUserDirectory.RoleIdAsync(roleKey)` (the seeder finds the roles by key) and `UsersInRoleAsync` ordered by joining date.
 
 ## Consequences
 

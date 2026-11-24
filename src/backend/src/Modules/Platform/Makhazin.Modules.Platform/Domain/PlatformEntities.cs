@@ -17,6 +17,12 @@ public sealed class Tenant : Entity, IHasTimestamps
 
     /// <summary>EG or SA.</summary>
     public string Country { get; set; } = "EG";
+
+    /// <summary>
+    /// The region the tenant is pinned to (ADR 0002): set at sign-up from the company's country (<c>Hosting:CountryRegions</c>), filled from the
+    /// country for tenants created before regions, and changed only by the move runbook. A stamp serves only its own region's tenants.
+    /// </summary>
+    public string Region { get; set; } = "";
     public DateTimeOffset? ActivatedAt { get; set; }
     public DateTimeOffset? SuspendedAt { get; set; }
     public string? SuspensionReason { get; set; }

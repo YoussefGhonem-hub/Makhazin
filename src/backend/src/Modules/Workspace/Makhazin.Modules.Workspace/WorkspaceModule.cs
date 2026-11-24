@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 
 namespace Makhazin.Modules.Workspace;
 
@@ -26,6 +27,9 @@ public sealed class WorkspaceModule : IModule, IEndpointModule
 
     public void Register(IServiceCollection services, IConfiguration configuration)
     {
+        // ADR 0005: the one place the QuestPDF licence is set (Pdf:License); an invalid value stops the start-up here.
+        var pdfLicense = PdfLicensing.Apply(configuration);
+        services.AddSingleton(new PdfLicenseInForce(pdfLicense));
         services.AddTenantDbContext<WorkspaceDbContext>(WorkspaceDbContext.SchemaName, order: 40);
         services.AddSignalR();
 
@@ -64,12 +68,16 @@ public sealed class WorkspaceModule : IModule, IEndpointModule
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints) => endpoints.MapHub<NotificationsHub>("/hubs/notifications");
 
-    private sealed class WorkspaceJobsTask(IConfiguration configuration) : IStartupTask
+    /// <summary>The QuestPDF licence set at registration, logged once at start-up.</summary>
+    private sealed record PdfLicenseInForce(QuestPDF.Infrastructure.LicenseType License);
+
+    private sealed class WorkspaceJobsTask(IConfiguration configuration, PdfLicenseInForce pdf, ILogger<WorkspaceModule> logger) : IStartupTask
     {
         public int Order => 210;
 
         public Task RunAsync(IServiceProvider services, CancellationToken ct)
         {
+            logger.LogInformation("PDF rendering uses the QuestPDF {License} licence ({Key}, ADR 0005)", pdf.License, PdfLicensing.ConfigurationKey);
             PdfFonts.EnsureRegistered();
             if (configuration.GetValue("Jobs:Enabled", true) && services.GetService<IRecurringJobManager>() is { } jobs)
             {

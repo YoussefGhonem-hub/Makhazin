@@ -22,4 +22,7 @@ public static class PlatformErrorCodes
     public const string NoSupportAccess = "NO_SUPPORT_ACCESS";
     public const string OwnerOnly = "OWNER_ONLY";
     public const string UnknownModule = "UNKNOWN_MODULE";
+
+    /// <summary>The company's country belongs to another region's stamp (409; <c>details</c> carry the <c>region</c> and that stamp's <c>url</c>, ADR 0002).</summary>
+    public const string SignupInOtherRegion = "SIGNUP_IN_OTHER_REGION";
 }

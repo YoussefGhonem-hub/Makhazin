@@ -155,7 +155,8 @@ public sealed class AllowSuspendedTenantAttribute : Attribute;
 /// <summary>
 /// Puts the request's tenant into <see cref="ITenantContext"/>. Signed-in requests use the token's
 /// <c>tid</c> claim; anonymous ones may name the tenant with the <c>X-Tenant</c> header (slug or id).
-/// A suspended tenant gets 403 <c>TENANT_SUSPENDED</c>; one still being created gets 503.
+/// A tenant pinned to another region gets 409 <c>TENANT_IN_OTHER_REGION</c> with that region's URL (ADR 0002);
+/// a suspended tenant gets 403 <c>TENANT_SUSPENDED</c>; one still being created gets 503.
 /// </summary>
 public sealed class TenantResolutionMiddleware(RequestDelegate next)
 {
@@ -184,6 +185,15 @@ public sealed class TenantResolutionMiddleware(RequestDelegate next)
 
         if (tenant is not null)
         {
+            // ADR 0002: a stamp serves only its own region's tenants; the answer names the region and its stamp's URL.
+            var configuration = http.RequestServices.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>();
+            if (!TenantRegions.Serves(configuration, tenant.Region))
+            {
+                await Problems.WriteAsync(http, 409, ErrorCodes.TenantInOtherRegion, "This account is served from another region.",
+                    details: new { region = tenant.Region, url = TenantRegions.UrlOf(configuration, tenant.Region) });
+                return;
+            }
+
             var endpoint = http.GetEndpoint();
             if (tenant.Status == TenantStatus.Provisioning)
             {

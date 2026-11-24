@@ -25,7 +25,7 @@ public static class PdfFonts
     public static readonly string[] Families = ["Noto Sans Arabic", "Alexandria"];
     private static int _registered;
 
-    /// <summary>Registers the bundled fonts and the QuestPDF licence once per process (ADR 0005).</summary>
+    /// <summary>Registers the bundled fonts once per process (ADR 0005); the licence is set at start-up by <see cref="PdfLicensing"/>.</summary>
     public static void EnsureRegistered()
     {
         if (Interlocked.Exchange(ref _registered, 1) == 1)
@@ -33,7 +33,6 @@ public static class PdfFonts
             return;
         }
 
-        QuestPDF.Settings.License = LicenseType.Community;
         QuestPDF.Settings.UseSystemFonts = false;
         var assembly = typeof(PdfFonts).Assembly;
         foreach (var name in assembly.GetManifestResourceNames().Where(n => n.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase)))

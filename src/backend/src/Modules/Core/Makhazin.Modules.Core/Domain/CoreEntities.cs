@@ -101,6 +101,12 @@ public sealed class ApprovalRule : Entity, IHasTimestamps, IHasRowVersion
     public List<ApprovalCondition> Conditions { get; set; } = [];
     public List<ApprovalRuleStep> Steps { get; set; } = [];
 
+    /// <summary>
+    /// The default this rule was seeded from (<c>DefaultApprovalRule.Key</c>, for example <c>sa.order:creditExceeded</c>); null for the
+    /// tenant's own rules. Informational only: a seeded rule is an ordinary rule the tenant may edit, deactivate or delete.
+    /// </summary>
+    public string? SeedKey { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
     public Guid? CreatedBy { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }
@@ -123,9 +129,26 @@ public sealed class ApprovalRuleStep : Entity
     public Guid? ApproverUserId { get; set; }
     public Guid? ApproverRoleId { get; set; }
 
-    /// <summary>Hands the step to <see cref="EscalateToUserId"/> (or the owner) when nobody decides in time.</summary>
+    /// <summary>
+    /// Hands the step on when nobody decides in time: to <see cref="EscalateToUserId"/>, else to the first active holder of
+    /// <see cref="EscalateToRoleId"/> who may approve the amount, else to the account owner.
+    /// </summary>
     public int? EscalateAfterHours { get; set; }
     public Guid? EscalateToUserId { get; set; }
+
+    /// <summary>A role to escalate to (the seeded sales rules name the General Manager), resolved to a holder when the step escalates.</summary>
+    public Guid? EscalateToRoleId { get; set; }
+}
+
+/// <summary>
+/// Remembers that a default was applied to the tenant once (a seeded approval rule: <c>approval-rule:{key}</c>), so a default the tenant
+/// changed or deleted is never created again at a later start-up.
+/// </summary>
+[NotAudited]
+public sealed class SeedMarker
+{
+    public string Key { get; set; } = "";
+    public DateTimeOffset AppliedAt { get; set; }
 }
 
 public enum ApprovalStatus
@@ -185,6 +208,7 @@ public sealed class ApprovalStepState : Entity
     public Guid? AssignedUserId { get; set; }
     public int? EscalateAfterHours { get; set; }
     public Guid? EscalateToUserId { get; set; }
+    public Guid? EscalateToRoleId { get; set; }
     public StepStatus Status { get; set; } = StepStatus.Waiting;
     public DateTimeOffset? ActivatedAt { get; set; }
     public DateTimeOffset? EscalatedAt { get; set; }

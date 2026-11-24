@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Makhazin.Modules.Identity.Api;
 
@@ -153,10 +154,13 @@ public sealed class AuthController(LoginService login, TokenService tokens, Trus
                 throw ApiException.Forbidden(IdentityErrorCodes.MembershipDisabled);
             }
 
-            if ((await tenants.FindByIdAsync(tenantId, ct))?.Status is not (TenantStatus.Active or TenantStatus.Suspended))
+            if (await tenants.FindByIdAsync(tenantId, ct) is not { Status: TenantStatus.Active or TenantStatus.Suspended } info)
             {
                 throw ApiException.Forbidden(SharedKernel.ErrorCodes.TenantNotReady);
             }
+
+            // ADR 0002: a tenant pinned to another region is that region's stamp's.
+            TenantRegions.EnsureServed(HttpContext.RequestServices.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>(), info);
 
             var account = await users.FindByIdAsync(userId.ToString());
             if (account is { TwoFactorEnabled: false } && await login.IsTwoFactorMandatoryAsync(account, tenantId, ct))

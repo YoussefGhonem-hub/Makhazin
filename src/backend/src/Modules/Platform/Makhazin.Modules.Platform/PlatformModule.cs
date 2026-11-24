@@ -5,8 +5,10 @@ using Makhazin.BuildingBlocks.Tenancy;
 using Makhazin.Modules.Platform.Application;
 using Makhazin.Modules.Platform.Contracts;
 using Makhazin.Modules.Platform.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Makhazin.Modules.Platform;
 
@@ -32,6 +34,7 @@ public sealed class PlatformModule : IModule
         services.AddScoped<SignupService>();
         services.AddScoped<PlanSeeder>();
         services.AddSingleton<IStartupTask, PlanSeederTask>();
+        services.AddSingleton<IStartupTask, TenantRegionTask>();
         if (configuration.GetValue("Tenancy:MigrateOnStartup", true))
         {
             services.AddSingleton<IStartupTask, TenantUpgradeTask>();
@@ -51,6 +54,35 @@ public sealed class PlatformModule : IModule
         public int Order => 10;
 
         public Task RunAsync(IServiceProvider services, CancellationToken ct) => services.GetRequiredService<PlanSeeder>().SeedAsync(ct);
+    }
+
+    /// <summary>
+    /// ADR 0002: pins the tenants created before regions to their country's region (<c>Hosting:CountryRegions</c>), once, before the tenant
+    /// upgrade; a tenant whose country has no region stays unpinned (logged) until the configuration names one.
+    /// </summary>
+    private sealed class TenantRegionTask(IConfiguration configuration, ILogger<PlatformModule> logger) : IStartupTask
+    {
+        public int Order => 20;
+
+        public async Task RunAsync(IServiceProvider services, CancellationToken ct)
+        {
+            var db = services.GetRequiredService<PlatformDbContext>();
+            var unpinned = await db.Tenants.Where(t => t.Region == "").ToListAsync(ct);
+            foreach (var tenant in unpinned)
+            {
+                if (TenantRegions.ForCountry(configuration, tenant.Country) is { } region)
+                {
+                    tenant.Region = region;
+                }
+                else
+                {
+                    logger.LogWarning("Tenant {Slug} has no region: set Hosting:CountryRegions:{Country}", tenant.Slug, tenant.Country);
+                }
+            }
+
+            await db.SaveChangesAsync(ct);
+            logger.LogInformation("This stamp serves {Region}", TenantRegions.StampRegion(configuration) ?? "every region");
+        }
     }
 
     private sealed class TenantUpgradeTask : IStartupTask

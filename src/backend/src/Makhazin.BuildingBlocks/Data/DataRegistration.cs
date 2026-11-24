@@ -1,6 +1,7 @@
 using Makhazin.BuildingBlocks.Security;
 using Makhazin.BuildingBlocks.Tenancy;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Makhazin.BuildingBlocks.Data;
@@ -70,11 +71,19 @@ public static class DataRegistration
     }
 }
 
-/// <summary>Creates a tenant database if needed and applies every tenant module's migrations.</summary>
-public sealed class TenantMigrator(IServiceProvider services, IEnumerable<TenantDbContextType> contexts)
+/// <summary>
+/// Creates a tenant database if needed (in the stamp's Azure SQL elastic pool when <c>Tenancy:ElasticPool</c> is set: <see cref="ElasticPools"/>)
+/// and applies every tenant module's migrations.
+/// </summary>
+public sealed class TenantMigrator(IServiceProvider services, IEnumerable<TenantDbContextType> contexts, IConfiguration configuration)
 {
     public async Task MigrateAsync(string connectionString, CancellationToken ct = default)
     {
+        if (ElasticPools.PoolName(configuration) is { } pool)
+        {
+            await ElasticPools.EnsureDatabaseAsync(connectionString, pool, configuration["Tenancy:BackupStorageRedundancy"], ct);
+        }
+
         foreach (var registration in contexts.OrderBy(c => c.Order))
         {
             await using var scope = services.CreateAsyncScope();
