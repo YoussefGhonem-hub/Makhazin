@@ -4,77 +4,24 @@ import { NavigationEnd, Router } from '@angular/router';
 import { filter, map } from 'rxjs/operators';
 import { PageService } from '../core/layout/page.service';
 import { SessionService } from '../core/session/session.service';
-import type { IconName } from '../shared/ui/icon/icons.generated';
+import { NAV_CONTRIBUTIONS } from './nav.registry';
+import { composeNav, type NavEntry, type NavGroup } from './nav.types';
 
-export interface NavEntry {
-  id: string;
-  labelKey: string;
-  icon: IconName;
-  url: string;
-  /** Selected only on this exact URL (the dashboard). */
-  exact?: boolean;
-  permission?: string;
-  module?: string;
-  /** Needs a tenant in the token. */
-  tenant?: boolean;
-  /** Makhazin staff only. */
-  platform?: boolean;
-  badge?: number;
-}
-
-export interface NavGroup {
-  id: string;
-  entries: NavEntry[];
-}
+export type { NavContribution, NavEntry, NavGroup, NavGroupId } from './nav.types';
 
 /**
- * The menu (DESIGN §7.4 groups). An entry shows only when the user has its permission and its
- * module is on for the tenant (PHASES §3.2). Later phases add Sales · Purchases · Inventory · POS,
- * Accounting · Treasury · Tax and Reports between Home and Settings.
+ * The menu (DESIGN §7.4 groups), composed from every module's `<module>.nav.ts` (nav.registry.ts).
+ * An entry shows only when the user has its permission (or one of `anyOf`) and its module is on
+ * for the tenant (PHASES §3.2).
  */
-export const NAV_GROUPS: readonly NavGroup[] = [
-  {
-    id: 'home',
-    entries: [{ id: 'dashboard', labelKey: 'nav.dashboard', icon: 'th-large', url: '/', exact: true, tenant: true }],
-  },
-  {
-    id: 'samples',
-    entries: [
-      { id: 'sampleRequests', labelKey: 'nav.sampleRequests', icon: 'file-text', url: '/samples/requests', permission: 'samples.requests.view', module: 'samples', tenant: true },
-    ],
-  },
-  {
-    id: 'workspace',
-    entries: [
-      { id: 'approvals', labelKey: 'nav.approvals', icon: 'inbox', url: '/approvals', module: 'core', tenant: true },
-      { id: 'imports', labelKey: 'nav.imports', icon: 'file-up', url: '/imports', module: 'workspace', tenant: true },
-      { id: 'recycleBin', labelKey: 'nav.recycleBin', icon: 'recycle-bin', url: '/recycle-bin', module: 'workspace', tenant: true },
-    ],
-  },
-  {
-    id: 'settings',
-    entries: [
-      { id: 'companies', labelKey: 'nav.companies', icon: 'building', url: '/settings/companies', permission: 'org.companies.view', module: 'organization', tenant: true },
-      { id: 'branches', labelKey: 'nav.branches', icon: 'map-marker', url: '/settings/branches', permission: 'org.branches.view', module: 'organization', tenant: true },
-      { id: 'users', labelKey: 'nav.users', icon: 'users', url: '/settings/users', permission: 'identity.users.view', module: 'identity', tenant: true },
-      { id: 'roles', labelKey: 'nav.roles', icon: 'shield', url: '/settings/roles', permission: 'identity.roles.view', module: 'identity', tenant: true },
-      { id: 'numberSeries', labelKey: 'nav.numberSeries', icon: 'hash', url: '/settings/number-series', permission: 'core.numberSeries.view', module: 'core', tenant: true },
-      { id: 'approvalRules', labelKey: 'nav.approvalRules', icon: 'workflow', url: '/settings/approval-rules', permission: 'core.approvalRules.view', module: 'core', tenant: true },
-      { id: 'printTemplates', labelKey: 'nav.printTemplates', icon: 'print', url: '/settings/print-templates', permission: 'workspace.printTemplates.view', module: 'workspace', tenant: true },
-      { id: 'customFields', labelKey: 'nav.customFields', icon: 'text-cursor-input', url: '/settings/custom-fields', permission: 'workspace.customFields.view', module: 'workspace', tenant: true },
-      { id: 'terminology', labelKey: 'nav.terminology', icon: 'type', url: '/settings/terminology', permission: 'workspace.terminology.view', module: 'workspace', tenant: true },
-      { id: 'audit', labelKey: 'nav.audit', icon: 'history', url: '/settings/audit', permission: 'core.audit.view', module: 'core', tenant: true },
-      { id: 'subscription', labelKey: 'nav.subscription', icon: 'credit-card', url: '/settings/subscription', permission: 'platform.subscription.view', module: 'platform', tenant: true },
-    ],
-  },
-  {
-    id: 'platform',
-    entries: [
-      { id: 'tenants', labelKey: 'nav.tenants', icon: 'server', url: '/platform/tenants', platform: true },
-      { id: 'plans', labelKey: 'nav.plans', icon: 'objects-column', url: '/platform/plans', platform: true },
-    ],
-  },
-];
+export const NAV_GROUPS: readonly NavGroup[] = composeNav(NAV_CONTRIBUTIONS);
+
+/** Whether the signed-in user may see an entry (tenant, staff, permission or any of, module). */
+export function canSeeEntry(entry: NavEntry, session: Pick<SessionService, 'can' | 'canAny'>, hasTenant: boolean, staff: boolean): boolean {
+  if ((entry.tenant && !hasTenant) || (entry.platform && !staff)) return false;
+  if (!session.can(entry.permission, entry.module)) return false;
+  return !entry.anyOf?.length || session.canAny(entry.anyOf, entry.module);
+}
 
 export const MORE_ENTRY: NavEntry = { id: 'more', labelKey: 'nav.more', icon: 'ellipsis-h', url: '/more' };
 
@@ -103,7 +50,7 @@ export class NavService {
     return NAV_GROUPS.map((group) => ({
       id: group.id,
       entries: group.entries
-        .filter((e) => (!e.tenant || hasTenant) && (!e.platform || staff) && this.session.can(e.permission, e.module))
+        .filter((e) => canSeeEntry(e, this.session, hasTenant, staff))
         .map((e) => (badges[e.id] ? { ...e, badge: badges[e.id] } : e)),
     })).filter((group) => group.entries.length > 0);
   });

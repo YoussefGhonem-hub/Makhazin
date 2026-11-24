@@ -1,7 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormArray, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { I18n } from '../../core/i18n/i18n.service';
-import { TranslatePipe } from '../../core/i18n/pipes';
+import { MoneyPipe, QuantityPipe, RatePipe, TranslatePipe } from '../../core/i18n/pipes';
+import { SENSITIVE } from '../../core/session/permission-keys';
+import { DocumentTotals, type TaxTotal } from '../../shared/document/document-totals';
+import { LineEditor } from '../../shared/lines/line-editor';
+import type { LineContext } from '../../shared/lines/line-editor.types';
+import { AccountLineForm, ItemLineForm, accountLineColumns, accountLineForm, itemLineColumns, itemLineForm, oneSided } from '../../shared/lines/line-presets';
+import { MK_PICKERS } from '../../shared/pickers';
+import { ReportPage } from '../../shared/report/report-page';
 import { ThemeService } from '../../core/theme/theme.service';
 import { DataGrid, GridCell } from '../../shared/data-grid/data-grid';
 import type { GridColumn } from '../../shared/data-grid/data-grid.types';
@@ -101,6 +108,13 @@ const STATUSES = ['Draft', 'PendingApproval', 'Approved', 'Posted', 'Cancelled']
     MkPaginator,
     DataGrid,
     GridCell,
+    MK_PICKERS,
+    LineEditor,
+    DocumentTotals,
+    ReportPage,
+    MoneyPipe,
+    QuantityPipe,
+    RatePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -340,6 +354,88 @@ const STATUSES = ['Draft', 'PendingApproval', 'Approved', 'Posted', 'Cancelled']
         </mk-data-grid>
         <p class="pop-text">{{ tr('Selected', 'المحدد') }}: {{ selection().length }}</p>
       </section>
+
+      <!-- Stage 2 building blocks: pickers on the shared lookups (mocked in e2e/mocks/lookups.ts). -->
+      <section id="erp-pickers" class="card" aria-labelledby="h-erp-pickers">
+        <h2 id="h-erp-pickers">{{ tr('Pickers', 'منتقيات البيانات') }}</h2>
+        <div class="grid">
+          <mk-field for="e-customer" [label]="tr('Customer', 'العميل')">
+            <mk-partner-picker inputId="e-customer" role="Customer" [value]="'p1'" clearable />
+          </mk-field>
+          <mk-field for="e-vendor" [label]="tr('Vendor', 'المورد')">
+            <mk-partner-picker inputId="e-vendor" role="Vendor" />
+          </mk-field>
+          <mk-field for="e-item" [label]="tr('Item (type, search or scan)', 'الصنف (كود أو بحث أو مسح)')">
+            <mk-item-picker inputId="e-item" [value]="'i1'" purpose="sale" scanButton />
+          </mk-field>
+          <mk-field for="e-unit" [label]="tr('Unit of the item', 'وحدة الصنف')">
+            <mk-unit-picker inputId="e-unit" itemId="i1" [value]="'u-ctn10'" />
+          </mk-field>
+          <mk-field for="e-account" [label]="tr('Account (postable)', 'الحساب (القابل للترحيل)')">
+            <mk-account-picker inputId="e-account" companyId="c1" [value]="'a1101'" />
+          </mk-field>
+          <mk-field for="e-account-all" [label]="tr('Account (groups too)', 'الحساب (مع المجموعات)')">
+            <mk-account-picker inputId="e-account-all" companyId="c1" all [value]="'a11'" />
+          </mk-field>
+          <mk-field for="e-warehouse" [label]="tr('Warehouse', 'المخزن')">
+            <mk-warehouse-picker inputId="e-warehouse" companyId="c1" [value]="'w1'" />
+          </mk-field>
+          <mk-field for="e-location" [label]="tr('Location', 'الموقع')">
+            <mk-location-picker inputId="e-location" companyId="c1" warehouseId="w1" [value]="'l1'" />
+          </mk-field>
+          <mk-field for="e-treasury" [label]="tr('Cash box or bank', 'الخزينة أو البنك')">
+            <mk-treasury-account-picker inputId="e-treasury" companyId="c1" purpose="pay" [value]="'t2'" />
+          </mk-field>
+          <mk-field for="e-tax" [label]="tr('Taxes of a line', 'ضرائب البند')">
+            <mk-tax-code-picker inputId="e-tax" multiple country="EG" date="2026-11-22" [value]="['tx2', 'tx1']" />
+          </mk-field>
+          <mk-field for="e-currency" [label]="tr('Currency', 'العملة')">
+            <mk-currency-picker inputId="e-currency" [value]="'USD'" />
+          </mk-field>
+          <mk-field for="e-rate" [label]="tr('Exchange rate', 'سعر الصرف')">
+            <mk-exchange-rate inputId="e-rate" currency="USD" date="2026-11-22" companyId="c1" baseCurrency="EGP" />
+          </mk-field>
+          <mk-field for="e-cost-center" [label]="tr('Cost center', 'مركز التكلفة')">
+            <mk-dimension-picker inputId="e-cost-center" kind="CostCenter" companyId="c1" [value]="'cc2'" />
+          </mk-field>
+          <mk-field for="e-rep" [label]="tr('Sales rep', 'مندوب المبيعات')">
+            <mk-sales-rep-picker inputId="e-rep" [value]="'r1'" />
+          </mk-field>
+          <mk-field for="e-user" [label]="tr('Person', 'الشخص')">
+            <mk-user-picker inputId="e-user" [value]="'u2'" />
+          </mk-field>
+          <mk-field for="e-readonly" [label]="tr('Read only (posted)', 'للقراءة فقط (مرحّل)')">
+            <mk-account-picker inputId="e-readonly" companyId="c1" readonly [value]="'a4101'" />
+          </mk-field>
+        </div>
+        <dl class="formats">
+          <div><dt>{{ tr('Money', 'مبلغ') }}</dt><dd><bdi dir="ltr">{{ 1250 | mkMoney: 'EGP' }}</bdi> · <bdi dir="ltr">{{ 1250.5 | mkMoney: 'KWD' }}</bdi></dd></div>
+          <div><dt>{{ tr('Quantity', 'كمية') }}</dt><dd><bdi dir="ltr">{{ 12 | mkQty }}</bdi> · <bdi dir="ltr">{{ 2.5 | mkQty }}</bdi> · <bdi dir="ltr">{{ 0.125 | mkQty }}</bdi></dd></div>
+          <div><dt>{{ tr('Rate', 'سعر صرف') }}</dt><dd><bdi dir="ltr">{{ 48.75 | mkRate }}</bdi></dd></div>
+        </dl>
+      </section>
+
+      <!-- Stage 2: the document line editor (item lines and account lines). -->
+      <section id="erp-lines" class="card" aria-labelledby="h-erp-lines">
+        <h2 id="h-erp-lines">{{ tr('Document lines', 'بنود المستند') }}</h2>
+        <mk-line-editor [lines]="itemLines" [columns]="itemColumns" [newLine]="newItemLine" [context]="lineContext" />
+        <mk-line-editor [lines]="accountLines" [columns]="accountColumns" [newLine]="newAccountLine" [context]="lineContext" titleKey="lines.account" />
+      </section>
+
+      <!-- Stage 2: the totals panel. -->
+      <section id="erp-totals" class="card" aria-labelledby="h-erp-totals">
+        <h2 id="h-erp-totals">{{ tr('Document totals', 'إجماليات المستند') }}</h2>
+        <div class="totals-row">
+          <mk-document-totals currency="USD" baseCurrency="EGP" [exchangeRate]="48.75" [subtotal]="5000" [discount]="250" [taxes]="galleryTaxes()" [total]="5956.5" />
+          <mk-document-totals currency="EGP" [hero]="false" [subtotal]="1840" [taxes]="plainTaxes()" [total]="2097.6" />
+        </div>
+      </section>
+
+      <!-- Stage 2: the report frame (filters, client grid with group-by and totals, server export). -->
+      <section id="erp-report" class="card" aria-labelledby="h-erp-report">
+        <h2 id="h-erp-report">{{ tr('Report frame', 'إطار التقارير') }}</h2>
+        <mk-report-page gridId="dev-report" url="/api/dev/sample-report" [columns]="reportColumns()" [filters]="['period']" [title]="tr('Sales by customer', 'المبيعات حسب العميل')" />
+      </section>
     </main>
   `,
   styles: `
@@ -359,6 +455,12 @@ const STATUSES = ['Draft', 'PendingApproval', 'Approved', 'Posted', 'Cancelled']
     .pop-text { margin: 0 0 12px; font: var(--mk-body-m); color: var(--mk-on-surface-variant); }
     .status-row .bar { flex: 1 1 160px; }
     .skeletons { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; }
+    .formats { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; font: var(--mk-body-m); }
+    .formats div { display: flex; gap: 8px; }
+    .formats dt { color: var(--mk-on-surface-variant); }
+    .formats dd { margin: 0; }
+    .totals-row { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); align-items: start; }
+    #erp-report mk-report-page { margin-inline: -16px; }
   `,
 })
 export class UiGalleryPage {
@@ -451,6 +553,39 @@ export class UiGalleryPage {
   ];
 
   protected readonly exportRows = () => this.toaster.show(this.tr('Exported', 'تم التصدير'), { tone: 'success' });
+
+  // ---- Stage 2 building blocks -----------------------------------------------------------------
+
+  protected readonly lineContext: LineContext = { companyId: 'c1', branchId: 'b1', country: 'EG', currency: 'EGP', date: '2026-11-22' };
+  protected readonly itemLines = new FormArray<ItemLineForm>([
+    itemLineForm({ itemId: 'i1', description: 'أرز مصري 5 كجم', unitId: 'u-ctn10', quantity: 4, unitPrice: 325, discountPercent: 5, taxCodeIds: ['tx1'] }),
+    itemLineForm({ itemId: 'i2', description: 'Sunflower oil 1.5 L', unitId: 'u-pcs', quantity: 24, unitPrice: 89.5, taxCodeIds: ['tx1'] }),
+  ]);
+  protected readonly itemColumns = itemLineColumns({ purpose: 'sale' });
+  protected readonly newItemLine = () => itemLineForm();
+  protected readonly accountLines = new FormArray<AccountLineForm>([
+    oneSided(accountLineForm({ accountId: 'a5101', description: 'إيجار نوفمبر', debit: 15000, costCenterId: 'cc1' })),
+    oneSided(accountLineForm({ accountId: 'a1101', description: 'Rent paid in cash', credit: 15000 })),
+  ]);
+  protected readonly accountColumns = accountLineColumns();
+  protected readonly newAccountLine = () => oneSided(accountLineForm());
+
+  protected readonly galleryTaxes = computed<TaxTotal[]>(() => [
+    { code: 'TBL10', label: this.tr('Table tax', 'ضريبة الجدول'), rate: 10, amount: 475 },
+    { code: 'VAT14', label: this.tr('VAT', 'ضريبة القيمة المضافة'), rate: 14, amount: 731.5 },
+    { code: 'WHT1', label: this.tr('Withholding', 'الخصم من المنبع'), rate: 1, amount: 47.5, withholding: true },
+  ]);
+
+  protected readonly plainTaxes = computed<TaxTotal[]>(() => [{ code: 'VAT14', label: this.tr('VAT', 'ضريبة القيمة المضافة'), rate: 14, amount: 257.6 }]);
+
+  protected readonly reportColumns = computed<GridColumn<Record<string, unknown>>[]>(() => [
+    { field: 'code', headerKey: '', label: this.tr('Code', 'الكود'), ltr: true, mobile: 'meta' },
+    { field: 'name', headerKey: '', label: this.tr('Customer', 'العميل'), mobile: 'title' },
+    { field: 'region', headerKey: '', label: this.tr('Region', 'المنطقة'), groupable: true, mobile: 'subtitle' },
+    { field: 'documents', headerKey: '', label: this.tr('Invoices', 'الفواتير'), type: 'number', mobile: 'meta' },
+    { field: 'netBase', headerKey: '', label: this.tr('Net sales', 'صافي المبيعات'), type: 'money', currency: 'EGP', mobile: 'meta' },
+    { field: 'costBase', headerKey: '', label: this.tr('Cost', 'التكلفة'), type: 'money', currency: 'EGP', sensitive: SENSITIVE.viewCost },
+  ]);
 
   protected askConfirm(): void {
     void this.confirm.ask({ titleKey: 'document.status.Cancelled', messageKey: 'common.confirm', danger: true });

@@ -5,6 +5,8 @@ import { SessionService } from './session.service';
 /** Route data read by {@link permissionGuard}: the permission and the module that owns it. */
 export interface AccessData {
   permission?: string;
+  /** At least one of these (a module's home that several roles open). */
+  anyOf?: readonly string[];
   module?: string;
 }
 
@@ -47,13 +49,14 @@ export const platformGuard: CanMatchFn = (): boolean | UrlTree => {
 };
 
 /**
- * `canMatch: [permissionGuard]` with `data: { permission: 'identity.users.view', module: 'identity' }`.
- * Without the permission, or with the module switched off, the user lands on the no-access page.
+ * `canMatch: [permissionGuard]` with `data: { permission: 'identity.users.view', module: 'identity' }`
+ * (or `anyOf: [...]` for a page several permissions open). Without the permission, or with the module
+ * switched off, the user lands on the no-access page.
  */
 export const permissionGuard: CanMatchFn = (route: Route): boolean | UrlTree => {
   const session = inject(SessionService);
   const data = (route.data ?? {}) as AccessData;
-  if (session.can(data.permission, data.module)) {
+  if (session.can(data.permission, data.module) && (!data.anyOf?.length || session.canAny(data.anyOf, data.module))) {
     return true;
   }
   const code = data.module && !session.hasModule(data.module) ? 'module-disabled' : 'forbidden';

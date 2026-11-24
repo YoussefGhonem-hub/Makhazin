@@ -558,3 +558,43 @@ th:hover .resize::after,
   }
 }
 
+
+// The totals row (`totals`): sums over every filtered row, kept in view at the bottom.
+.grid tfoot td {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  padding-block: 10px;
+  border-block: 1px solid var(--mk-outline-variant) 0;
+  background: var(--mk-panel);
+  font: var(--mk-title-s);
+}
+
+.grid tfoot td.sticky {
+  z-index: 2;
+}
+
+.phone-totals {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0 0;
+  padding: 12px 16px;
+  border-radius: var(--mk-card-radius);
+  background: var(--mk-panel);
+
+  div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  dt {
+    color: var(--mk-on-surface-variant);
+    font: var(--mk-body-m);
+  }
+
+  dd {
+    margin: 0;
+    font: var(--mk-title-s);
+  }
+}

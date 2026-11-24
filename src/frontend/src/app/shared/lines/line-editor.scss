@@ -1,0 +1,269 @@
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+
+.lines {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px 20px;
+  border-radius: var(--mk-card-radius);
+  background: var(--mk-card);
+}
+
+:host-context([data-density='desktop']) .lines {
+  background: var(--mk-desktop-card);
+  border: 1px solid var(--mk-outline-variant);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+h2 {
+  margin: 0;
+  font: var(--mk-title-m);
+  font-weight: 600;
+}
+
+.count {
+  flex: 1;
+  color: var(--mk-on-surface-variant);
+  font: var(--mk-label-m);
+}
+
+.empty {
+  margin: 0;
+  color: var(--mk-on-surface-variant);
+  font: var(--mk-body-m);
+}
+
+// Desktop: a table that scrolls inside its own box, so the header and the totals stay in view.
+.table-wrap {
+  max-block-size: min(64vh, 720px);
+  overflow: auto;
+  margin-inline: -8px;
+  padding-inline: 8px;
+}
+
+.table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font: var(--mk-body);
+}
+
+.n-col {
+  inline-size: 36px;
+}
+
+.tools-col {
+  inline-size: 76px;
+}
+
+th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  padding: 8px 4px;
+  background: var(--mk-panel);
+  color: var(--mk-on-surface-variant);
+  font: var(--mk-label-m);
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+th:first-child {
+  border-start-start-radius: 8px;
+}
+
+th:last-child {
+  border-start-end-radius: 8px;
+}
+
+td {
+  padding: 4px;
+  border-block-end: 1px solid var(--mk-outline-variant);
+  vertical-align: middle;
+}
+
+.num,
+.kind-number,
+.kind-quantity,
+.kind-money,
+.kind-percent,
+.kind-rate,
+.kind-computed {
+  text-align: end;
+}
+
+.n {
+  padding-inline: 4px;
+  color: var(--mk-on-surface-variant);
+  font: var(--mk-label-m);
+  text-align: center;
+}
+
+.tools {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.computed,
+.value,
+.text {
+  display: block;
+  padding-inline: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kind-computed {
+  font-weight: 600;
+}
+
+// A cell with an error: the field's box turns to the error colour.
+.invalid ::ng-deep .mk-field-box,
+.invalid ::ng-deep .mk-input {
+  border-color: var(--mk-error);
+  box-shadow: inset 0 0 0 calc(2px - var(--mk-field-border)) var(--mk-error);
+}
+
+tr.has-error > td {
+  border-block-end-color: transparent;
+}
+
+.line-error td,
+p.line-error {
+  margin: 0;
+  padding-block: 0 8px;
+  color: var(--mk-error);
+  font: var(--mk-body-s);
+}
+
+tfoot td {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  padding-block: 10px;
+  border-block: 1px solid var(--mk-outline-variant) 0;
+  background: var(--mk-panel);
+  font: var(--mk-title-s);
+}
+
+.totals-label {
+  margin-inline-end: 12px;
+}
+
+.balance {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font: var(--mk-label-m);
+}
+
+.balance.on {
+  background: var(--mk-success);
+  color: var(--mk-on-success);
+}
+
+.balance.off {
+  background: var(--mk-danger);
+  color: var(--mk-on-danger);
+}
+
+// Phones: a card per line, labelled fields, the totals stuck to the bottom.
+.cards {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--mk-outline-variant);
+  border-radius: var(--mk-field-radius);
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.index {
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 50%;
+  background: var(--mk-secondary-container);
+  color: var(--mk-on-secondary-container);
+  font: var(--mk-label-m);
+}
+
+.card-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.card-field {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.card-field.main,
+.card-field.wide {
+  grid-column: 1 / -1;
+}
+
+.field-label {
+  color: var(--mk-on-surface-variant);
+  font: var(--mk-label-m);
+}
+
+.phone-totals {
+  position: sticky;
+  inset-block-end: var(--mk-line-totals-offset, 0px);
+  z-index: 2;
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--mk-card-radius);
+  background: var(--mk-panel);
+
+  div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  dt {
+    color: var(--mk-on-surface-variant);
+    font: var(--mk-body-m);
+  }
+
+  dd {
+    margin: 0;
+    font: var(--mk-title-s);
+  }
+}

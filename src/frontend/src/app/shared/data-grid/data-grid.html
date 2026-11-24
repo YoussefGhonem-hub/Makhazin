@@ -150,6 +150,13 @@
             }
           }
         </ul>
+        @if (grandTotals(); as sums) {
+          <dl class="phone-totals">
+            @for (column of sumColumns(); track column.field) {
+              <div><dt>{{ label(column) }}</dt><dd><bdi dir="ltr" class="mk-num">{{ sumText(column, sums[column.field]) }}</bdi></dd></div>
+            }
+          </dl>
+        }
         @if (total() > rowsPerPage()) {
           <nav class="phone-pager" [attr.aria-label]="'grid.pages' | t">
             <button type="button" mkIconButton [label]="'grid.previous' | t" [disabled]="first() === 0" (click)="phonePage(-1)">
@@ -225,6 +232,27 @@
                   </tr>
                 }
               </tbody>
+              @if (grandTotals(); as sums) {
+                <tfoot>
+                  <tr class="totals-row">
+                    @if (selectable()) {
+                      <td class="select-cell"></td>
+                    }
+                    @for (column of visibleColumns(); track column.field; let firstColumn = $first) {
+                      <td [class.sticky]="firstColumn && stickyFirstColumn()" [style.text-align]="align(column)">
+                        @if (sums[column.field] !== undefined) {
+                          <bdi dir="ltr" class="mk-num">{{ sumText(column, sums[column.field]) }}</bdi>
+                        } @else if (firstColumn) {
+                          {{ 'grid.total' | t }}
+                        }
+                      </td>
+                    }
+                    @if (hasActions()) {
+                      <td></td>
+                    }
+                  </tr>
+                </tfoot>
+              }
             </table>
           </div>
         }
@@ -343,7 +371,7 @@
             @if (entry.group.sums[column.field] !== undefined) {
               <span class="group-sum">
                 {{ label(column) }}:
-                <bdi dir="ltr" class="mk-num">{{ entry.group.sums[column.field] | mkNumber: { minimumFractionDigits: column.type === 'money' ? 2 : 0, maximumFractionDigits: 2 } }}</bdi>
+                <bdi dir="ltr" class="mk-num">{{ sumText(column, entry.group.sums[column.field]) }}</bdi>
               </span>
             }
           }
@@ -433,7 +461,7 @@
         <bdi dir="ltr" class="mk-num">{{ $any(raw(row, column)) | mkNumber }}</bdi>
       }
       @case ('money') {
-        <bdi dir="ltr" class="mk-num">{{ $any(raw(row, column)) | mkNumber: { minimumFractionDigits: 2, maximumFractionDigits: 2 } }}</bdi>
+        <bdi dir="ltr" class="mk-num">{{ $any(raw(row, column)) | mkAmount: column.currency }}</bdi>
       }
       @case ('date') {
         <bdi class="mk-num">{{ $any(raw(row, column)) | mkDate }}</bdi>

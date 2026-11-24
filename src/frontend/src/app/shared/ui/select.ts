@@ -30,7 +30,7 @@ import { uniqueId } from './ids';
 import { ValueControl } from './control';
 import { Icon } from './icon/icon';
 import { leave } from './overlay-motion';
-import { MkOptionTemplate, SelectOption, firstEnabled, matchesSearch, moveIndex, normalizeSearch } from './options';
+import { MkOptionTemplate, MkSelectedTemplate, SelectOption, firstEnabled, matchesSearch, moveIndex, normalizeSearch } from './options';
 import { BELOW_START } from './popover';
 import { MkSpinner } from './spinner';
 
@@ -46,7 +46,9 @@ const VIRTUAL_FROM = 80;
  * virtually; `<ng-template mkOption let-option>` changes how options look.
  *
  * Keyboard: Down / Up / Enter / Space open; in the list Down / Up / Home / End / Page Up / Page Down
- * move, Enter (and Space without a search box) chooses, Escape closes, typing jumps to a match.
+ * move, Enter (and Space without a search box) chooses, Escape closes, typing jumps to a match (with
+ * `search`, typing on the closed select opens it and searches for the typed text).
+ * `<ng-template mkSelected let-option>` changes how the chosen option shows in the closed select.
  *
  * ```html
  * <mk-select inputId="branch" formControlName="branchId" [options]="branches()" filter clearable />
@@ -91,10 +93,14 @@ const VIRTUAL_FROM = 80;
           </span>
         } @else if (selectedOptions()[0]; as option) {
           <span class="label">
-            @if (option.icon) {
-              <mk-icon [name]="option.icon" [size]="18" />
+            @if (selectedTemplate(); as custom) {
+              <ng-container *ngTemplateOutlet="custom.template; context: { $implicit: option }" />
+            } @else {
+              @if (option.icon) {
+                <mk-icon [name]="option.icon" [size]="18" />
+              }
+              {{ option.label }}
             }
-            {{ option.label }}
           </span>
         } @else {
           <span class="placeholder">{{ placeholder() || ('ui.choose' | t) }}</span>
@@ -251,6 +257,7 @@ export class MkSelect<T = unknown> extends ValueControl<T | T[] | null> {
   readonly closed = output<void>();
 
   protected readonly optionTemplate = contentChild(MkOptionTemplate);
+  protected readonly selectedTemplate = contentChild(MkSelectedTemplate);
   private readonly panel = viewChild.required<TemplateRef<unknown>>('panel');
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
   private readonly viewport = viewChild(CdkVirtualScrollViewport);
@@ -334,7 +341,8 @@ export class MkSelect<T = unknown> extends ValueControl<T | T[] | null> {
     else this.show();
   }
 
-  show(): void {
+  /** Opens the list; with `search`, `query` starts the search box with that text (typing on the closed select). */
+  show(query = ''): void {
     if (this.open() || this.isDisabled()) return;
     const box = this.host.querySelector<HTMLElement>('.trigger-box')!;
     this.panelWidth.set(box.getBoundingClientRect().width);
@@ -350,13 +358,18 @@ export class MkSelect<T = unknown> extends ValueControl<T | T[] | null> {
       if (!box.contains(event.target as Node)) this.close(false);
     });
     this.open.set(true);
-    this.query.set('');
-    if (this.search()) this.runSearch('');
+    const text = this.search() ? query : '';
+    this.query.set(text);
+    if (this.search()) this.runSearch(text);
     const selected = this.filtered().findIndex((o) => this.isSelected(o));
     this.activeIndex.set(selected >= 0 ? selected : firstEnabled(this.filtered(), 'first'));
     this.opened.emit();
     if (this.filter() || this.search()) {
-      queueMicrotask(() => this.overlay?.overlayElement.querySelector<HTMLInputElement>('input')?.focus());
+      queueMicrotask(() => {
+        const input = this.overlay?.overlayElement.querySelector<HTMLInputElement>('input');
+        input?.focus();
+        input?.setSelectionRange?.(text.length, text.length);
+      });
     }
   }
 
@@ -413,8 +426,16 @@ export class MkSelect<T = unknown> extends ValueControl<T | T[] | null> {
         }
         return;
     }
+    const printable = event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
+    // With server search, typing on the closed select opens it and searches for what was typed
+    // (a code typed straight into a line cell).
+    if (this.search() && printable) {
+      event.preventDefault();
+      this.show(event.key);
+      return;
+    }
     // Typing on a closed single select jumps to the next match (APG select-only combobox).
-    if (!this.multiple() && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    if (!this.multiple() && printable) {
       const index = this.typeaheadMatch(event.key);
       if (index >= 0 && !this.isSelected(this.options()[index])) this.commit(this.options()[index].value);
     }

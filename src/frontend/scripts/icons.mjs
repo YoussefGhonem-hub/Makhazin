@@ -38,6 +38,16 @@ const ICONS = {
   'recycle-bin': ['trash-2', {}],
   'file-up': ['file-up', { solid: [0], knock: [1, 2, 3] }],
   'scroll-text': ['scroll-text', {}],
+  // Stage 2 module menus (filled when selected).
+  calculator: ['calculator', { solid: [0], knock: [1, 2, 3, 4, 5, 6, 7, 8, 9] }],
+  contact: ['contact', { solid: [4], knock: [1, 3] }],
+  landmark: ['landmark', { solid: [1] }],
+  'badge-percent': ['badge-percent', { solid: [0], knock: [1, 2, 3] }],
+  'shopping-cart': ['shopping-cart', { solid: [2, 3] }],
+  'shopping-bag': ['shopping-bag', { solid: [2], knock: [0, 1] }],
+  warehouse: ['warehouse', { solid: [1], knock: [0, 2, 3] }],
+  'point-of-sale': ['store', { solid: [1], knock: [0] }],
+  'chart-column': ['chart-column', {}],
   // Everything else.
   'arrow-left': ['arrow-left'],
   'arrow-right': ['arrow-right'],
@@ -110,7 +120,6 @@ const ICONS = {
   'power-off': ['power'],
   sparkles: ['sparkles'],
   shop: ['store'],
-  warehouse: ['warehouse'],
   link: ['link'],
   save: ['save'],
   'times-circle': ['circle-x'],
@@ -131,10 +140,76 @@ const ICONS = {
   command: ['command'],
   table: ['table-2'],
   'square-check': ['square-check-big'],
+  // Shared Stage 2 building blocks (pickers, line editor, totals, reports).
+  'scan-barcode': ['scan-barcode'],
+  barcode: ['barcode'],
+  'copy-plus': ['copy-plus'],
+  'list-plus': ['list-plus'],
+  sigma: ['sigma'],
+  keyboard: ['keyboard'],
+  'corner-down-left': ['corner-down-left'],
+  'arrow-left-right': ['arrow-left-right'],
+  'rotate-ccw': ['rotate-ccw'],
+  percent: ['percent'],
+  'wifi-off': ['wifi-off'],
+  'cloud-off': ['cloud-off'],
+  // Common ERP icons, ready for the module screens.
+  banknote: ['banknote'],
+  coins: ['coins'],
+  'hand-coins': ['hand-coins'],
+  vault: ['vault'],
+  'piggy-bank': ['piggy-bank'],
+  'circle-dollar-sign': ['circle-dollar-sign'],
+  'receipt-text': ['receipt-text'],
+  'book-open': ['book-open'],
+  'list-tree': ['list-tree'],
+  'clipboard-list': ['clipboard-list'],
+  boxes: ['boxes'],
+  'package-check': ['package-check'],
+  'package-plus': ['package-plus'],
+  'package-minus': ['package-minus'],
+  'package-open': ['package-open'],
+  scale: ['scale'],
+  weight: ['weight'],
+  tags: ['tags'],
+  gift: ['gift'],
+  ticket: ['ticket'],
+  handshake: ['handshake'],
+  'building-2': ['building-2'],
+  'user-check': ['user-check'],
+  'calendar-check': ['calendar-check'],
+  timer: ['timer'],
+  route: ['route'],
+  'chart-pie': ['chart-pie'],
+  'trending-up': ['trending-up'],
+  'trending-down': ['trending-down'],
+  'file-check': ['file-check'],
+  'file-plus': ['file-plus'],
+  'monitor-smartphone': ['monitor-smartphone'],
+  // Module icons: add yours inside your module's block (separate blocks keep merges conflict-free),
+  // then run `npm run icons`. On a merge, keep both sides here and regenerate icons.generated.ts.
+  // accounting: start
+  // accounting: end
+  // partners: start
+  // partners: end
+  // treasury: start
+  // treasury: end
+  // tax: start
+  // tax: end
+  // inventory: start
+  // inventory: end
+  // purchasing: start
+  // purchasing: end
+  // sales: start
+  // sales: end
+  // pos: start
+  // pos: end
+  // access: start
+  // access: end
 };
 
 /** Icons that point somewhere and mirror in Arabic. */
-const MIRROR = new Set(['arrow-left', 'arrow-right', 'chevron-left', 'chevron-right', 'chevrons-left', 'chevrons-right', 'sign-out', 'sign-in', 'send', 'external-link', 'list', 'undo', 'restore']);
+const MIRROR = new Set(['arrow-left', 'arrow-right', 'chevron-left', 'chevron-right', 'chevrons-left', 'chevrons-right', 'sign-out', 'sign-in', 'send', 'external-link', 'list', 'undo', 'restore', 'rotate-ccw']);
 
 const root = new URL('../', import.meta.url);
 const num = (v) => Number(v ?? 0);

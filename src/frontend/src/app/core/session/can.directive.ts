@@ -7,6 +7,7 @@ import { SessionService } from './session.service';
  * ```html
  * <button *mkCan="'identity.users.create'">Invite</button>
  * <a *mkCan="'org.branches.view'; module: 'organization'; else noAccess">…</a>
+ * <a *mkCan="['sa.orders.view', 'sa.invoices.view']; module: 'sales'">…</a>   (any of)
  * ```
  *
  * It follows permission changes live (a role edit, a tenant switch).
@@ -17,7 +18,8 @@ export class CanDirective {
   private readonly template = inject(TemplateRef<unknown>);
   private readonly container = inject(ViewContainerRef);
 
-  readonly mkCan = input<string | null | undefined>();
+  /** A permission key, or a list of which at least one is needed. */
+  readonly mkCan = input<string | readonly string[] | null | undefined>();
   readonly mkCanModule = input<string | null | undefined>();
   readonly mkCanElse = input<TemplateRef<unknown> | null | undefined>();
 
@@ -25,7 +27,8 @@ export class CanDirective {
 
   constructor() {
     effect(() => {
-      const allowed = this.session.can(this.mkCan(), this.mkCanModule());
+      const permission = this.mkCan();
+      const allowed = Array.isArray(permission) ? this.session.canAny(permission, this.mkCanModule()) : this.session.can(permission as string | null | undefined, this.mkCanModule());
       const otherwise = this.mkCanElse();
       if (allowed === this.shown) {
         return;

@@ -60,6 +60,14 @@ export class SessionService {
     return !permission || this.permissions().has(permission);
   }
 
+  /** At least one of the permissions (a module hub several roles open), with the module on when given. */
+  canAny(permissions: readonly string[], module?: string | null): boolean {
+    if (module && !this.modules().has(module)) {
+      return false;
+    }
+    return permissions.length === 0 || permissions.some((p) => this.permissions().has(p));
+  }
+
   hasModule(module: string): boolean {
     return this.modules().has(module);
   }

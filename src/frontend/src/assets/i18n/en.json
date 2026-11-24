@@ -589,7 +589,8 @@
     "selectRow": "Select row",
     "selectAll": "Select all rows on this page",
     "rowActions": "Row actions",
-    "table": "Table"
+    "table": "Table",
+    "total": "Total"
   },
   "document": {
     "lifecycle": "Document status",
@@ -1472,5 +1473,134 @@
     "hint": "The fields your team added to this record.",
     "save": "Save fields",
     "saved": "Fields saved"
+  },
+  "pickers": {
+    "partner": {
+      "customer": "Choose a customer",
+      "vendor": "Choose a vendor",
+      "any": "Choose a customer or vendor"
+    },
+    "account": {
+      "placeholder": "Choose an account",
+      "control": "Control account"
+    },
+    "accountType": {
+      "Asset": "Asset",
+      "Liability": "Liability",
+      "Equity": "Equity",
+      "Revenue": "Revenue",
+      "Expense": "Expense"
+    },
+    "warehouse": {
+      "placeholder": "Choose a warehouse"
+    },
+    "location": {
+      "placeholder": "Choose a location"
+    },
+    "locationKind": {
+      "Default": "Default",
+      "Bin": "Bin",
+      "Receiving": "Receiving",
+      "Quality": "Quality check",
+      "Damaged": "Damaged",
+      "InTransit": "In transit",
+      "SalesRepCustody": "Sales rep's custody",
+      "Packing": "Packing",
+      "Output": "Dispatch"
+    },
+    "treasury": {
+      "cashBox": "Choose a cash box",
+      "bank": "Choose a bank account",
+      "any": "Choose a cash box or bank account"
+    },
+    "dimension": {
+      "CostCenter": "Choose a cost center",
+      "Project": "Choose a project",
+      "SalesRep": "Choose a sales rep"
+    },
+    "rep": {
+      "placeholder": "Choose a sales rep"
+    },
+    "user": {
+      "placeholder": "Choose a person"
+    },
+    "item": {
+      "placeholder": "Code, name or barcode",
+      "blocked": "Blocked",
+      "scan": "Scan a barcode",
+      "notFound": "No item has the code {code}."
+    },
+    "unit": {
+      "placeholder": "Unit"
+    },
+    "tax": {
+      "placeholder": "Choose taxes"
+    },
+    "currency": {
+      "placeholder": "Choose a currency"
+    },
+    "rate": {
+      "base": "The base currency: the rate is 1.",
+      "useDefault": "Use the day's rate ({rate})",
+      "ofDate": "The rate of {date}",
+      "none": "No rate is entered for {date}; type it in."
+    }
+  },
+  "lines": {
+    "title": "Lines",
+    "add": "Add line",
+    "empty": "No lines yet. Add one, or scan an item.",
+    "none": "No lines.",
+    "keysLabel": "Keyboard shortcuts",
+    "keys": "Enter or Tab: next cell · ↑ ↓: the line above or below · Ctrl+Enter: new line · Ctrl+D: duplicate the line · Ctrl+Delete: delete the line",
+    "duplicate": "Duplicate line {n}",
+    "remove": "Delete line {n}",
+    "totals": "Totals",
+    "difference": "Difference",
+    "balanced": "Balanced",
+    "item": "Item",
+    "description": "Description",
+    "unit": "Unit",
+    "quantity": "Quantity",
+    "unitPrice": "Unit price",
+    "discountPercent": "Discount %",
+    "discountAmount": "Discount",
+    "tax": "Tax",
+    "warehouse": "Warehouse",
+    "costCenter": "Cost center",
+    "cost": "Cost",
+    "net": "Net",
+    "account": "Account",
+    "debit": "Debit",
+    "credit": "Credit"
+  },
+  "totals": {
+    "subtotal": "Subtotal",
+    "discount": "Discount",
+    "net": "Net before tax",
+    "total": "Total",
+    "withheld": "{tax} withheld",
+    "payable": "Payable",
+    "inBase": "In the base currency at {rate}"
+  },
+  "report": {
+    "filters": "Report filters",
+    "period": "Period",
+    "asOf": "As of",
+    "company": "Company",
+    "branch": "Branch",
+    "allBranches": "All branches",
+    "emptyTitle": "Nothing for these filters",
+    "emptyMessage": "Change the period or the filters.",
+    "print": "Print"
+  },
+  "settingsPage": {
+    "saved": "Settings saved",
+    "readOnly": "You can view these settings; changing them needs a permission."
+  },
+  "unsaved": {
+    "title": "Leave without saving?",
+    "message": "The changes on this screen will be lost.",
+    "leave": "Leave"
   }
 }

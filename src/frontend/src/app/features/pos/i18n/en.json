@@ -1,0 +1,11 @@
+{
+  "pos": {
+    "title": "Point of sale",
+    "placeholder": "The screens of this section are on their way and will appear here.",
+    "till": {
+      "title": "Till",
+      "placeholder": "The full-screen, offline cashier screen will appear here.",
+      "backToApp": "Back to the app"
+    }
+  }
+}

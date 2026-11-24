@@ -22,6 +22,13 @@ export interface GridColumn<T = unknown> {
   hidden?: boolean;
   /** Role on the phone card: the title line, the line under it, or small meta text. */
   mobile?: 'title' | 'subtitle' | 'meta' | 'status' | 'none';
+  /**
+   * A sensitive permission (`SENSITIVE.viewCost`…, core/session/permission-keys.ts): the column is
+   * left out for users without it, and when no row carries the field (the backend omits it).
+   */
+  sensitive?: string;
+  /** For `money` columns: the currency whose decimals the cells use (default 2). */
+  currency?: string;
 }
 
 export type SortOrder = 1 | -1;

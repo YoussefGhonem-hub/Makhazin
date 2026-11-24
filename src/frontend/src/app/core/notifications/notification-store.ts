@@ -87,7 +87,7 @@ export class NotificationStore {
 
   /** The sentence for a notification, in the current language. */
   text(notification: NotificationDto): string {
-    return notificationText(notification, this.i18n.locale(), (key, params) => this.i18n.t(key, params));
+    return notificationText(notification, this.i18n.locale(), (key, params) => this.i18n.t(key, params), (core, suffix) => this.i18n.find(core, suffix));
   }
 
   async refresh(): Promise<void> {

@@ -609,7 +609,8 @@
     "selectRow": "تحديد الصف",
     "selectAll": "تحديد كل صفوف الصفحة",
     "rowActions": "إجراءات الصف",
-    "table": "الجدول"
+    "table": "الجدول",
+    "total": "الإجمالي"
   },
   "document": {
     "lifecycle": "حالة المستند",
@@ -1528,5 +1529,134 @@
     "hint": "الحقول التي أضافها فريقك لهذا السجل.",
     "save": "حفظ الحقول",
     "saved": "حُفظت الحقول"
+  },
+  "pickers": {
+    "partner": {
+      "customer": "اختر عميلًا",
+      "vendor": "اختر موردًا",
+      "any": "اختر عميلًا أو موردًا"
+    },
+    "account": {
+      "placeholder": "اختر حسابًا",
+      "control": "حساب رقابي"
+    },
+    "accountType": {
+      "Asset": "أصول",
+      "Liability": "خصوم",
+      "Equity": "حقوق ملكية",
+      "Revenue": "إيرادات",
+      "Expense": "مصروفات"
+    },
+    "warehouse": {
+      "placeholder": "اختر مخزنًا"
+    },
+    "location": {
+      "placeholder": "اختر موقعًا"
+    },
+    "locationKind": {
+      "Default": "افتراضي",
+      "Bin": "رف",
+      "Receiving": "الاستلام",
+      "Quality": "الفحص",
+      "Damaged": "التالف",
+      "InTransit": "في الطريق",
+      "SalesRepCustody": "عهدة المندوب",
+      "Packing": "التعبئة",
+      "Output": "الشحن"
+    },
+    "treasury": {
+      "cashBox": "اختر خزينة",
+      "bank": "اختر حسابًا بنكيًا",
+      "any": "اختر خزينة أو حسابًا بنكيًا"
+    },
+    "dimension": {
+      "CostCenter": "اختر مركز تكلفة",
+      "Project": "اختر مشروعًا",
+      "SalesRep": "اختر مندوبًا"
+    },
+    "rep": {
+      "placeholder": "اختر مندوب مبيعات"
+    },
+    "user": {
+      "placeholder": "اختر شخصًا"
+    },
+    "item": {
+      "placeholder": "الكود أو الاسم أو الباركود",
+      "blocked": "موقوف",
+      "scan": "مسح باركود",
+      "notFound": "لا يوجد صنف بالكود {code}."
+    },
+    "unit": {
+      "placeholder": "الوحدة"
+    },
+    "tax": {
+      "placeholder": "اختر الضرائب"
+    },
+    "currency": {
+      "placeholder": "اختر عملة"
+    },
+    "rate": {
+      "base": "العملة الأساسية: السعر 1.",
+      "useDefault": "استخدم سعر اليوم ({rate})",
+      "ofDate": "سعر يوم {date}",
+      "none": "لا يوجد سعر مسجّل يوم {date}؛ أدخله بنفسك."
+    }
+  },
+  "lines": {
+    "title": "البنود",
+    "add": "إضافة بند",
+    "empty": "لا بنود بعد. أضف بندًا أو امسح صنفًا.",
+    "none": "لا بنود.",
+    "keysLabel": "اختصارات لوحة المفاتيح",
+    "keys": "Enter أو Tab: الخانة التالية · ↑ ↓: البند السابق أو التالي · Ctrl+Enter: بند جديد · Ctrl+D: تكرار البند · Ctrl+Delete: حذف البند",
+    "duplicate": "تكرار البند {n}",
+    "remove": "حذف البند {n}",
+    "totals": "الإجماليات",
+    "difference": "الفرق",
+    "balanced": "متوازن",
+    "item": "الصنف",
+    "description": "الوصف",
+    "unit": "الوحدة",
+    "quantity": "الكمية",
+    "unitPrice": "سعر الوحدة",
+    "discountPercent": "الخصم %",
+    "discountAmount": "مبلغ الخصم",
+    "tax": "الضريبة",
+    "warehouse": "المخزن",
+    "costCenter": "مركز التكلفة",
+    "cost": "التكلفة",
+    "net": "الصافي",
+    "account": "الحساب",
+    "debit": "مدين",
+    "credit": "دائن"
+  },
+  "totals": {
+    "subtotal": "الإجمالي قبل الخصم",
+    "discount": "الخصم",
+    "net": "الصافي قبل الضريبة",
+    "total": "الإجمالي",
+    "withheld": "يُخصم: {tax}",
+    "payable": "الصافي المستحق",
+    "inBase": "بالعملة الأساسية بسعر {rate}"
+  },
+  "report": {
+    "filters": "تصفية التقرير",
+    "period": "الفترة",
+    "asOf": "حتى تاريخ",
+    "company": "الشركة",
+    "branch": "الفرع",
+    "allBranches": "كل الفروع",
+    "emptyTitle": "لا بيانات لهذه التصفية",
+    "emptyMessage": "غيّر الفترة أو التصفية.",
+    "print": "طباعة"
+  },
+  "settingsPage": {
+    "saved": "حُفظت الإعدادات",
+    "readOnly": "يمكنك الاطلاع على هذه الإعدادات فقط؛ تعديلها يحتاج إلى صلاحية."
+  },
+  "unsaved": {
+    "title": "المغادرة دون حفظ؟",
+    "message": "ستضيع التغييرات التي أجريتها في هذه الشاشة.",
+    "leave": "مغادرة"
   }
 }

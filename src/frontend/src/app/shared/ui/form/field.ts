@@ -80,17 +80,6 @@ export class Field {
     if (!control || !control.errors || !(control.touched || control.dirty)) {
       return null;
     }
-    const errors = control.errors;
-    if (errors['server']) return this.errors.field(String(errors['server']));
-    if (errors['required']) return this.i18n.t('validation.REQUIRED');
-    if (errors['email']) return this.i18n.t('validation.EMAIL');
-    if (errors['minlength']) return this.i18n.t('validation.MIN_LENGTH', { min: errors['minlength'].requiredLength });
-    if (errors['maxlength']) return this.i18n.t('validation.MAX_LENGTH', { max: errors['maxlength'].requiredLength });
-    if (errors['min']) return this.i18n.t('validation.MIN', { min: errors['min'].min });
-    if (errors['max']) return this.i18n.t('validation.MAX', { max: errors['max'].max });
-    if (errors['pattern']) return this.i18n.t(this.patternKey());
-    if (errors['mismatch']) return this.i18n.t('validation.MISMATCH');
-    const first = Object.keys(errors)[0];
-    return this.i18n.has(`validation.${first}`) ? this.i18n.t(`validation.${first}`) : this.i18n.t('validation.INVALID');
+    return this.errors.control(control.errors, this.patternKey());
   });
 }

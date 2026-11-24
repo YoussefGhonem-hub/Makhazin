@@ -50,14 +50,70 @@ const CURRENCY_SYMBOLS: Record<string, { ar: string; en: string }> = {
   USD: { ar: '$', en: 'USD' },
 };
 
-/** DESIGN §4.3: «1,250.00 ج.م» in Arabic, "EGP 1,250.00" in English. */
-export function formatMoney(amount: number | null | undefined, currency: string, locale: Locale, style: DigitStyle, fractionDigits = 2): string {
+/** ISO 4217 minor units of the currencies whose decimals are not 2; the API's list adds the rest. */
+const CURRENCY_DECIMALS = new Map<string, number>([
+  ['KWD', 3],
+  ['BHD', 3],
+  ['OMR', 3],
+  ['JOD', 3],
+  ['IQD', 3],
+  ['LYD', 3],
+  ['TND', 3],
+  ['JPY', 0],
+  ['KRW', 0],
+]);
+
+/** The decimals a currency's amounts show and round to (2 unless the currency says otherwise). */
+export function currencyDecimals(currency: string | null | undefined): number {
+  return (currency ? CURRENCY_DECIMALS.get(currency.toUpperCase()) : undefined) ?? 2;
+}
+
+/** Records the decimals of the tenant's currencies (`GET /api/accounting/currencies`, see shared/lookups). */
+export function registerCurrencyDecimals(currencies: readonly { code: string; decimals: number }[]): void {
+  for (const c of currencies) {
+    if (c.code && Number.isInteger(c.decimals) && c.decimals >= 0 && c.decimals <= 6) CURRENCY_DECIMALS.set(c.code.toUpperCase(), c.decimals);
+  }
+}
+
+/**
+ * Rounds half away from zero to `decimals` (the way amounts and taxes are rounded for display);
+ * exact for decimal inputs such as 1.005 → 1.01, which plain `Math.round(x * 100) / 100` gets wrong.
+ */
+export function roundTo(value: number, decimals: number): number {
+  if (!Number.isFinite(value)) return value;
+  const abs = Math.abs(value);
+  const text = String(abs);
+  const rounded = text.includes('e') ? Math.round(abs * 10 ** decimals) / 10 ** decimals : Number(`${Math.round(Number(`${text}e${decimals}`))}e-${decimals}`);
+  return value < 0 ? -rounded : rounded;
+}
+
+/** DESIGN §4.3: «1,250.00 ج.م» in Arabic, "EGP 1,250.00" in English, with the currency's decimals. */
+export function formatMoney(amount: number | null | undefined, currency: string, locale: Locale, style: DigitStyle, fractionDigits = currencyDecimals(currency)): string {
   if (amount === null || amount === undefined) {
     return '';
   }
   const number = formatNumber(amount, locale, style, { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits });
   const symbol = CURRENCY_SYMBOLS[currency]?.[locale] ?? currency;
   return locale === 'ar' ? `${number} ${symbol}` : `${symbol} ${number}`;
+}
+
+/** An amount without the currency (grid cells, line totals): `1,250.00`, with the currency's decimals. */
+export function formatAmount(amount: number | null | undefined, currency: string | null | undefined, locale: Locale, style: DigitStyle): string {
+  const digits = currencyDecimals(currency);
+  return formatNumber(amount, locale, style, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
+/**
+ * A quantity (stored with up to 6 decimals, PHASES §3.3): no trailing zeros — `12`, `2.5`,
+ * `0.125` — and at most `maxDecimals` (a unit's own decimals, or 6).
+ */
+export function formatQuantity(value: number | null | undefined, locale: Locale, style: DigitStyle, maxDecimals = 6): string {
+  return formatNumber(value, locale, style, { minimumFractionDigits: 0, maximumFractionDigits: Math.min(Math.max(maxDecimals, 0), 6) });
+}
+
+/** An exchange rate (stored with up to 8 decimals): `48.75`, `0.02051282`. No grouping. */
+export function formatRate(value: number | null | undefined, locale: Locale, style: DigitStyle): string {
+  return formatNumber(value, locale, style, { minimumFractionDigits: 0, maximumFractionDigits: 8, useGrouping: false });
 }
 
 export type DateStyle = 'date' | 'datetime' | 'time' | 'month';

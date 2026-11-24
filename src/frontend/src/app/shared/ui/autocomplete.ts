@@ -31,6 +31,11 @@ import { MkOptionTemplate, SelectOption, firstEnabled, matchesSearch, moveIndex 
 import { BELOW_START } from './popover';
 import { MkSpinner } from './spinner';
 
+/** A barcode scanner types each character within this many milliseconds of the previous one. */
+const SCAN_GAP_MS = 35;
+/** The shortest code taken as a scan. */
+const SCAN_MIN_LENGTH = 4;
+
 /**
  * A text box with suggestions (WAI-ARIA APG combobox with list autocomplete): typing filters the
  * `options` or asks `search` (debounced); Down / Up move through the suggestions, Enter takes one,
@@ -149,6 +154,14 @@ export class MkAutocomplete<T = unknown> extends ValueControl<T | string | null>
   readonly ariaLabel = input<string | null>(null);
   /** The option the user took. */
   readonly optionSelected = output<SelectOption<T>>();
+  /**
+   * With `scanner`: Enter on typed text when no suggestion is active (a code typed in full), and any
+   * Enter that ends a burst of fast keystrokes (a hardware barcode scanner types the code and presses
+   * Enter within a few milliseconds per character) — never a suggestion then.
+   */
+  readonly textEnter = output<string>();
+  /** Takes codes: typed or scanned text plus Enter emits `textEnter` (see above). */
+  readonly scanner = input(false, { transform: booleanAttribute });
 
   protected readonly optionTemplate = contentChild(MkOptionTemplate);
   private readonly panel = viewChild.required<TemplateRef<unknown>>('panel');
@@ -223,8 +236,42 @@ export class MkAutocomplete<T = unknown> extends ValueControl<T | string | null>
     this.touch();
   }
 
+  /** Keystroke timing for the scanner burst: when the last key came and how many came fast. */
+  private lastKeyAt = 0;
+  private burst = 0;
+
+  private trackKey(event: KeyboardEvent): void {
+    if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return;
+    const now = performance.now();
+    this.burst = now - this.lastKeyAt < SCAN_GAP_MS ? this.burst + 1 : 1;
+    this.lastKeyAt = now;
+  }
+
+  private scanned(): boolean {
+    return this.scanner() && this.burst >= SCAN_MIN_LENGTH && performance.now() - this.lastKeyAt < SCAN_GAP_MS * 3;
+  }
+
+  /** Emits the typed text as entered (Enter with no suggestion chosen, or a scan). */
+  private enterText(event: KeyboardEvent): boolean {
+    const text = (this.query() ?? '').trim();
+    if (!text) return false;
+    clearTimeout(this.timer);
+    this.sequence++;
+    this.loading.set(false);
+    this.hide();
+    this.burst = 0;
+    event.preventDefault();
+    this.textEnter.emit(text);
+    return true;
+  }
+
   protected onKeydown(event: KeyboardEvent): void {
     const list = this.suggestions();
+    this.trackKey(event);
+    if (event.key === 'Enter' && this.scanned()) {
+      this.enterText(event);
+      return;
+    }
     switch (event.key) {
       case 'ArrowDown':
         if (!this.open()) {
@@ -237,7 +284,10 @@ export class MkAutocomplete<T = unknown> extends ValueControl<T | string | null>
         this.activeIndex.set(moveIndex(list, this.activeIndex() < 0 ? list.length : this.activeIndex(), -1));
         break;
       case 'Enter':
-        if (!this.open() || this.activeIndex() < 0) return;
+        if (!this.open() || this.activeIndex() < 0) {
+          if (this.scanner()) this.enterText(event);
+          return;
+        }
         this.choose(this.activeIndex());
         break;
       case 'Escape':
@@ -269,6 +319,21 @@ export class MkAutocomplete<T = unknown> extends ValueControl<T | string | null>
     this.commit(null);
     this.hide();
     this.inputRef().nativeElement.focus();
+  }
+
+  /** Takes an option found another way (a scanned code): it becomes the value and the box shows its label. */
+  accept(option: SelectOption<T>): void {
+    this.chosen.set(option);
+    this.query.set(null);
+    this.commit(option.value);
+    this.hide();
+  }
+
+  /** Puts the focus in the text box and selects its text (ready for the next scan). */
+  focus(): void {
+    const input = this.inputRef().nativeElement;
+    input.focus();
+    input.select();
   }
 
   private show(): void {

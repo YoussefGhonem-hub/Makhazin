@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { EXTRA_MOCKS } from './mocks';
+import { EXTRA_MOCKS, MODULE_MOCKS } from './mocks';
 
 /**
  * A deterministic stand-in for the Makhazin API (shapes from openapi/v1.json), used by the
@@ -109,6 +109,24 @@ export interface MockOptions {
   hang?: RegExp;
   /** The preferences saved on the profile (they win over the device at sign-in). */
   profile?: { locale?: 'ar' | 'en'; themeMode?: 'System' | 'Light' | 'Dark' };
+  /**
+   * Stage 2 modules turned on for the tenant (`['sales', 'inventory']`): they join `me.modules` and their
+   * mock's permissions (e2e/mocks/<module>.ts) are granted. Off by default, so the Stage 1 screenshots
+   * never change when a module adds menu entries.
+   */
+  modules?: string[];
+  /** More permissions to grant (another sensitive permission…). */
+  grant?: string[];
+  /** Permissions to take away (a user without `sensitive.viewCost`…). */
+  revoke?: string[];
+}
+
+/** The signed-in user's `/api/me` for these options. */
+export function meFor(options: MockOptions) {
+  const modules = options.modules ?? [];
+  const granted = MODULE_MOCKS.filter((m) => modules.includes(m.module)).flatMap((m) => m.permissions);
+  const permissions = [...new Set([...me.permissions, ...granted, ...(options.grant ?? [])])].filter((p) => !options.revoke?.includes(p));
+  return { ...me, user: { ...me.user, ...options.profile }, modules: [...new Set([...me.modules, ...modules])], permissions };
 }
 
 export function json(route: Route, body: unknown, status = 200) {
@@ -162,7 +180,7 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<{ 
       case 'POST /api/auth/logout':
         return route.fulfill({ status: 204 });
       case 'GET /api/me':
-        return json(route, { ...me, user: { ...me.user, ...options.profile } });
+        return json(route, meFor(options));
       case 'PUT /api/me/preferences':
         return route.fulfill({ status: 204 });
       case 'GET /api/companies':

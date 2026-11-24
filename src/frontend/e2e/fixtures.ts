@@ -56,3 +56,18 @@ export async function settle(page: Page): Promise<void> {
 export const screenshotOptions = (_page: Page) => ({
   fullPage: false,
 });
+
+/** The modules whose screenshots live in their own folder (e2e/mocks/<module>.ts owners). */
+export const SCREENSHOT_MODULES = ['accounting', 'partners', 'treasury', 'tax', 'inventory', 'purchasing', 'sales', 'pos', 'access'] as const;
+export type ScreenshotModule = (typeof SCREENSHOT_MODULES)[number];
+
+/**
+ * A module screen's screenshot name: `toHaveScreenshot(moduleShot('sales', 'invoice'))` writes
+ * e2e/baselines/<platform>/<project>/sales/invoice.png, so two modules can never write the same file
+ * (and a module never touches the Stage 1 baselines). Names are lower-case words and dashes.
+ */
+export function moduleShot(module: ScreenshotModule, name: string): string[] {
+  if (!SCREENSHOT_MODULES.includes(module)) throw new Error(`Unknown module "${module}"`);
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)) throw new Error(`Screenshot name "${name}": use lower-case words and dashes`);
+  return [module, `${name}.png`];
+}

@@ -272,7 +272,9 @@ export class AuditPage implements OnInit {
   }
 
   protected actionLabel(action: string): string {
-    return this.i18n.has(`audit.actions.${action}`) ? this.i18n.t(`audit.actions.${action}`) : action;
+    // The core wording, or the owning module's (`sales.audit.actions.<action>`).
+    const key = this.i18n.find(`audit.actions.${action}`);
+    return key ? this.i18n.t(key) : action;
   }
 
   protected tone(action: string): BadgeTone {

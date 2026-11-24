@@ -47,4 +47,44 @@ test('ui kit gallery', async ({ page, prepare }) => {
   await page.keyboard.press('Enter');
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await expect(trigger).toContainText(/Alexandria|الإسكندرية/);
+
+  // The Stage 2 building blocks, once their reference data (e2e/mocks/lookups.ts) has arrived:
+  // pickers, the line editor, the totals panel and the report frame.
+  const pickers = page.locator('#erp-pickers');
+  await pickers.scrollIntoViewIfNeeded();
+  await expect(pickers).toContainText('C-0001', { timeout: 15_000 });
+  await expect(pickers).toContainText('1101');
+  await expect(pickers.locator('#e-item')).not.toHaveValue('');
+  await expect(pickers.locator('#e-rate')).toHaveValue('48.75');
+  await expect(page.locator('#erp-lines')).toContainText('5101');
+  await expect(page.locator('#erp-report')).toContainText('C-0004', { timeout: 15_000 });
+  await page.waitForTimeout(400);
+  for (const section of ['erp-pickers', 'erp-lines', 'erp-totals', 'erp-report']) {
+    const element = page.locator(`#${section}`);
+    await element.scrollIntoViewIfNeeded();
+    await expect(element, section).toHaveScreenshot(`gallery-${section}.png`, shot);
+  }
+});
+
+test('line editor keyboard: Enter moves along the row and adds a line at the end', async ({ page, prepare, combo }) => {
+  test.skip(combo.density !== 'desktop' || combo.theme !== 'light', 'Behaviour: once per language');
+  await prepare();
+  await page.goto('/dev/ui');
+  const lines = page.locator('#erp-lines mk-line-editor').first();
+  await expect(lines.locator('tbody tr[data-line]')).toHaveCount(2, { timeout: 30_000 });
+  const lastPrice = lines.locator('tbody tr[data-line="1"] [data-edit="unitPrice"] input');
+  await lastPrice.scrollIntoViewIfNeeded();
+  await lastPrice.click();
+  // Price → discount → taxes (a picker, Enter opens it; Escape closes) → … → a new line.
+  await page.keyboard.press('Enter');
+  await expect(lines.locator('tbody tr[data-line="1"] [data-edit="discountPercent"] input')).toBeFocused();
+  await page.keyboard.press('Control+Enter');
+  await expect(lines.locator('tbody tr[data-line]')).toHaveCount(3);
+  await expect(lines.locator('tbody tr[data-line="2"] [data-edit="itemId"] input')).toBeFocused();
+  // A scanned barcode fills the new line's item.
+  await page.keyboard.type('6221234500035', { delay: 5 });
+  await page.keyboard.press('Enter');
+  await expect(lines.locator('tbody tr[data-line="2"] [data-edit="itemId"] input')).toHaveValue(/زيت|Sunflower/);
+  await page.keyboard.press('Control+Delete');
+  await expect(lines.locator('tbody tr[data-line]')).toHaveCount(2);
 });

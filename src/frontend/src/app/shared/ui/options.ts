@@ -25,6 +25,20 @@ export class MkOptionTemplate<T = unknown> {
   }
 }
 
+/**
+ * A custom look for the chosen option in a closed select (codes before names, an LTR code):
+ * `<ng-template mkSelected let-option>…</ng-template>`.
+ */
+@Directive({ selector: 'ng-template[mkSelected]' })
+export class MkSelectedTemplate<T = unknown> {
+  readonly template = inject<TemplateRef<{ $implicit: SelectOption<T> }>>(TemplateRef);
+
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  static ngTemplateContextGuard<T>(dir: MkSelectedTemplate<T>, ctx: unknown): ctx is { $implicit: SelectOption<T> } {
+    return true;
+  }
+}
+
 /** The next enabled index from `from` going `delta` steps (clamped, not wrapping). */
 export function moveIndex(options: readonly SelectOption[], from: number, delta: number): number {
   if (!options.length) return -1;

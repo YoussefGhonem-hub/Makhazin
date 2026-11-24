@@ -152,7 +152,8 @@ export class ImportWizardPage implements OnInit {
 
   /** Row problems in plain words: import wording first, then the general field messages. */
   protected codeMessage(code: string): string {
-    return this.i18n.has(`imports.codes.${code}`) ? this.i18n.t(`imports.codes.${code}`) : this.errors.field(code);
+    const key = this.i18n.find(`imports.codes.${code}`);
+    return key ? this.i18n.t(key) : this.errors.field(code);
   }
 
   protected isBad(rowIndex: number, column: string): boolean {

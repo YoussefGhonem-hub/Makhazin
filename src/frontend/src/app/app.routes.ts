@@ -73,6 +73,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/status/status.page').then((m) => m.StatusPage),
   },
   {
+    // The POS till: full screen, outside the shell. Its guards (sign-in, tenant, permission) are in
+    // features/pos/till/till.routes.ts, so the offline till can change them without editing this file.
+    path: 'pos/till',
+    loadChildren: () => import('./features/pos/till/till.routes').then((m) => m.POS_TILL_ROUTES),
+  },
+  {
     path: '',
     canMatch: [authGuard],
     loadComponent: () => import('./shell/shell').then((m) => m.Shell),
@@ -103,6 +109,48 @@ export const routes: Routes = [
         path: 'samples',
         canMatch: [tenantGuard],
         loadChildren: () => import('./features/samples/samples.routes').then((m) => m.SAMPLES_ROUTES),
+      },
+      // Stage 2 modules (P5–P13): each owns its routes file, its settings screens included
+      // (/sales/settings…); the module's routes add the permission guards.
+      {
+        path: 'accounting',
+        canMatch: [tenantGuard],
+        loadChildren: () => import('./features/accounting/accounting.routes').then((m) => m.ACCOUNTING_ROUTES),
+      },
+      {
+        path: 'partners',
+        canMatch: [tenantGuard],
+        loadChildren: () => import('./features/partners/partners.routes').then((m) => m.PARTNERS_ROUTES),
+      },
+      {
+        path: 'treasury',
+        canMatch: [tenantGuard],
+        loadChildren: () => import('./features/treasury/treasury.routes').then((m) => m.TREASURY_ROUTES),
+      },
+      {
+        path: 'tax',
+        canMatch: [tenantGuard],
+        loadChildren: () => import('./features/tax/tax.routes').then((m) => m.TAX_ROUTES),
+      },
+      {
+        path: 'inventory',
+        canMatch: [tenantGuard],
+        loadChildren: () => import('./features/inventory/inventory.routes').then((m) => m.INVENTORY_ROUTES),
+      },
+      {
+        path: 'purchasing',
+        canMatch: [tenantGuard],
+        loadChildren: () => import('./features/purchasing/purchasing.routes').then((m) => m.PURCHASING_ROUTES),
+      },
+      {
+        path: 'sales',
+        canMatch: [tenantGuard],
+        loadChildren: () => import('./features/sales/sales.routes').then((m) => m.SALES_ROUTES),
+      },
+      {
+        path: 'pos',
+        canMatch: [tenantGuard],
+        loadChildren: () => import('./features/pos/pos.routes').then((m) => m.POS_ROUTES),
       },
       {
         path: 'approvals',

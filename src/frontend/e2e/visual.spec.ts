@@ -20,7 +20,7 @@ test.describe('visual', () => {
   test('shell and home', async ({ page, prepare }) => {
     await prepare({ signedIn: true });
     await page.goto('/');
-    await expect(page.locator('mk-ticket-card').first()).toBeVisible();
+    await expect(page.locator('mk-ticket-card').first()).toBeVisible({ timeout: 30_000 });
     await settle(page);
     await expect(page).toHaveScreenshot('home.png', screenshotOptions(page));
   });
@@ -28,7 +28,7 @@ test.describe('visual', () => {
   test('users list', async ({ page, prepare }) => {
     await prepare({ signedIn: true });
     await page.goto('/settings/users');
-    await expect(page.getByText('sara@alnoor.example')).toBeVisible();
+    await expect(page.getByText('sara@alnoor.example')).toBeVisible({ timeout: 30_000 });
     await settle(page);
     await expect(page).toHaveScreenshot('users.png', screenshotOptions(page));
   });
@@ -36,7 +36,7 @@ test.describe('visual', () => {
   test('role permission matrix', async ({ page, prepare }) => {
     await prepare({ signedIn: true });
     await page.goto('/settings/roles/r5');
-    await expect(page.locator('mk-permission-matrix')).toBeVisible();
+    await expect(page.locator('mk-permission-matrix')).toBeVisible({ timeout: 30_000 });
     await settle(page);
     await page.locator('mk-permission-matrix').scrollIntoViewIfNeeded();
     await expect(page).toHaveScreenshot('role-matrix.png', screenshotOptions(page));

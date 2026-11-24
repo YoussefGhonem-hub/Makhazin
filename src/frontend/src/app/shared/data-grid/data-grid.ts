@@ -22,7 +22,10 @@ import {
 } from '@angular/core';
 import { readLocal, writeLocal } from '../../core/storage';
 import { I18n } from '../../core/i18n/i18n.service';
-import { DatePipe, DigitsPipe, NumberPipe, TranslatePipe } from '../../core/i18n/pipes';
+import { formatAmount, formatNumber } from '../../core/i18n/format';
+import { AmountPipe, DatePipe, DigitsPipe, NumberPipe, TranslatePipe } from '../../core/i18n/pipes';
+import { PreferencesService } from '../../core/theme/preferences.service';
+import { SensitiveFields } from '../security/sensitive';
 import { LayoutService } from '../../core/theme/layout.service';
 import { ThemeService } from '../../core/theme/theme.service';
 import { MkButton, MkIconButton } from '../ui/button';
@@ -96,6 +99,7 @@ const MIN_WIDTH = 64;
     CdkDragHandle,
     TranslatePipe,
     NumberPipe,
+    AmountPipe,
     DatePipe,
     DigitsPipe,
     Icon,
@@ -127,6 +131,8 @@ export class DataGrid<T extends object = Record<string, unknown>> {
   protected readonly layout = inject(LayoutService);
   private readonly theme = inject(ThemeService);
   private readonly localFilters = inject(LocalSavedFilters);
+  private readonly sensitive = inject(SensitiveFields);
+  private readonly prefs = inject(PreferencesService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   /** Identifies the list for saved filters and remembered columns. */
@@ -165,9 +171,14 @@ export class DataGrid<T extends object = Record<string, unknown>> {
   readonly virtual = input(false, { transform: booleanAttribute });
   /** The body height in virtual mode. */
   readonly height = input(560);
+  /** A totals row under the table: the sums of the number and money columns over every filtered row (client lists). */
+  readonly totals = input(false, { transform: booleanAttribute });
 
   protected readonly allRows = computed(() => this.source()?.rows() ?? this.rows());
-  protected readonly allColumns = computed(() => this.source()?.columns() ?? this.columns());
+  /** The columns, without the sensitive ones the user may not see (or that no row carries). */
+  protected readonly allColumns = computed(() => this.sensitive.columns(this.source()?.columns() ?? this.columns(), this.allRows()), {
+    equal: (a, b) => a.length === b.length && a.every((column, i) => column === b[i]),
+  });
   protected readonly busy = computed(() => this.source()?.loading() ?? this.loading());
   protected readonly failure = computed(() => this.source()?.error() ?? this.error());
   protected readonly server = computed(() => !!this.source() || this.serverSide());
@@ -183,7 +194,9 @@ export class DataGrid<T extends object = Record<string, unknown>> {
   readonly stateChange = output<GridState>();
 
   private readonly cellTemplates = contentChildren(GridCell);
-  protected readonly cells = computed(() => new Map(this.cellTemplates().map((c) => [c.mkCell(), c.template])));
+  /** Custom cells handed over by a wrapper (the report page), besides the grid's own content. */
+  readonly cellDefs = input<readonly GridCell[]>([]);
+  protected readonly cells = computed(() => new Map([...this.cellDefs(), ...this.cellTemplates()].map((c) => [c.mkCell(), c.template])));
   private readonly viewport = viewChild(CdkVirtualScrollViewport);
 
   protected readonly search = signal('');
@@ -387,6 +400,32 @@ export class DataGrid<T extends object = Record<string, unknown>> {
   });
 
   protected readonly sumColumns = computed(() => this.visibleColumns().filter((c) => c.type === 'number' || c.type === 'money'));
+
+  /** The totals row: sums over every filtered row of the client list (null without `totals`, on server lists, or with no rows). */
+  protected readonly grandTotals = computed<Record<string, number> | null>(() => {
+    if (!this.totals() || this.server()) return null;
+    const rows = this.view();
+    const columns = this.sumColumns();
+    if (!rows.length || !columns.length) return null;
+    const sums: Record<string, number> = {};
+    for (const column of columns) {
+      let sum = 0;
+      for (const row of rows) {
+        const v = Number(this.raw(row, column));
+        if (!Number.isNaN(v)) sum += v;
+      }
+      sums[column.field] = sum;
+    }
+    return sums;
+  });
+
+  /** A group or grand total: money in its currency's decimals, other numbers up to 2 decimals. */
+  protected sumText(column: GridColumn<T>, value: number | undefined): string {
+    if (value === undefined) return '';
+    const locale = this.prefs.locale();
+    const digits = this.prefs.digitStyle();
+    return column.type === 'money' ? formatAmount(value, column.currency, locale, digits) : formatNumber(value, locale, digits, { maximumFractionDigits: 2 });
+  }
 
   protected readonly exportItems = computed<MenuItem[]>(() => [
     { label: this.i18n.t('grid.exportExcel'), icon: 'file-excel', command: () => this.exportAs('xlsx') },
