@@ -180,9 +180,8 @@ public sealed class SalesTests(ApiHostFixture host)
         var position = await manager.GetAsync($"/api/sales/customers/{customer}/credit?companyId={sa.CompanyId}&amount=570").OkJson();
         Assert.Equal((570m, true), (position.GetProperty("openOrdersBase").GetDecimal(), position.GetProperty("check").GetProperty("exceedsAmount").GetBoolean()));
 
-        // Approval (the customer's setting): no rule refuses the submission; with one it goes to approval, then is released.
+        // Approval (the customer's setting): it goes to approval (here the owner's rule, ahead of the seeded one: ApprovalDefaultsTests), then is released.
         await sa.ProfileAsync(customer, new { creditLimit = 1_000m, creditControl = "Approval" });
-        await manager.PostJson($"/api/documents/sa.order/{second}/submit").ExpectError(409, "APPROVAL_RULE_REQUIRED");
         await sa.ApprovalRuleAsync("sa.order", "creditExceeded");
         Assert.Equal("PendingApproval", (await manager.PostJson($"/api/documents/sa.order/{second}/submit").OkJson()).GetProperty("status").GetString());
         Assert.Equal("ApprovalRequired", (await manager.GetAsync($"/api/sales/orders/{second}").OkJson()).GetProperty("creditStatus").GetString());
@@ -267,8 +266,7 @@ public sealed class SalesTests(ApiHostFixture host)
         var order = await sa.OrderAsync(repClient, customer, "2026-11-11", (item, 2m, 25m));
         var dto = await repClient.GetAsync($"/api/sales/orders/{order}").OkJson();
         Assert.Equal((true, true), (dto.GetProperty("belowMinimum").GetBoolean(), dto.GetProperty("approvalRequired").GetBoolean()));
-        await repClient.PostJson($"/api/documents/sa.order/{order}/post").ExpectError(409, "APPROVAL_RULE_REQUIRED");
-        await repClient.PostJson($"/api/documents/sa.order/{order}/submit").ExpectError(409, "APPROVAL_RULE_REQUIRED");
+        await repClient.PostJson($"/api/documents/sa.order/{order}/post").ExpectError(409, "APPROVAL_REQUIRED");
         await sa.ApprovalRuleAsync("sa.order", "belowMinimum");
         Assert.Equal("PendingApproval", (await repClient.PostJson($"/api/documents/sa.order/{order}/submit").OkJson()).GetProperty("status").GetString());
         await sa.Owner.PostJson($"/api/documents/sa.order/{order}/approve", new { comment = "عرض خاص" }).OkJson();

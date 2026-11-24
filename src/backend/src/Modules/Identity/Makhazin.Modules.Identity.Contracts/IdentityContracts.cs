@@ -58,8 +58,11 @@ public interface ITenantUserDirectory
 {
     Task<IReadOnlyDictionary<Guid, string>> DisplayNamesAsync(IEnumerable<Guid> userIds, CancellationToken ct = default);
 
-    /// <summary>Active users of the current tenant that hold <paramref name="roleId"/>.</summary>
+    /// <summary>Active users of the current tenant that hold <paramref name="roleId"/>, the earliest to join first.</summary>
     Task<IReadOnlyList<Guid>> UsersInRoleAsync(Guid roleId, CancellationToken ct = default);
+
+    /// <summary>The id of the current tenant's predefined role <paramref name="roleKey"/> (<c>SystemRoles</c>, a package role), or null when it has none.</summary>
+    Task<Guid?> RoleIdAsync(string roleKey, CancellationToken ct = default);
 
     Task<bool> IsActiveAsync(Guid userId, CancellationToken ct = default);
 

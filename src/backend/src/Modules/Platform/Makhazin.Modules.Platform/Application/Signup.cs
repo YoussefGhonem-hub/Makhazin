@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FluentValidation;
 using Makhazin.BuildingBlocks.Data;
+using Makhazin.BuildingBlocks.Tenancy;
 using Makhazin.Modules.Identity.Contracts;
 using Makhazin.Modules.Platform.Contracts;
 using Makhazin.Modules.Platform.Domain;
@@ -67,6 +68,13 @@ public sealed class SignupService(
             throw ApiException.BadRequest(PlatformErrorCodes.PlanNotFound);
         }
 
+        // ADR 0002: the tenant is pinned to its company country's region; another region's stamp refuses with that stamp's URL.
+        var region = TenantRegions.RequireForCountry(configuration, request.Country);
+        if (!TenantRegions.Serves(configuration, region))
+        {
+            throw TenantRegions.OtherRegion(configuration, region, PlatformErrorCodes.SignupInOtherRegion);
+        }
+
         var slug = await ChooseSlugAsync(request, ct);
         var now = time.GetUtcNow();
         var tenant = new Tenant
@@ -74,6 +82,7 @@ public sealed class SignupService(
             Slug = slug,
             Name = request.CompanyNameEn.Trim(),
             Country = request.Country,
+            Region = region,
             Status = Makhazin.BuildingBlocks.Tenancy.TenantStatus.Provisioning,
         };
         tenant.DatabaseName = $"{configuration["Tenancy:DatabasePrefix"] ?? "Makhazin_T_"}{tenant.Id:N}";

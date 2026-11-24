@@ -348,6 +348,11 @@ namespace Makhazin.Modules.Platform.Infrastructure.Migrations.Platform
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
 
+                    b.Property<string>("Region")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.Property<string>("SeedData")
                         .HasColumnType("nvarchar(max)");
 
@@ -378,6 +383,8 @@ namespace Makhazin.Modules.Platform.Infrastructure.Migrations.Platform
 
                     b.HasIndex("Slug")
                         .IsUnique();
+
+                    b.HasIndex("Region", "Status");
 
                     b.ToTable("Tenants", "platform");
                 });

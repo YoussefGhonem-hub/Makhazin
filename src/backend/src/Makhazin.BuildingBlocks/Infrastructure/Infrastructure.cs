@@ -11,7 +11,7 @@ using MimeKit;
 namespace Makhazin.BuildingBlocks.Infrastructure;
 
 // ---------------------------------------------------------------------------------------------
-// Files (ADR 0002): local disk now, Azure Blob or S3 behind the same interface later.
+// Files (ADR 0002): local disk by default, Azure Blob Storage on the Azure stamps (Cloud.cs, Storage:Provider).
 // Files are never served from a public URL; downloads go through an authorized endpoint.
 // ---------------------------------------------------------------------------------------------
 
@@ -169,10 +169,11 @@ public sealed class TenantScopeFactory(IServiceScopeFactory scopes, ITenantStore
 
 public static class InfrastructureRegistration
 {
-    public static IServiceCollection AddMakhazinInfrastructure(this IServiceCollection services)
+    /// <summary>Files (<see cref="FileStorageProviders"/>), email (<see cref="EmailSenders"/>), tenant scopes and the clock.</summary>
+    public static IServiceCollection AddMakhazinInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddSingleton<IFileStorage, LocalFileStorage>();
-        services.AddSingleton<IEmailSender, MailKitEmailSender>();
+        services.AddFileStorage(configuration);
+        services.AddEmailSender(configuration);
         services.AddSingleton<ITenantScopeFactory, TenantScopeFactory>();
         services.AddSingleton(TimeProvider.System);
         return services;

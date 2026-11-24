@@ -119,7 +119,7 @@ The SPEC puts e-invoicing, WhatsApp and connected scales in the MVP. Under this 
 | # | Decision | Needed before | SPEC | Current lean |
 | --- | --- | --- | --- | --- |
 | D1 | Tenancy model: one database per tenant, or a shared database with `tenant_id` + RLS | P1 | §3, §4.9, §16 | One database per tenant. §3 (local server) and §4.9 (per-tenant restore) both require it. |
-| D2 | Hosting (Azure or private servers) and data-residency needs | P0 | §16 | — |
+| D2 | Hosting (Azure or private servers) and data-residency needs | P0 | §16 | **Decided (2026-11-24): Azure, one identical stamp per region**: Egyptian tenants in UAE North (under a PDPC cross-border transfer licence), Saudi tenants in Saudi Arabia East (the VAT Implementing Regulations Art. 66(3) require the server in the Kingdom; deployed with the first Saudi tenant, never parked in the UAE); every tenant pinned to its region, a stamp serving only its own ([ADR 0002](docs/adr/0002-hosting-and-ci.md)). With it: PDFs stay on QuestPDF's Community licence while revenue is under USD 1M, set by configuration, self-certified yearly ([ADR 0005](docs/adr/0005-pdf-and-excel-libraries.md)). |
 | D3 | First market: Egypt only, or Egypt and Saudi Arabia together | P8 (CoA and tax templates), P44/P45 order | §16 | ZATCA wave 25 must integrate before **1 Feb 2027** (§10.3). |
 | D4 | Costing in the MVP: weighted average only, or FIFO too | P9 | §5.4, §16 | Weighted average first; FIFO behind a setting. |
 | D5 | Exact document lifecycle states | P3 | §1, §4.3 | Use §4.3 (rule R3). |
@@ -270,7 +270,7 @@ The SPEC puts e-invoicing, WhatsApp and connected scales in the MVP. Under this 
 - [ ] An empty "hello module" runs end to end: an API endpoint and a lazy-loaded Angular page inside the DESIGN.md shell, in AR/EN, RTL/LTR, light and dark, touch and desktop.
 - [ ] Playwright screenshots cover every combination above.
 - [ ] The pipeline deploys to the test environment automatically.
-- [ ] ADRs are written for D1 and D2.
+- [x] ADRs are written for D1 and D2.
 
 ---
 

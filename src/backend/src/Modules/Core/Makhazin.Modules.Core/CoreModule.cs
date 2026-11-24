@@ -46,6 +46,8 @@ public sealed class CoreModule : IModule
         services.AddScoped<AttachmentService>();
         services.AddRecyclable<AttachmentRecyclable>();
         services.AddScoped<ITenantSeeder, CoreSeeder>();
+        // After the roles exist (Identity's seeder, order 20): the default approval rules other modules register (P12).
+        services.AddScoped<ITenantSeeder, DefaultApprovalRulesSeeder>();
         services.AddScoped<OutboxDispatcherJob>();
         services.AddScoped<ApprovalEscalationJob>();
         services.AddNullNotifications();

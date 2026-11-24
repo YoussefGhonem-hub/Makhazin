@@ -29,6 +29,7 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
     public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
     public DbSet<ApprovalDelegation> ApprovalDelegations => Set<ApprovalDelegation>();
     public DbSet<ApprovalSettings> ApprovalSettings => Set<ApprovalSettings>();
+    public DbSet<SeedMarker> SeedMarkers => Set<SeedMarker>();
 
     protected override void ConfigureModel(ModelBuilder b)
     {
@@ -64,6 +65,7 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
                 c.Property(x => x.Fact).HasMaxLength(50);
             });
             e.HasMany(x => x.Steps).WithOne().HasForeignKey(x => x.RuleId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.SeedKey).HasMaxLength(100);
             e.HasIndex(x => new { x.DocumentTypeKey, x.Priority });
             e.ToTable(t => t.IsTemporal());
         });
@@ -137,6 +139,12 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
             e.Property(x => x.ContentType).HasMaxLength(100);
             e.Property(x => x.StorageKey).HasMaxLength(300);
             e.HasIndex(x => new { x.EntityType, x.EntityId });
+        });
+
+        b.Entity<SeedMarker>(e =>
+        {
+            e.HasKey(x => x.Key);
+            e.Property(x => x.Key).HasMaxLength(200);
         });
 
         b.Entity<IdempotencyRecord>(e =>

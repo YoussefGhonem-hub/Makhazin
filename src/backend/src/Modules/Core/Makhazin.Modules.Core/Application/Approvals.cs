@@ -104,6 +104,7 @@ public sealed class ApprovalEngine(
                 ApproverRoleId = step.ApproverRoleId,
                 EscalateAfterHours = step.EscalateAfterHours,
                 EscalateToUserId = step.EscalateToUserId,
+                EscalateToRoleId = step.EscalateToRoleId,
             });
         }
 
@@ -328,8 +329,9 @@ public sealed class ApprovalEngine(
     }
 
     /// <summary>
-    /// Hands over steps nobody decided in time (to the step's escalation user, else the owner), steps whose approver left (to the
-    /// owner), and steps whose amount no approver may approve (to a higher approver). Run every 15 minutes per tenant.
+    /// Hands over steps nobody decided in time (to the step's escalation user, else the first holder of its escalation role who may
+    /// approve, else the owner), steps whose approver left (to the owner), and steps whose amount no approver may approve (to a higher
+    /// approver). Run every 15 minutes per tenant.
     /// </summary>
     public async Task<int> EscalateAsync(CancellationToken ct)
     {
@@ -343,7 +345,14 @@ public sealed class ApprovalEngine(
             string? reason = null;
             if (step.EscalatedAt is null && step.EscalateAfterHours is { } hours && step.ActivatedAt is { } since && since.AddHours(hours) <= now)
             {
-                (target, reason) = (step.EscalateToUserId ?? owner, "overdue");
+                var escalation = step.EscalateToUserId;
+                if (escalation is null && step.EscalateToRoleId is not null)
+                {
+                    var request = await db.ApprovalRequests.AsNoTracking().FirstAsync(r => r.Id == step.RequestId, ct);
+                    escalation = await RoleEscalationTargetAsync(request, step, ct);
+                }
+
+                (target, reason) = (escalation ?? owner, "overdue");
             }
             else if (step.AssignedUserId is { } assigned && !await users.IsActiveAsync(assigned, ct))
             {
@@ -382,8 +391,8 @@ public sealed class ApprovalEngine(
 
     /// <summary>
     /// SPEC §4.1 approval limits: when none of a step's approvers may approve its amount (their limits, the creator rule), the step
-    /// goes to a higher approver at once: the step's escalation user when they may, else the first account owner who may. Returns
-    /// whether the step was reassigned.
+    /// goes to a higher approver at once: the step's escalation user when they may, else a holder of its escalation role who may, else
+    /// the first account owner who may. Returns whether the step was reassigned.
     /// </summary>
     private async Task<bool> RouteAsync(ApprovalRequest request, ApprovalStepState step, CancellationToken ct)
     {
@@ -408,6 +417,11 @@ public sealed class ApprovalEngine(
             candidates.Add(escalation);
         }
 
+        if (step.EscalateToRoleId is { } escalationRole)
+        {
+            candidates.AddRange(await users.UsersInRoleAsync(escalationRole, ct));
+        }
+
         candidates.AddRange(await users.OwnerIdsAsync(ct));
         foreach (var candidate in candidates.Distinct())
         {
@@ -426,6 +440,33 @@ public sealed class ApprovalEngine(
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// The holder of the step's escalation role an overdue step goes to: the earliest to join who is not already assigned, is not the
+    /// requester (unless the rule allows self-approval) and may approve the amount. Null when nobody qualifies (the owner then takes it).
+    /// </summary>
+    private async Task<Guid?> RoleEscalationTargetAsync(ApprovalRequest request, ApprovalStepState step, CancellationToken ct)
+    {
+        if (step.EscalateToRoleId is not { } role)
+        {
+            return null;
+        }
+
+        foreach (var holder in await users.UsersInRoleAsync(role, ct))
+        {
+            if (holder == step.AssignedUserId || (!request.AllowSelfApproval && request.RequestedBy == holder))
+            {
+                continue;
+            }
+
+            if ((await BlockAsync(request, holder, ct)).Block == ApprovalBlock.None)
+            {
+                return holder;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>What stops <paramref name="userId"/> from approving the request's amount, and their limit.</summary>

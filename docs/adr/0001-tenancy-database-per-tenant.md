@@ -21,6 +21,7 @@ SPEC §3 lets us choose a shared database with `tenant_id` + Row-Level Security,
 - **The access token carries the tenant (`tid`).** Every tenant-scoped request resolves its database from that claim. Anonymous requests may name a tenant with the `X-Tenant` header or a subdomain.
 - **One shared SQL connection per request scope** (`TenantDatabase`). All module DbContexts of a request share it, so posting one document can write to several schemas in a single transaction (rule R4).
 - **A tenant can be moved to its own server** by setting a connection-string override on its catalog row.
+- **One catalog per regional stamp** ([ADR 0002](0002-hosting-and-ci.md)): every tenant row carries the region it is pinned to, and a stamp serves, migrates and runs jobs for its own region's tenants only; their databases live in the stamp's elastic pool.
 
 ## Consequences
 

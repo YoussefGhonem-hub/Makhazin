@@ -59,6 +59,10 @@ internal static class HostSetup
         var services = builder.Services;
         var configuration = builder.Configuration;
 
+        // First: Key Vault secrets feed every setting below (ADR 0002). One Azure identity for the host's own Azure clients.
+        var azure = new Lazy<Azure.Core.TokenCredential>(() => AzureCredentials.Create(configuration));
+        builder.AddKeyVaultSecrets(azure);
+
         builder.Host.UseSerilog((context, sp, log) => log
             .ReadFrom.Configuration(context.Configuration)
             .Enrich.FromLogContext()
@@ -67,7 +71,7 @@ internal static class HostSetup
 
         services.AddMakhazinData();
         services.AddMakhazinWeb();
-        services.AddMakhazinInfrastructure();
+        services.AddMakhazinInfrastructure(configuration);
         var modules = Modules();
         services.AddModules(configuration, modules);
         foreach (var assembly in modules.Select(m => m.GetType().Assembly).Distinct())
@@ -109,10 +113,8 @@ internal static class HostSetup
             .AllowAnyMethod()
             .AllowCredentials()));
 
-        var keys = configuration["DataProtection:KeysPath"] is { Length: > 0 } path
-            ? path
-            : Path.Combine(builder.Environment.ContentRootPath, "App_Data", "keys");
-        services.AddDataProtection().SetApplicationName("makhazin").PersistKeysToFileSystem(new DirectoryInfo(keys));
+        builder.AddMakhazinDataProtection(azure);
+        services.AddSignalRBackplane(configuration);
 
         var limits = configuration.GetSection("RateLimits");
         services.AddRateLimiter(o =>
@@ -127,6 +129,7 @@ internal static class HostSetup
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.GetValue("SignupPerHour", 5), Window = TimeSpan.FromHours(1) }));
         });
 
+        // Hangfire keeps its jobs in the catalog database (schema hangfire): one queue per stamp, never in a tenant database (ADR 0001, 0002).
         if (configuration.GetValue("Jobs:Enabled", true))
         {
             var catalog = configuration.GetConnectionString("Platform")!;
@@ -138,18 +141,14 @@ internal static class HostSetup
             services.AddHangfireServer(o => o.WorkerCount = configuration.GetValue("Jobs:Workers", 4));
         }
 
-        if (configuration["OpenTelemetry:Endpoint"] is { Length: > 0 } otlp)
-        {
-            services.AddOpenTelemetry()
-                .WithTracing(t => t.AddAspNetCoreInstrumentation().AddOtlpExporter(e => e.Endpoint = new Uri(otlp)))
-                .WithMetrics(m => m.AddAspNetCoreInstrumentation().AddOtlpExporter(e => e.Endpoint = new Uri(otlp)));
-        }
+        services.AddMakhazinTelemetry(configuration);
     }
 
     public static void UseMakhazin(this WebApplication app)
     {
         app.UseSerilogRequestLogging();
         app.UseExceptionHandler();
+        app.UseMakhazinWebClient();
         app.UseRouting();
         app.UseCors();
         app.UseRateLimiter();
@@ -172,6 +171,8 @@ internal static class HostSetup
                 app.MapHangfireDashboard("/hangfire", new DashboardOptions { Authorization = [new LocalRequestsOnlyAuthorizationFilter()] }).AllowAnonymous();
             }
         }
+
+        app.MapMakhazinWebClient();
     }
 
     /// <summary>Catalog migrations, then the modules' start-up tasks (plan seeding, tenant upgrades).</summary>

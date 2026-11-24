@@ -44,6 +44,9 @@ public static class ErrorCodes
     public const string TenantNotFound = "TENANT_NOT_FOUND";
     public const string TenantSuspended = "TENANT_SUSPENDED";
     public const string TenantNotReady = "TENANT_NOT_READY";
+
+    /// <summary>The tenant is pinned to another region's stamp (409; <c>details</c> carry its <c>region</c> and that stamp's <c>url</c>, ADR 0002).</summary>
+    public const string TenantInOtherRegion = "TENANT_IN_OTHER_REGION";
     public const string ConcurrencyConflict = "CONCURRENCY_CONFLICT";
     public const string RateLimited = "RATE_LIMITED";
     public const string Internal = "INTERNAL_ERROR";

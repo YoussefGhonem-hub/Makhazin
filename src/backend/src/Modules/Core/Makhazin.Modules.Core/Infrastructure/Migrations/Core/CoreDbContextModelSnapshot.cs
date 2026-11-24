@@ -397,6 +397,10 @@ namespace Makhazin.Modules.Core.Infrastructure.Migrations.Core
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<string>("SeedKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -435,6 +439,9 @@ namespace Makhazin.Modules.Core.Infrastructure.Migrations.Core
 
                     b.Property<int?>("EscalateAfterHours")
                         .HasColumnType("int");
+
+                    b.Property<Guid?>("EscalateToRoleId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("EscalateToUserId")
                         .HasColumnType("uniqueidentifier");
@@ -533,6 +540,9 @@ namespace Makhazin.Modules.Core.Infrastructure.Migrations.Core
 
                     b.Property<int?>("EscalateAfterHours")
                         .HasColumnType("int");
+
+                    b.Property<Guid?>("EscalateToRoleId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("EscalateToUserId")
                         .HasColumnType("uniqueidentifier");
@@ -845,6 +855,20 @@ namespace Makhazin.Modules.Core.Infrastructure.Migrations.Core
                     b.HasKey("SeriesId", "Period");
 
                     b.ToTable("NumberSeriesCounters", "core");
+                });
+
+            modelBuilder.Entity("Makhazin.Modules.Core.Domain.SeedMarker", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTimeOffset>("AppliedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("SeedMarkers", "core");
                 });
 
             modelBuilder.Entity("Makhazin.Modules.Core.Domain.ApprovalRule", b =>

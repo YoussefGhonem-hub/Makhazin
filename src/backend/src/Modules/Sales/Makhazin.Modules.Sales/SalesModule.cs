@@ -115,6 +115,8 @@ public sealed class SalesModule : IModule
         services.AddDocumentType<ReturnStore>(new DocumentTypeDefinition(T.Return, m, "مرتجع مبيعات", "Sales return", Returns, "SR", "/sales/returns/{id}",
             SupportsApproval: false));
         services.AddDocumentType<CreditNoteStore>(new DocumentTypeDefinition(T.CreditNote, m, "إشعار دائن", "Credit note", CreditNotes, "CN", "/sales/credit-notes/{id}"));
+        // The approval path of the exceptions works out of the box: one seeded rule per type and fact (ADR 0014 §17).
+        services.AddDefaultApprovalRules(SalesApprovalDefaults.Rules);
 
         services.AddListSource<QuotationsList>();
         services.AddListSource<OrdersList>();

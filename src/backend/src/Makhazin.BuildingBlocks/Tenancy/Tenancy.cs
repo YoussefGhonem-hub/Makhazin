@@ -12,13 +12,15 @@ public enum TenantStatus
 }
 
 /// <summary>What a request needs to know about its tenant. Read from the catalog and cached.</summary>
+/// <param name="Region">The region the tenant is pinned to (ADR 0002, <see cref="TenantRegions"/>); a stamp serves only its own region's tenants.</param>
 public sealed record TenantInfo(
     Guid Id,
     string Slug,
     string Name,
     TenantStatus Status,
     string ConnectionString,
-    string Country);
+    string Country,
+    string Region = "");
 
 /// <summary>The tenant of the current scope (request or background job).</summary>
 public interface ITenantContext

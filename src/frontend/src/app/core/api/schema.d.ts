@@ -24447,6 +24447,7 @@ export interface components {
             conditions: components["schemas"]["ConditionDto"][];
             steps: components["schemas"]["RuleStepDto"][];
             rowVersion: string;
+            seedKey?: null | string;
         };
         ApprovalSettingsDto: {
             /** Format: double */
@@ -30620,6 +30621,8 @@ export interface components {
             escalateAfterHours: null | number;
             /** Format: uuid */
             escalateToUserId: null | string;
+            /** Format: uuid */
+            escalateToRoleId?: null | string;
         };
         RunReplenishmentBody: {
             /** Format: uuid */
@@ -34233,6 +34236,8 @@ export interface components {
             /** Format: date-time */
             lastActivityAt: null | string;
             supportAccessActive: boolean;
+            /** @default  */
+            region: string;
         };
         TenantListItemDto: {
             /** Format: uuid */
@@ -34245,6 +34250,8 @@ export interface components {
             subscriptionStatus: components["schemas"]["SubscriptionStatus"];
             /** Format: date-time */
             createdAt: string;
+            /** @default  */
+            region: string;
         };
         /** @enum {unknown} */
         TenantStatus: "Provisioning" | "Active" | "Suspended" | "Failed" | "Closed";

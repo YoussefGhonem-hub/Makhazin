@@ -81,10 +81,67 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # Turned on once a hosting target is chosen (ADR 0002, decision D2).
-  deploy-test:
+  # Builds the image (the API serving the PWA) and deploys one Azure stamp per region (ADR 0002, decision D2).
+  # Off until configured: it runs only on pushes to main once the repository variable AZURE_DEPLOY is 'true'.
+  # Each stamp is a GitHub environment named after its region key (uae-north, ksa-east) holding variables only, no
+  # secrets: azure/login uses OIDC with a federated credential of that environment. The stamps to deploy are the
+  # repository variable AZURE_STAMPS (a JSON array, '["uae-north"]' by default; add "ksa-east" with the first Saudi tenant).
+  deploy:
     needs: [backend, frontend]
-    if: ${{ false }}
+    if: ${{ vars.AZURE_DEPLOY == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        stamp: ${{ fromJSON(vars.AZURE_STAMPS || '["uae-north"]') }}
+    environment: ${{ matrix.stamp }}
+    concurrency:
+      group: deploy-${{ matrix.stamp }}
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      # Read by infra/<stamp>.bicepparam (readEnvironmentVariable).
+      IMAGE_TAG: ${{ github.sha }}
+      AZURE_ACR_NAME: ${{ vars.AZURE_ACR_NAME }}
+      MAKHAZIN_ENVIRONMENT: ${{ vars.MAKHAZIN_ENVIRONMENT || 'prod' }}
+      MAKHAZIN_PUBLIC_HOST: ${{ vars.MAKHAZIN_PUBLIC_HOST }}
+      SQL_ADMIN_GROUP_NAME: ${{ vars.SQL_ADMIN_GROUP_NAME }}
+      SQL_ADMIN_GROUP_OBJECT_ID: ${{ vars.SQL_ADMIN_GROUP_OBJECT_ID }}
     steps:
-      - run: echo "Deploy to the test environment"
+      - uses: actions/checkout@v4
+      - name: Sign in to Azure (OIDC, no secret)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign in to the stamp's container registry
+        run: az acr login --name "$AZURE_ACR_NAME"
+      - uses: docker/setup-buildx-action@v3
+      - name: Build and push the image (API + PWA)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/api.Dockerfile
+          push: true
+          tags: ${{ vars.AZURE_ACR_NAME }}.azurecr.io/makhazin-api:${{ github.sha }}
+          cache-from: type=gha,scope=makhazin-api
+          cache-to: type=gha,scope=makhazin-api,mode=max
+      - name: Deploy the stamp (Bicep)
+        run: >
+          az deployment group create
+          --name "makhazin-${{ github.sha }}"
+          --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}"
+          --parameters "infra/${{ matrix.stamp }}.bicepparam"
+      - name: Smoke test (/health)
+        run: |
+          host=$(az deployment group show --name "makhazin-${{ github.sha }}" --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --query properties.outputs.apiDefaultHostName.value -o tsv)
+          for attempt in $(seq 1 30); do
+            if curl -fsS "https://$host/health"; then exit 0; fi
+            sleep 20
+          done
+          echo "The stamp did not answer /health in time." >&2
+          exit 1
