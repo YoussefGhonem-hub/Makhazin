@@ -118,8 +118,34 @@ public sealed class Device : Entity, IHasTimestamps
     /// <summary>The trusted device (Identity) it was registered on, when the terminal requires one.</summary>
     public Guid? TrustedDeviceId { get; set; }
 
-    /// <summary>The device's registration at the tax authority (P44: ETA POS serial).</summary>
+    /// <summary>The device's registration at another authority (ZATCA's device, P45). The ETA serial is <see cref="EtaSerial"/>.</summary>
     public string? AuthoritySerial { get; set; }
+
+    /// <summary>
+    /// The device's ETA POS serial (D11): made at registration (<c>MKZ-</c> + 16 random hex digits), unique in the tenant, never changed and never
+    /// reused — a new serial is a new device (the ETA: deactivate the POS and add another). Its receipts carry it as <c>deviceSerialNumber</c>.
+    /// </summary>
+    public string EtaSerial { get; set; } = "";
+
+    /// <summary>What the device reports as the ETA's <c>posmodelframework</c> and <c>pososversion</c> (registration, heartbeat).</summary>
+    public string? EtaModel { get; set; }
+
+    public string? EtaOsVersion { get; set; }
+    public EtaPosState EtaState { get; set; } = EtaPosState.Pending;
+    public DateTimeOffset? EtaActivatedAt { get; set; }
+    public Guid? EtaActivatedBy { get; set; }
+    public DateTimeOffset? EtaDeactivatedAt { get; set; }
+
+    /// <summary>The device's last report of its queue (heartbeat or sync): receipts not yet synced and the oldest one's <c>dateTimeIssued</c>.</summary>
+    public DateTimeOffset? HeartbeatAt { get; set; }
+
+    public int PendingReceipts { get; set; }
+    public DateTimeOffset? OldestPendingIssuedAt { get; set; }
+
+    /// <summary>The deadline alert sent (12, 20, 24 hours) for <see cref="EReceiptAlertBasis"/> (the oldest pending time, or the last contact of a silent device).</summary>
+    public int EReceiptAlertLevel { get; set; }
+
+    public DateTimeOffset? EReceiptAlertBasis { get; set; }
 
     public DateTimeOffset RegisteredAt { get; set; }
     public Guid? RegisteredBy { get; set; }
@@ -474,6 +500,86 @@ public sealed class SyncRecord
     public DateTimeOffset FirstReceivedAt { get; set; }
     public DateTimeOffset LastReceivedAt { get; set; }
     public Guid? ReceivedBy { get; set; }
+}
+
+/// <summary>
+/// An Egyptian e-receipt (D11, ADR 0015 §14): the ETA receipt or return receipt a device built and hashed offline, stored exactly as it came
+/// (<see cref="RawJson"/>, what P44 submits), with its UUIDs, its place in the device's chain, its deadline and its ETA state; or a correction of one
+/// (<see cref="CorrectionOfId"/>). Not audited: an immutable copy of what the device sent (the receipt is audited); P44's attempts are counted here.
+/// </summary>
+[NotAudited]
+public sealed class EReceipt : Entity, IHasTimestamps
+{
+    /// <summary>The POS receipt (a sale or a return); for a correction, the receipt of the e-receipt it corrects.</summary>
+    public Guid ReceiptId { get; set; }
+
+    public PosReceiptKind Kind { get; set; }
+
+    /// <summary>The P12 document: <c>sa.posSale</c> (the receipt's id) or <c>sa.creditNote</c> (the return's credit note).</summary>
+    public string SalesDocumentType { get; set; } = "";
+
+    public Guid SalesDocumentId { get; set; }
+    public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid TerminalId { get; set; }
+    public Guid DeviceId { get; set; }
+
+    /// <summary>The device's ETA serial when it was stored.</summary>
+    public string PosSerial { get; set; } = "";
+
+    /// <summary>The receipt number as the device printed it (its <c>header.receiptNumber</c>).</summary>
+    public string ReceiptNumber { get; set; } = "";
+
+    /// <summary>The device's receipt sequence (its number series): the chain's order. Null for a correction (it takes its original's place).</summary>
+    public long? ChainSequence { get; set; }
+
+    /// <summary>Null only when no e-receipt came (<see cref="PosFlags.EReceiptMissing"/>).</summary>
+    public string? Uuid { get; set; }
+
+    public string? PreviousUuid { get; set; }
+    public string? ReferenceUuid { get; set; }
+    public string? ReferenceOldUuid { get; set; }
+    public DateTimeOffset DateTimeIssued { get; set; }
+    public DateTimeOffset ReceivedAt { get; set; }
+
+    /// <summary><see cref="DateTimeIssued"/> + 24 h (a correction: + 96 h).</summary>
+    public DateTimeOffset SubmitBy { get; set; }
+
+    public bool ArrivedLate { get; set; }
+    public EReceiptState State { get; set; }
+    public EReceiptChainStatus ChainStatus { get; set; }
+
+    /// <summary>Why it needs a correction (JSON array of issue codes and fields).</summary>
+    public string? Issues { get; set; }
+
+    /// <summary>The QR the receipt printed (the device's; else the server's from the JSON and the company's portal).</summary>
+    public string? QrPayload { get; set; }
+
+    public decimal? TotalAmount { get; set; }
+
+    /// <summary>The ETA JSON exactly as the device hashed and sent it (never rebuilt: values are hashed as written).</summary>
+    public string? RawJson { get; set; }
+
+    public int Attempts { get; set; }
+    public DateTimeOffset? LastAttemptAt { get; set; }
+    public string? SubmissionUuid { get; set; }
+    public string? LongId { get; set; }
+    public string? StatusMessage { get; set; }
+
+    public Guid? CorrectionOfId { get; set; }
+    public Guid? CorrectedById { get; set; }
+
+    /// <summary>When the "late arrival" and "correction due" alerts went out (once each).</summary>
+    public DateTimeOffset? LateAlertSentAt { get; set; }
+
+    public DateTimeOffset? CorrectionAlertSentAt { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid? CreatedBy { get; set; }
+    public DateTimeOffset? UpdatedAt { get; set; }
+    public Guid? UpdatedBy { get; set; }
+
+    public IReadOnlyList<string> IssueCodes => string.IsNullOrEmpty(Issues) ? [] : System.Text.Json.JsonSerializer.Deserialize<List<string>>(Issues) ?? [];
 }
 
 /// <summary>An item a receipt took below zero in its warehouse (SPEC §3: "بيظهر في تقرير فروقات بعد المزامنة").</summary>

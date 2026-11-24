@@ -7,13 +7,15 @@ using Makhazin.Modules.Organization.Contracts;
 using Makhazin.Modules.Pos.Contracts;
 using Makhazin.Modules.Pos.Domain;
 using Makhazin.Modules.Pos.Infrastructure;
+using Makhazin.Modules.Tax.Contracts;
 using Makhazin.SharedKernel;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 
 namespace Makhazin.Modules.Pos.Application;
 
-public sealed record RegisterDeviceRequest(string Name, string? AuthoritySerial = null);
+/// <param name="PosModelFramework">What the device reports as the ETA's <c>posmodelframework</c> (the PWA and its browser), and <paramref name="PosOsVersion"/> its <c>pososversion</c>.</param>
+public sealed record RegisterDeviceRequest(string Name, string? AuthoritySerial = null, string? PosModelFramework = null, string? PosOsVersion = null);
 
 /// <summary>A registered device and its key: the key is shown once (the PWA keeps it with the device id and sends both with every device call).</summary>
 public sealed record RegisteredDeviceDto(DeviceDto Device, string DeviceKey, DeviceNumbersDto Numbers);
@@ -80,6 +82,7 @@ public sealed class DeviceService(
             {
                 TerminalId = terminal.Id, Sequence = sequence, Code = DeviceNumbering.Prefix(terminal.Code, sequence), Name = PosText.Required(r.Name, 200, "name"),
                 KeyHash = HashKey(key), TrustedDeviceId = trustedId, AuthoritySerial = PosText.Trim(r.AuthoritySerial, 100), RegisteredAt = now, RegisteredBy = user.UserId,
+                EtaSerial = await NewEtaSerialAsync(ct), EtaModel = PosText.Trim(r.PosModelFramework, 100), EtaOsVersion = PosText.Trim(r.PosOsVersion, 100),
             };
             db.Devices.Add(row);
             await db.SaveChangesAsync(ct);
@@ -98,8 +101,62 @@ public sealed class DeviceService(
         device.RevokedBy ??= user.UserId;
         device.RevokeReason = PosText.Required(r.Reason, 500, "reason");
         device.AcceptUntil = r.AcceptUntil is { } until && until < now ? until : now;
+
+        // The ETA POS goes with it: deactivated, its serial kept (never reused; another device gets another serial).
+        device.EtaState = EtaPosState.Deactivated;
+        device.EtaDeactivatedAt ??= now;
         await db.SaveChangesAsync(ct);
         return PosSetupService.ToDto(device, await db.Shifts.AnyAsync(s => s.DeviceId == device.Id && s.Status == PosShiftStatus.Open, ct));
+    }
+
+    /// <summary>
+    /// Marks the device's ETA POS active (D11): an administrator does it once the POS is activated on the ETA portal; P44 will do it through the
+    /// ETA's Authenticate POS call. A revoked device cannot be activated again (its serial is retired).
+    /// </summary>
+    public async Task<DeviceDto> ActivateEtaAsync(Guid deviceId, CancellationToken ct)
+    {
+        var device = await db.Devices.FirstOrDefaultAsync(d => d.Id == deviceId, ct) ?? throw ApiException.NotFound(PosErrorCodes.DeviceNotFound);
+        var terminal = await db.Terminals.AsNoTracking().IgnoreQueryFilters([QueryFilters.SoftDelete]).FirstAsync(t => t.Id == device.TerminalId, ct);
+        await access.EnsureBranchAsync(terminal.BranchId, ct);
+        if (device.IsRevoked)
+        {
+            throw ApiException.Conflict(PosErrorCodes.DeviceRevoked, details: new { device.RevokedAt, device.EtaSerial });
+        }
+
+        if (device.EtaState != EtaPosState.Active)
+        {
+            device.EtaState = EtaPosState.Active;
+            device.EtaActivatedAt = time.GetUtcNow();
+            device.EtaActivatedBy = user.UserId;
+            await db.SaveChangesAsync(ct);
+        }
+
+        return PosSetupService.ToDto(device, await db.Shifts.AnyAsync(s => s.DeviceId == device.Id && s.Status == PosShiftStatus.Open, ct));
+    }
+
+    /// <summary>The device's heartbeat (D11): its queue and its model / OS; answers the server time, the deadline level of its oldest receipt and its chain head.</summary>
+    public async Task<DeviceHeartbeatResponse> HeartbeatAsync(DeviceContext device, DeviceHeartbeatRequest r, CancellationToken ct)
+    {
+        var now = time.GetUtcNow();
+        var queue = new PosQueueStatus(r.Pending, r.OldestIssuedAt);
+        await EReceiptProcessor.QueueAsync(db, device.Device.Id, queue, now, PosText.Trim(r.PosModelFramework, 100), PosText.Trim(r.PosOsVersion, 100), ct);
+        var oldest = r.Pending > 0 ? r.OldestIssuedAt : null;
+        return new DeviceHeartbeatResponse(now, device.Device.IsRevoked, device.Device.EtaSerial, device.Device.EtaState,
+            oldest is { } o ? EtaReceiptDeadlines.AlertLevel(o, now) : 0, oldest is { } due ? EtaReceiptDeadlines.SubmitBy(due) : null,
+            await EReceiptProcessor.ChainHeadAsync(db, device.Device.Id, ct));
+    }
+
+    /// <summary>A new ETA POS serial: <c>MKZ-</c> and 16 random hex digits, unique in the tenant (a revoked device keeps its own).</summary>
+    private async Task<string> NewEtaSerialAsync(CancellationToken ct)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            var serial = "MKZ-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(8));
+            if (attempt >= 4 || !await db.Devices.AnyAsync(d => d.EtaSerial == serial, ct))
+            {
+                return serial;
+            }
+        }
     }
 
     /// <summary>

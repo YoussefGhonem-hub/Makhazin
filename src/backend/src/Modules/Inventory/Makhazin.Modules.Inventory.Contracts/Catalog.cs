@@ -308,7 +308,10 @@ public sealed record CatalogUnit(Guid Id, string Code, string NameAr, string Nam
 
 public sealed record CatalogTaxCategory(Guid Id, string Code, string NameAr, string NameEn);
 
-/// <summary>An item as the POS caches it. <see cref="IsActive"/> false tells the device to drop it; <see cref="GroupId"/> (P13) matches discount rules by item group offline.</summary>
+/// <summary>
+/// An item as the POS caches it. <see cref="IsActive"/> false tells the device to drop it; <see cref="GroupId"/> (P13) matches discount rules by item group
+/// offline; <see cref="TaxCode"/> (D11) is its GS1 or EGS code, which the till puts on its ETA e-receipts.
+/// </summary>
 public sealed record CatalogItem(
     Guid Id,
     string Code,
@@ -327,7 +330,8 @@ public sealed record CatalogItem(
     IReadOnlyList<ItemUnitInfo> Units,
     IReadOnlyList<ItemBarcodeInfo> Barcodes,
     DateTimeOffset? UpdatedAt,
-    Guid? GroupId = null);
+    Guid? GroupId = null,
+    ItemTaxCode? TaxCode = null);
 
 /// <param name="Changed">The items created or changed after the snapshot's <c>since</c>, all items without it.</param>
 public sealed record CatalogSnapshot(

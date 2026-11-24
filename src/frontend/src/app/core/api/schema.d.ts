@@ -12961,6 +12961,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pos/devices/{id}/eta/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DeviceDto"];
+                        "application/json": components["schemas"]["DeviceDto"];
+                        "text/json": components["schemas"]["DeviceDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pos/device/bootstrap": {
         parameters: {
             query?: never;
@@ -13070,6 +13109,49 @@ export interface paths {
                         "text/plain": components["schemas"]["SyncResponse"];
                         "application/json": components["schemas"]["SyncResponse"];
                         "text/json": components["schemas"]["SyncResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pos/device/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DeviceHeartbeatRequest"];
+                    "text/json": components["schemas"]["DeviceHeartbeatRequest"];
+                    "application/*+json": components["schemas"]["DeviceHeartbeatRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DeviceHeartbeatResponse"];
+                        "application/json": components["schemas"]["DeviceHeartbeatResponse"];
+                        "text/json": components["schemas"]["DeviceHeartbeatResponse"];
                     };
                 };
             };
@@ -13574,6 +13656,128 @@ export interface paths {
                     };
                     content: {
                         "application/octet-stream": components["schemas"]["Stream"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pos/e-receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    companyId?: string;
+                    state?: components["schemas"]["EReceiptState"];
+                    deviceId?: string;
+                    from?: string;
+                    to?: string;
+                    take?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["EReceiptDto"][];
+                        "application/json": components["schemas"]["EReceiptDto"][];
+                        "text/json": components["schemas"]["EReceiptDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pos/e-receipts/needs-correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    companyId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["EReceiptDto"][];
+                        "application/json": components["schemas"]["EReceiptDto"][];
+                        "text/json": components["schemas"]["EReceiptDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pos/e-receipts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["EReceiptDto"];
+                        "application/json": components["schemas"]["EReceiptDto"];
+                        "text/json": components["schemas"]["EReceiptDto"];
                     };
                 };
             };
@@ -19677,6 +19881,174 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tax/e-receipts/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    companyId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["EtaReceiptSettingsDto"];
+                        "application/json": components["schemas"]["EtaReceiptSettingsDto"];
+                        "text/json": components["schemas"]["EtaReceiptSettingsDto"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: {
+                    companyId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SaveEtaReceiptSettingsRequest"];
+                    "text/json": components["schemas"]["SaveEtaReceiptSettingsRequest"];
+                    "application/*+json": components["schemas"]["SaveEtaReceiptSettingsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["EtaReceiptSettingsDto"];
+                        "application/json": components["schemas"]["EtaReceiptSettingsDto"];
+                        "text/json": components["schemas"]["EtaReceiptSettingsDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tax/e-receipts/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    companyId?: string;
+                    branchId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["EtaReceiptProfile"];
+                        "application/json": components["schemas"]["EtaReceiptProfile"];
+                        "text/json": components["schemas"]["EtaReceiptProfile"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tax/e-receipts/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: {
+                    companyId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SaveEtaCredentialsRequest"];
+                    "text/json": components["schemas"]["SaveEtaCredentialsRequest"];
+                    "application/*+json": components["schemas"]["SaveEtaCredentialsRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: {
+                    companyId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tax/calculate": {
         parameters: {
             query?: never;
@@ -24867,6 +25239,7 @@ export interface components {
             updatedAt: null | string;
             /** Format: uuid */
             groupId?: null | string;
+            taxCode?: null | components["schemas"]["ItemTaxCode"];
         };
         CatalogSnapshot: {
             /** Format: date-time */
@@ -26078,6 +26451,39 @@ export interface components {
             trustedDeviceId: null | string;
             authoritySerial: null | string;
             hasOpenShift: boolean;
+            etaSerial: string;
+            etaModel: null | string;
+            etaOsVersion: null | string;
+            etaState: components["schemas"]["EtaPosState"];
+            /** Format: date-time */
+            etaActivatedAt: null | string;
+            /** Format: date-time */
+            heartbeatAt: null | string;
+            /** Format: int32 */
+            pendingReceipts: number;
+            /** Format: date-time */
+            oldestPendingIssuedAt: null | string;
+        };
+        DeviceHeartbeatRequest: {
+            /** Format: int32 */
+            pending: number;
+            /** Format: date-time */
+            oldestIssuedAt: null | string;
+            posModelFramework?: null | string;
+            posOsVersion?: null | string;
+            appVersion?: null | string;
+        };
+        DeviceHeartbeatResponse: {
+            /** Format: date-time */
+            serverTime: string;
+            revoked: boolean;
+            etaSerial: string;
+            etaState: components["schemas"]["EtaPosState"];
+            /** Format: int32 */
+            alertLevel: number;
+            /** Format: date-time */
+            submitBy: null | string;
+            chainHead: null | components["schemas"]["SnapshotChainHead"];
         };
         DeviceNumbersDto: {
             prefix: string;
@@ -26438,6 +26844,162 @@ export interface components {
             costAmount: null | number;
             /** Format: uuid */
             appliesToEntryId: null | string;
+        };
+        /** @enum {unknown} */
+        EReceiptChainStatus: "Verified" | "Unverified" | "Broken";
+        EReceiptDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            receiptId: string;
+            kind: components["schemas"]["PosReceiptKind"];
+            salesDocumentType: string;
+            /** Format: uuid */
+            salesDocumentId: string;
+            /** Format: uuid */
+            companyId: string;
+            /** Format: uuid */
+            branchId: string;
+            /** Format: uuid */
+            terminalId: string;
+            /** Format: uuid */
+            deviceId: string;
+            posSerial: string;
+            receiptNumber: string;
+            /** Format: int64 */
+            chainSequence: null | number;
+            uuid: null | string;
+            previousUuid: null | string;
+            referenceUuid: null | string;
+            referenceOldUuid: null | string;
+            /** Format: date-time */
+            dateTimeIssued: string;
+            /** Format: date-time */
+            receivedAt: string;
+            /** Format: date-time */
+            submitBy: string;
+            /** Format: date-time */
+            correctBy: string;
+            arrivedLate: boolean;
+            state: components["schemas"]["EReceiptState"];
+            chainStatus: components["schemas"]["EReceiptChainStatus"];
+            issues: string[];
+            qrPayload: null | string;
+            /** Format: double */
+            totalAmount: null | number;
+            /** Format: int32 */
+            attempts: number;
+            submissionUuid: null | string;
+            statusMessage: null | string;
+            /** Format: uuid */
+            correctionOfId: null | string;
+            /** Format: uuid */
+            correctedById: null | string;
+            rawJson: null | string;
+        };
+        EReceiptItem: {
+            json: string;
+            uuid: string;
+            qr?: null | string;
+        };
+        EReceiptPrintDto: {
+            uuid: null | string;
+            qr: null | string;
+            posSerial: string;
+            receiptNumber: string;
+            /** Format: date-time */
+            dateTimeIssued: string;
+            rin: null | string;
+            companyTradeName: null | string;
+            branchCode: null | string;
+            activityCode: null | string;
+            address: null | string;
+            buyerId: null | string;
+            buyerName: null | string;
+            paymentMethod: null | string;
+            state: components["schemas"]["EReceiptState"];
+            referenceUuid: null | string;
+        };
+        /** @enum {unknown} */
+        EReceiptState: "Pending" | "NeedsCorrection" | "Late" | "Submitted" | "Valid" | "Invalid" | "Rejected" | "Corrected";
+        EtaBranchAddress: {
+            country?: null | string;
+            governate?: null | string;
+            regionCity?: null | string;
+            street?: null | string;
+            buildingNumber?: null | string;
+            postalCode?: null | string;
+            floor?: null | string;
+            room?: null | string;
+            landmark?: null | string;
+            additionalInformation?: null | string;
+        };
+        EtaBranchReadinessDto: {
+            /** Format: uuid */
+            branchId: string;
+            code: string;
+            nameAr: string;
+            nameEn: string;
+            taxBranchCode: null | string;
+            activityCode: null | string;
+            issues: components["schemas"]["EtaReceiptIssue"][];
+        };
+        /** @enum {unknown} */
+        EtaEnvironment: "Production" | "PreProduction";
+        /** @enum {unknown} */
+        EtaPosState: "Pending" | "Active" | "Deactivated";
+        EtaReceiptIssue: {
+            field: string;
+            code: string;
+            detail?: null | string;
+        };
+        EtaReceiptProfile: {
+            /** Format: uuid */
+            companyId: string;
+            /** Format: uuid */
+            branchId: string;
+            country: string;
+            applies: boolean;
+            /** Format: date */
+            enabledFrom: null | string;
+            environment: components["schemas"]["EtaEnvironment"];
+            portalUrl: string;
+            /** Format: double */
+            buyerIdThreshold: number;
+            currencyCode: string;
+            seller: components["schemas"]["EtaReceiptSeller"];
+            issues: components["schemas"]["EtaReceiptIssue"][];
+        };
+        EtaReceiptSeller: {
+            rin?: null | string;
+            companyTradeName?: null | string;
+            branchCode?: null | string;
+            branchAddress?: null | components["schemas"]["EtaBranchAddress"];
+            deviceSerialNumber?: null | string;
+            syndicateLicenseNumber?: null | string;
+            activityCode?: null | string;
+        };
+        EtaReceiptSettingsDto: {
+            /** Format: uuid */
+            companyId: string;
+            country: string;
+            applies: boolean;
+            enabled: boolean;
+            /** Format: date */
+            enabledFrom: null | string;
+            environment: components["schemas"]["EtaEnvironment"];
+            portalUrl: null | string;
+            effectivePortalUrl: string;
+            rin: null | string;
+            activityCode: null | string;
+            /** Format: double */
+            buyerIdThreshold: number;
+            hasCredentials: boolean;
+            clientIdHint: null | string;
+            /** Format: date-time */
+            credentialsUpdatedAt: null | string;
+            branches: components["schemas"]["EtaBranchReadinessDto"][];
+            rowVersion: null | string;
         };
         /** @enum {unknown} */
         ExceptionAction: "Refuse" | "Approval";
@@ -27363,6 +27925,10 @@ export interface components {
             /** Format: double */
             minimumPrice: null | number;
             pricesIncludeTax: boolean;
+        };
+        ItemTaxCode: {
+            type: components["schemas"]["ItemCodeType"];
+            code: string;
         };
         /** @enum {unknown} */
         ItemTracking: "None" | "Batch" | "Serial";
@@ -28938,6 +29504,12 @@ export interface components {
         PosItemStatus: "Accepted" | "Duplicate" | "Pending" | "Refused" | "Rejected" | "Failed";
         /** @enum {unknown} */
         PosPaymentKind: "Cash" | "Card" | "Other";
+        PosQueueStatus: {
+            /** Format: int32 */
+            pending: number;
+            /** Format: date-time */
+            oldestIssuedAt: null | string;
+        };
         PosReceiptDto: {
             /** Format: uuid */
             id: string;
@@ -29012,6 +29584,7 @@ export interface components {
             lines: components["schemas"]["PosReceiptLineDto"][];
             payments: components["schemas"]["ReceiptPaymentDto"][];
             taxes: components["schemas"]["ReceiptTaxDto"][];
+            eReceipt?: null | components["schemas"]["EReceiptDto"];
         };
         /** @enum {unknown} */
         PosReceiptKind: "Sale" | "Return";
@@ -29062,6 +29635,8 @@ export interface components {
         PosRegisterDeviceRequest: {
             name: string;
             authoritySerial?: null | string;
+            posModelFramework?: null | string;
+            posOsVersion?: null | string;
         };
         PosRegisteredDeviceDto: {
             device: components["schemas"]["DeviceDto"];
@@ -29106,6 +29681,10 @@ export interface components {
             taxes: null | components["schemas"]["SnapshotTaxes"];
             customers: components["schemas"]["SnapshotCustomer"][];
             customersTruncated: boolean;
+            /** Format: date-time */
+            serverTime: string;
+            eReceipt: null | components["schemas"]["SnapshotEReceipt"];
+            chainHead: null | components["schemas"]["SnapshotChainHead"];
         };
         /** @enum {unknown} */
         PosSyncKind: "Customer" | "ShiftOpen" | "Sale" | "Return" | "CashMovement" | "ShiftClose";
@@ -29819,6 +30398,7 @@ export interface components {
             authorityId: null | string;
             authorityQr: null | string;
             flags: string[];
+            eReceipt?: null | components["schemas"]["EReceiptPrintDto"];
         };
         ReceiptPrintTender: {
             methodKey: string;
@@ -30372,6 +30952,7 @@ export interface components {
             total: number;
             reason?: null | string;
             override?: null | components["schemas"]["OverrideItem"];
+            eReceipt?: null | components["schemas"]["EReceiptItem"];
         };
         ReturnLineItem: {
             /** Format: int32 */
@@ -30660,6 +31241,7 @@ export interface components {
              */
             voidedAmount: number;
             notes?: null | string;
+            eReceipt?: null | components["schemas"]["EReceiptItem"];
         };
         SaleLineItem: {
             /** Format: uuid */
@@ -31726,6 +32308,25 @@ export interface components {
             /** Format: uuid */
             projectId?: null | string;
             recipientName?: null | string;
+            rowVersion?: null | string;
+        };
+        SaveEtaCredentialsRequest: {
+            clientId: string;
+            clientSecret: string;
+        };
+        SaveEtaReceiptSettingsRequest: {
+            enabled: boolean;
+            /** Format: date */
+            enabledFrom?: null | string;
+            environment?: components["schemas"]["EtaEnvironment"];
+            portalUrl?: null | string;
+            rin?: null | string;
+            activityCode?: null | string;
+            /**
+             * Format: double
+             * @default 150000
+             */
+            buyerIdThreshold: number;
             rowVersion?: null | string;
         };
         SaveExpenseCategoryRequest: {
@@ -33458,6 +34059,14 @@ export interface components {
             seesAllShifts: boolean;
             permissions: string[];
         };
+        SnapshotChainHead: {
+            uuid: string;
+            receiptNumber: string;
+            /** Format: int64 */
+            sequence: number;
+            /** Format: date-time */
+            dateTimeIssued: string;
+        };
         SnapshotCompany: {
             /** Format: uuid */
             id: string;
@@ -33482,6 +34091,38 @@ export interface components {
             /** Format: uuid */
             partnerGroupId: null | string;
             isActive: boolean;
+        };
+        SnapshotEReceipt: {
+            typeVersion: string;
+            environment: components["schemas"]["EtaEnvironment"];
+            portalUrl: string;
+            /** Format: date */
+            enabledFrom: null | string;
+            seller: components["schemas"]["EtaReceiptSeller"];
+            posState: components["schemas"]["EtaPosState"];
+            currencyCode: string;
+            /** Format: double */
+            buyerIdThreshold: number;
+            /** Format: int32 */
+            submissionHours: number;
+            /** Format: int32 */
+            correctionHours: number;
+            alertHours: number[];
+            unitTypes: {
+                [key: string]: string;
+            };
+            paymentMethods: {
+                [key: string]: string;
+            };
+            taxTypes: components["schemas"]["SnapshotEtaTaxType"][];
+            issues: components["schemas"]["EtaReceiptIssue"][];
+        };
+        SnapshotEtaTaxType: {
+            /** Format: uuid */
+            taxCodeId: null | string;
+            code: string;
+            taxType: null | string;
+            subType: null | string;
         };
         SnapshotReceiptSettings: {
             headerAr: null | string;
@@ -33798,6 +34439,7 @@ export interface components {
         };
         SyncRequest: {
             items: components["schemas"]["SyncItem"][];
+            queue?: null | components["schemas"]["PosQueueStatus"];
         };
         SyncResponse: {
             /** Format: date-time */
@@ -33805,6 +34447,7 @@ export interface components {
             results: components["schemas"]["SyncItemResult"][];
             numbers: components["schemas"]["DeviceNumbersDto"];
             revoked: boolean;
+            chainHead?: null | components["schemas"]["SnapshotChainHead"];
         };
         TargetBody: {
             /** Format: uuid */

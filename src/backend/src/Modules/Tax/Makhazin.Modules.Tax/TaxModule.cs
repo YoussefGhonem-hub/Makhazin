@@ -46,6 +46,10 @@ public sealed class TaxModule : IModule
         services.AddScoped<ITaxInvoicePrint, TaxInvoicePrintBuilder>();
         services.AddScoped<ISaveChangesGuard, TaxGuard>();
 
+        // D11 (ADR 0015 §14): the e-receipt settings the tills issue under, and the ERP-channel credentials P44 will use.
+        services.AddScoped<EtaReceiptSettingsService>();
+        services.AddScoped<IEtaReceiptSettings>(sp => sp.GetRequiredService<EtaReceiptSettingsService>());
+
         services.AddScoped<TaxUsage>();
         services.AddScoped<TaxCodeService>();
         services.AddScoped<TaxSetupService>();

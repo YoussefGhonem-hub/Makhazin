@@ -7,6 +7,7 @@ using Makhazin.Modules.Pos.Contracts;
 using Makhazin.Modules.Pos.Domain;
 using Makhazin.Modules.Pos.Infrastructure;
 using Makhazin.Modules.Sales.Contracts;
+using Makhazin.Modules.Tax.Contracts;
 using Makhazin.Modules.Treasury.Contracts;
 using Makhazin.SharedKernel;
 using Microsoft.EntityFrameworkCore;
@@ -29,6 +30,7 @@ public sealed class SaleProcessor(
     IStockQueries stock,
     ITreasuryAccounts treasury,
     ShiftService shifts,
+    EReceiptProcessor eReceipts,
     TimeProvider time)
 {
     public const int MaxLines = 500;
@@ -166,12 +168,20 @@ public sealed class SaleProcessor(
         AddTaxes(receipt, detail.Taxes);
         receipt.Flags = PosText.Flags(x.Flags);
         db.Receipts.Add(receipt);
+
+        // D11: the device's ETA e-receipt, checked against what was just posted (refused online, flagged offline) and stored as sent.
+        var eReceipt = await eReceipts.RecordAsync(x, receipt, s.EReceipt, detail.TaxResult, sequence, null, ct);
+        if (eReceipt is not null)
+        {
+            receipt.EInvoiceStatus = EInvoiceStatus.Pending;
+        }
+
         var negative = await NegativeStockAsync(x, receipt, shift, ct);
         await DeviceCounters.ReceiptAsync(db, x.Device.Id, sequence, ct);
         receipt.Flags = PosText.Flags(x.Flags);
         await db.SaveChangesAsync(ct);
         return PosItemProcessor.Accepted(x, new SaleResultData(receipt.Id, receipt.Number, receipt.Total, receipt.Tax, receipt.Paid, receipt.Tendered, receipt.Change,
-            detail.PaymentAdjustment, receipt.JournalDeferred, receipt.EInvoiceStatus, negative));
+            detail.PaymentAdjustment, receipt.JournalDeferred, receipt.EInvoiceStatus, negative, eReceipt is null ? null : EReceiptProcessor.Result(eReceipt)));
     }
 
     public async Task<SyncItemResult> ReturnAsync(ItemContext x, ReturnItem r, CancellationToken ct)
@@ -204,7 +214,10 @@ public sealed class SaleProcessor(
 
         var original = await db.Receipts.Include(o => o.Lines)
                            .FirstOrDefaultAsync(o => o.Id == r.OriginalReceiptId && o.Kind == PosReceiptKind.Sale && o.CompanyId == x.Terminal.CompanyId, ct)
-                       ?? throw ApiException.BadRequest(PosErrorCodes.ReceiptNotFound, details: new { receiptId = r.OriginalReceiptId });
+                       ?? throw (x.Offline
+                           // A return of a sale the till made offline and has not synced (or that failed): kept and sent again after it (D11).
+                           ? ApiException.Conflict(PosErrorCodes.OriginalNotSynced, details: new { receiptId = r.OriginalReceiptId })
+                           : ApiException.BadRequest(PosErrorCodes.ReceiptNotFound, details: new { receiptId = r.OriginalReceiptId }));
         var lines = r.Lines.Select((l, i) => (Input: l, Line: original.Lines.FirstOrDefault(o => o.LineNo == l.LineNo)
                                                            ?? throw ApiException.BadRequest(PosErrorCodes.LineNotFound, details: new { line = i, l.LineNo }))).ToList();
         if (original.CustomerId is null && r.Refunds.Count == 0)
@@ -281,10 +294,19 @@ public sealed class SaleProcessor(
         AddTaxes(receipt, result.Taxes ?? []);
         receipt.Flags = PosText.Flags(x.Flags);
         db.Receipts.Add(receipt);
+
+        // D11: the return receipt (same chain as the sales; its referenceUUID is the sale's UUID).
+        var eReceipt = await eReceipts.RecordAsync(x, receipt, r.EReceipt, result.TaxResult, sequence, original, ct);
+        if (eReceipt is not null)
+        {
+            receipt.EInvoiceStatus = EInvoiceStatus.Pending;
+        }
+
         await DeviceCounters.ReceiptAsync(db, x.Device.Id, sequence, ct);
+        receipt.Flags = PosText.Flags(x.Flags);
         await db.SaveChangesAsync(ct);
         return PosItemProcessor.Accepted(x, new ReturnResultData(receipt.Id, receipt.Number, result.CreditNoteId, result.CreditNoteNumber, receipt.Total, receipt.Tax,
-            receipt.Paid, result.RefundAdjustment, receipt.EInvoiceStatus));
+            receipt.Paid, result.RefundAdjustment, receipt.EInvoiceStatus, eReceipt is null ? null : EReceiptProcessor.Result(eReceipt)));
     }
 
     /// <summary>A supervisor's approval: valid passes (flagged), otherwise an online item is refused and an offline one flagged.</summary>

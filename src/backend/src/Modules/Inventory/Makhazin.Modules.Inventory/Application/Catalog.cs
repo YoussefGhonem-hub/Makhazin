@@ -265,7 +265,7 @@ internal sealed class CatalogSnapshotService(InventoryDbContext db, ItemCatalog 
         {
             var info = ItemCatalog.ToInfo(i, units);
             return new CatalogItem(i.Id, i.Code, i.NameAr, i.NameEn, i.Type, i.Tracking, i.BaseUnitId, i.SalesUnitId, i.TaxCategoryId, i.IsWeighed, i.ScaleCode,
-                info.IsActive, i.SalesBlocked, i.TemplateId, info.Units, info.Barcodes, info.UpdatedAt, i.GroupId);
+                info.IsActive, i.SalesBlocked, i.TemplateId, info.Units, info.Barcodes, info.UpdatedAt, i.GroupId, info.TaxCode);
         }).ToList();
         var categories = (await taxCategories.ListAsync(activeOnly: true, ct)).Select(c => new CatalogTaxCategory(c.Id, c.Code, c.NameAr, c.NameEn)).ToList();
         var formats = (await db.ScaleFormats.AsNoTracking().Where(f => f.IsActive).OrderBy(f => f.Code).ToListAsync(ct)).Select(f => f.ToInfo()).ToList();

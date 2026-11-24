@@ -128,7 +128,7 @@ The SPEC puts e-invoicing, WhatsApp and connected scales in the MVP. Under this 
 | D8 | Team size and budget | Scheduling | §15, §16 | — |
 | D9 | First V2 package: contracting or light manufacturing | Stage 4 order | §16 | — |
 | D10 | Split V2 into two releases? | Stage 4 | §16 | — |
-| D11 | Egyptian rules for issuing e-receipts offline | P13 (offline design), P44 | §3 | Confirm with the official source. |
+| D11 | Egyptian rules for issuing e-receipts offline | P13 (offline design), P44 | §3 | **Decided (2026-11-24):** the till issues the e-receipt offline — UUID = SHA-256 of the ETA canonical form, chained by `previousUUID` (sales and returns), UUID and QR printed; the server checks it, stores the JSON as hashed and P44 submits it within 24 h (alerts at 12 h and 20 h; late requests; corrections with `referenceOldUUID` within 96 h). [ADR 0015 §14](docs/adr/0015-point-of-sale.md#14-egyptian-e-receipts-offline-d11). |
 | D12 | Signing approach for Egyptian e-invoices: local signing agent with the customer's token, or server-side HSM | P44 | §10.2 | — |
 | D13 | Accountant partner program: commission or discount, and the rate | P16 (tracking), P49 (payouts) | §4.11, §16 | — |
 | D14 | AI model provider and monthly usage limit per plan | P53 | §4.12, §16 | — |
@@ -890,7 +890,7 @@ The SPEC puts e-invoicing, WhatsApp and connected scales in the MVP. Under this 
 - **Conflict rules** (§3)
   - The server is the source of truth for stock.
   - If offline sales push an item negative, it appears on a post-sync variance report.
-- **E-receipt readiness:** every receipt carries an `EInvoiceStatus` and an outbox event, so P44 can send it when the connection is back (decision D11).
+- **E-receipt readiness:** every receipt carries an `EInvoiceStatus` and an outbox event, so P44 can send it when the connection is back. In Egypt the till issues the ETA e-receipt offline (UUID, chain, QR) and the server stores it as hashed (decision D11, [ADR 0015 §14](docs/adr/0015-point-of-sale.md#14-egyptian-e-receipts-offline-d11)).
 - **Posting**
   - Stock movements and tax records are written per receipt.
   - The GL entry is either per receipt or summarized per shift (a setting); per-receipt detail is always kept.
@@ -2040,7 +2040,12 @@ The SPEC puts e-invoicing, WhatsApp and connected scales in the MVP. Under this 
 - **Stored per invoice:** the UUID, the QR code, the submitted file and the full response.
 - **Rejected-invoices screen** with resend.
 - **Certificates and tokens:** managed in one place, with alerts before they expire.
-- **Offline:** invoices and receipts are queued and sent when the connection returns. Whether an invoice may be handed over before acceptance depends on decision D11.
+- **Offline:** invoices and receipts are queued and sent when the connection returns. E-receipts are issued and printed offline (decision D11): P44 submits what P13 stored ([ADR 0015 §14.7](docs/adr/0015-point-of-sale.md#147-p44-what-it-does-with-this)):
+  - the ERP channel's token (`/connect/token`, client credentials, the POS serial, OS and model headers) with the company's encrypted client id and secret; each Pending POS activated once;
+  - the stored JSON unchanged, oldest first before its 24-hour deadline, in batches of 1–500 receipts and ≤ 1.5 MB, a sale before its return; `Retry-After` on a duplicate submission;
+  - polling the submission until each receipt is Valid or Invalid, written back to the e-receipt and to the sales document;
+  - corrections of receipts that need one (a new UUID, the same `previousUUID`, `referenceOldUUID` = the first UUID printed) within 96 hours;
+  - Late Submission Requests for receipts past their deadline (≤ 30 days old, then submitted within 48 hours; refresh the token).
 - **V2:** received purchase e-invoices are imported as draft vendor bills (§6 step 5).
 - **Where it shows up:** the Accountant dashboard (P14) and the accountant portal (P16) light up with rejected invoices.
 

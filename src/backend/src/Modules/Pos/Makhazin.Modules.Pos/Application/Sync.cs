@@ -46,14 +46,14 @@ public sealed record OverrideItem(Guid SupervisorId, string Pin);
 /// <param name="VoidedLines">Lines the cashier removed before the tender (the Z report shows them).</param>
 public sealed record SaleItem(Guid ShiftId, string Number, DateOnly Date, IReadOnlyList<SaleLineItem> Lines, IReadOnlyList<TenderItem> Tenders, decimal Total,
     bool PricesIncludeTax = true, decimal? DocumentDiscountPercent = null, Guid? CustomerId = null, string? CustomerMobile = null, string? BuyerName = null,
-    string? BuyerTaxNumber = null, OverrideItem? Override = null, int VoidedLines = 0, decimal VoidedAmount = 0, string? Notes = null);
+    string? BuyerTaxNumber = null, OverrideItem? Override = null, int VoidedLines = 0, decimal VoidedAmount = 0, string? Notes = null, EReceiptItem? EReceipt = null);
 
 /// <param name="LineNo">The line number on the sale's receipt (the till knows it for a sale it made offline and has not synced yet).</param>
 public sealed record ReturnLineItem(int LineNo, decimal Quantity, string? BatchNumber = null, IReadOnlyList<string>? SerialNumbers = null);
 
 /// <param name="Total">The till's refund total: the refunds are moved to the server's credit when they differ.</param>
 public sealed record ReturnItem(Guid ShiftId, string Number, DateOnly Date, Guid OriginalReceiptId, IReadOnlyList<ReturnLineItem> Lines, IReadOnlyList<TenderItem> Refunds,
-    decimal Total, string? Reason = null, OverrideItem? Override = null);
+    decimal Total, string? Reason = null, OverrideItem? Override = null, EReceiptItem? EReceipt = null);
 
 public sealed record CashMovementItem(Guid ShiftId, string Number, PosCashDirection Direction, Guid ReasonId, decimal Amount, DateOnly? Date = null, string? Notes = null,
     OverrideItem? Override = null);
@@ -75,21 +75,23 @@ public sealed record ShiftCloseItem(Guid ShiftId, IReadOnlyList<CountItem> Count
 public sealed record SyncItem(PosSyncKind Kind, Guid ClientId, DateTimeOffset CreatedAt, long Sequence = 0, bool Offline = true, CustomerItem? Customer = null,
     ShiftOpenItem? ShiftOpen = null, SaleItem? Sale = null, ReturnItem? Return = null, CashMovementItem? CashMovement = null, ShiftCloseItem? ShiftClose = null);
 
-public sealed record SyncRequest(IReadOnlyList<SyncItem> Items);
+/// <param name="Queue">The queue the till still holds after this batch (D11: the e-receipt deadline alerts are measured from its oldest receipt).</param>
+public sealed record SyncRequest(IReadOnlyList<SyncItem> Items, PosQueueStatus? Queue = null);
 
 /// <summary>The outcome of one item, in the order the items were sent. <see cref="Data"/> is the kind's result (see ADR 0015 §5.4).</summary>
 public sealed record SyncItemResult(Guid ClientId, PosSyncKind Kind, PosItemStatus Status, string? Code = null, string? Message = null, JsonElement? Details = null,
     IReadOnlyList<string>? Flags = null, JsonElement? Data = null);
 
 /// <param name="Numbers">The device's series after the batch (the till continues from the higher of these and its own).</param>
-public sealed record SyncResponse(DateTimeOffset ServerTime, IReadOnlyList<SyncItemResult> Results, DeviceNumbersDto Numbers, bool Revoked);
+/// <param name="ChainHead">D11: the device's last e-receipt the server holds (by receipt number), null when none.</param>
+public sealed record SyncResponse(DateTimeOffset ServerTime, IReadOnlyList<SyncItemResult> Results, DeviceNumbersDto Numbers, bool Revoked, SnapshotChainHead? ChainHead = null);
 
 // Data of an accepted item.
 public sealed record SaleResultData(Guid ReceiptId, string Number, decimal Total, decimal Tax, decimal Paid, decimal Tendered, decimal Change, decimal PaymentAdjustment,
-    bool JournalDeferred, EInvoiceStatus EInvoiceStatus, int NegativeStockItems);
+    bool JournalDeferred, EInvoiceStatus EInvoiceStatus, int NegativeStockItems, EReceiptResultData? EReceipt = null);
 
 public sealed record ReturnResultData(Guid ReceiptId, string Number, Guid? CreditNoteId, string? CreditNoteNumber, decimal Total, decimal Tax, decimal Refunded,
-    decimal RefundAdjustment, EInvoiceStatus EInvoiceStatus);
+    decimal RefundAdjustment, EInvoiceStatus EInvoiceStatus, EReceiptResultData? EReceipt = null);
 
 public sealed record ShiftOpenResultData(Guid ShiftId, string Number, PosGlMode GlMode, decimal OpeningFloat);
 
@@ -133,7 +135,16 @@ public sealed class SyncService(
     {
         if (request.Items is not { Count: > 0 })
         {
-            return new SyncResponse(time.GetUtcNow(), [], DeviceService.Numbers(device.Device), device.Device.IsRevoked);
+            await using var scope = scopes.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<TenantContext>().Set(tenant.Tenant);
+            var db = scope.ServiceProvider.GetRequiredService<PosDbContext>();
+            if (request.Queue is { } queue)
+            {
+                await EReceiptProcessor.QueueAsync(db, device.Device.Id, queue, time.GetUtcNow(), null, null, ct);
+            }
+
+            return new SyncResponse(time.GetUtcNow(), [], DeviceService.Numbers(device.Device), device.Device.IsRevoked,
+                await EReceiptProcessor.ChainHeadAsync(db, device.Device.Id, ct));
         }
 
         if (request.Items.Count > MaxItems)
@@ -162,8 +173,13 @@ public sealed class SyncService(
             scope.ServiceProvider.GetRequiredService<TenantContext>().Set(tenant.Tenant);
             var db = scope.ServiceProvider.GetRequiredService<PosDbContext>();
             await DeviceCounters.SyncedAsync(db, device.Device.Id, time.GetUtcNow(), ct);
+            if (request.Queue is { } queue)
+            {
+                await EReceiptProcessor.QueueAsync(db, device.Device.Id, queue, time.GetUtcNow(), null, null, ct);
+            }
+
             var fresh = await db.Devices.AsNoTracking().FirstAsync(d => d.Id == device.Device.Id, ct);
-            return new SyncResponse(time.GetUtcNow(), results, DeviceService.Numbers(fresh), fresh.IsRevoked);
+            return new SyncResponse(time.GetUtcNow(), results, DeviceService.Numbers(fresh), fresh.IsRevoked, await EReceiptProcessor.ChainHeadAsync(db, device.Device.Id, ct));
         }
     }
 

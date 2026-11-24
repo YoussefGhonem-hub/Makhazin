@@ -234,6 +234,11 @@ public sealed class PosTerminalsController(PosDbContext db, PosAccess access, Po
     [HasPermission(PosModule.Terminals, PermissionAction.Edit)]
     public Task<DeviceDto> Revoke(Guid id, RevokeDeviceRequest body, CancellationToken ct) => devices.RevokeAsync(id, body, ct);
 
+    /// <summary>Marks the device's ETA POS (its serial) active once it is activated on the ETA portal (D11; P44 will do it through the ETA).</summary>
+    [HttpPost("devices/{id:guid}/eta/activate")]
+    [HasPermission(PosModule.Terminals, PermissionAction.Edit)]
+    public Task<DeviceDto> ActivateEta(Guid id, CancellationToken ct) => devices.ActivateEtaAsync(id, ct);
+
     private async Task EnsureVisibleAsync(Guid terminalId, CancellationToken ct)
     {
         if (!await (await access.BranchesAsync(db.Terminals.AsNoTracking().IgnoreQueryFilters([QueryFilters.SoftDelete]), t => t.BranchId, ct)).AnyAsync(t => t.Id == terminalId, ct))
@@ -271,6 +276,15 @@ public sealed class PosDeviceController(
     [HttpPost("sync")]
     [HasPermission(PosModule.Sales, PermissionAction.Create)]
     public async Task<SyncResponse> Sync(SyncRequest body, CancellationToken ct) => await sync.SyncAsync(await devices.ResolveAsync(Request, allowRevoked: true, ct), body, ct);
+
+    /// <summary>
+    /// The till's queue (D11): how many receipts it still holds and the oldest one's issue time, its ETA model and OS. Answers the server time, the
+    /// deadline level of that oldest receipt (12, 20, 24 hours) and the chain head. A revoked device may still report (it has a queue to drain).
+    /// </summary>
+    [HttpPost("heartbeat")]
+    [HasPermission(PosModule.Sales, PermissionAction.Create)]
+    public async Task<DeviceHeartbeatResponse> Heartbeat(DeviceHeartbeatRequest body, CancellationToken ct) =>
+        await devices.HeartbeatAsync(await devices.ResolveAsync(Request, allowRevoked: true, ct), body, ct);
 
     [HttpGet("customers")]
     [HasPermission(PosModule.Sales, PermissionAction.Create)]
@@ -408,6 +422,28 @@ public sealed class PosReceiptsController(PosReports reports) : ControllerBase
         var file = await reports.PrintReceiptAsync(id, templateId, ct);
         return File(file.Content, file.ContentType, file.FileName);
     }
+}
+
+/// <summary>
+/// Egyptian e-receipts (D11, ADR 0015 §14): the stored ETA receipts of a company (oldest first, by state, device and issue time), the ones that need a
+/// correction (and ETA-invalid ones), and one with the device's JSON as it came. Branch scope; a cashier sees the e-receipts of their own receipts.
+/// </summary>
+[ApiController]
+[Route("api/pos/e-receipts")]
+public sealed class PosEReceiptsController(EReceiptService eReceipts) : ControllerBase
+{
+    [HttpGet]
+    [HasPermission(PosModule.Sales, PermissionAction.View)]
+    public Task<IReadOnlyList<EReceiptDto>> List(Guid companyId, EReceiptState? state, Guid? deviceId, DateTimeOffset? from, DateTimeOffset? to, int take = 200,
+        CancellationToken ct = default) => eReceipts.ListAsync(companyId, state, deviceId, from, to, take, ct);
+
+    [HttpGet("needs-correction")]
+    [HasPermission(PosModule.Sales, PermissionAction.View)]
+    public Task<IReadOnlyList<EReceiptDto>> NeedingCorrection(Guid companyId, CancellationToken ct) => eReceipts.NeedingCorrectionAsync(companyId, ct);
+
+    [HttpGet("{id:guid}")]
+    [HasPermission(PosModule.Sales, PermissionAction.View)]
+    public Task<EReceiptDto> Get(Guid id, CancellationToken ct) => eReceipts.GetAsync(id, ct);
 }
 
 /// <summary>The post-sync negative-stock report (SPEC §3).</summary>

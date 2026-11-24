@@ -32,6 +32,7 @@ public sealed class PosDbContext(DbContextOptions<PosDbContext> options, TenantD
     public DbSet<PosPin> Pins => Set<PosPin>();
     public DbSet<SyncRecord> SyncRecords => Set<SyncRecord>();
     public DbSet<NegativeStockEvent> NegativeStockEvents => Set<NegativeStockEvent>();
+    public DbSet<EReceipt> EReceipts => Set<EReceipt>();
 
     protected override void ConfigureModel(ModelBuilder b)
     {
@@ -76,6 +77,37 @@ public sealed class PosDbContext(DbContextOptions<PosDbContext> options, TenantD
             e.Property(x => x.KeyHash).HasMaxLength(100);
             e.Property(x => x.AuthoritySerial).HasMaxLength(100);
             e.Property(x => x.RevokeReason).HasMaxLength(500);
+            // D11: one ETA POS per device, a serial never changed or reused (revoked devices keep theirs).
+            e.Property(x => x.EtaSerial).HasMaxLength(100);
+            e.HasIndex(x => x.EtaSerial).IsUnique();
+            e.Property(x => x.EtaModel).HasMaxLength(100);
+            e.Property(x => x.EtaOsVersion).HasMaxLength(100);
+        });
+
+        b.Entity<EReceipt>(e =>
+        {
+            e.ToTable("EReceipts");
+            e.Property(x => x.SalesDocumentType).HasMaxLength(40);
+            e.Property(x => x.PosSerial).HasMaxLength(100);
+            e.Property(x => x.ReceiptNumber).HasMaxLength(60);
+            e.Property(x => x.Uuid).HasMaxLength(64);
+            e.Property(x => x.PreviousUuid).HasMaxLength(64);
+            e.Property(x => x.ReferenceUuid).HasMaxLength(64);
+            e.Property(x => x.ReferenceOldUuid).HasMaxLength(64);
+            e.Property(x => x.Issues).HasMaxLength(2000);
+            e.Property(x => x.QrPayload).HasMaxLength(500);
+            e.Property(x => x.TotalAmount).HasPrecision(19, 5);
+            e.Property(x => x.SubmissionUuid).HasMaxLength(60);
+            e.Property(x => x.LongId).HasMaxLength(100);
+            e.Property(x => x.StatusMessage).HasMaxLength(2000);
+            e.Ignore(x => x.IssueCodes);
+            // The chain is read by device and sequence; UUIDs are looked up (a return's sale, a receipt's predecessor) but never unique by index:
+            // a device that forks its chain or repeats a UUID is flagged, not failed.
+            e.HasIndex(x => new { x.DeviceId, x.ChainSequence });
+            e.HasIndex(x => new { x.DeviceId, x.Uuid });
+            e.HasIndex(x => x.ReceiptId);
+            e.HasIndex(x => new { x.CompanyId, x.State, x.DateTimeIssued });
+            e.HasIndex(x => x.CorrectionOfId).HasFilter("[CorrectionOfId] IS NOT NULL");
         });
 
         b.Entity<Shift>(e =>

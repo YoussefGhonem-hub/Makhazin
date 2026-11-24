@@ -55,6 +55,13 @@ public sealed class PosModule : IModule
         services.AddScoped<PosAlertsJob>();
         services.AddSingleton<IStartupTask, PosJobsTask>();
 
+        // D11 (ADR 0015 §14): Egyptian e-receipts issued offline — checked and stored with their sale or return, read by P44, alerted on.
+        services.AddScoped<EReceiptProcessor>();
+        services.AddScoped<EReceiptService>();
+        services.AddScoped<IPosEReceipts>(sp => sp.GetRequiredService<EReceiptService>());
+        services.AddScoped<EReceiptAlerts>();
+        services.AddScoped<EReceiptAlertsJob>();
+
         const string m = Key;
         // The card-clearing account a terminal's card tender lands on (the template's 120291 in both charts).
         services.AddPostingPurposes(new PostingPurposeDefinition(P.CardClearing, m, "الخزينة والبنوك", "Treasury", "مدفوعات البطاقات تحت التسوية", "Card payments clearing"));
@@ -73,7 +80,13 @@ public sealed class PosModule : IModule
         services.AddAlerts(
             new AlertDefinition(PosAlerts.ShiftOpenTooLong, m, "وردية مفتوحة لمدة طويلة", "A shift has been open too long", [NotificationChannel.InApp, NotificationChannel.Email]),
             new AlertDefinition(PosAlerts.LargeVariance, m, "فرق كبير في جرد الوردية", "A large cash variance at a shift close", [NotificationChannel.InApp, NotificationChannel.Email]),
-            new AlertDefinition(PosAlerts.SyncFailed, m, "تعذّر ترحيل عملية من نقطة بيع", "A till's item could not be posted", [NotificationChannel.InApp]));
+            new AlertDefinition(PosAlerts.SyncFailed, m, "تعذّر ترحيل عملية من نقطة بيع", "A till's item could not be posted", [NotificationChannel.InApp]),
+            new AlertDefinition(EReceiptAlerts.Deadline, m, "إيصالات إلكترونية لم تُرسل وتقترب من مهلة الـ 24 ساعة", "Unsynced e-receipts near their 24-hour deadline",
+                [NotificationChannel.InApp, NotificationChannel.Email]),
+            new AlertDefinition(EReceiptAlerts.Late, m, "إيصالات إلكترونية وصلت بعد المهلة (تحتاج طلب تقديم متأخر)", "E-receipts arrived late (a late submission request is needed)",
+                [NotificationChannel.InApp, NotificationChannel.Email]),
+            new AlertDefinition(EReceiptAlerts.CorrectionDue, m, "إيصالات إلكترونية تحتاج تصحيحًا قبل مهلة الـ 96 ساعة", "E-receipts to correct before their 96-hour limit",
+                [NotificationChannel.InApp, NotificationChannel.Email]));
 
         RegisterAccess(services);
     }
@@ -125,7 +138,10 @@ public sealed class PosModule : IModule
         }
     }
 
-    /// <summary>Hourly: the "shift left open" alert in every tenant (when the host runs Hangfire).</summary>
+    /// <summary>
+    /// Hourly: the "shift left open" alert; every 15 minutes: the e-receipt deadline, late-arrival and correction alerts (D11) — in every tenant,
+    /// when the host runs Hangfire.
+    /// </summary>
     private sealed class PosJobsTask(IConfiguration configuration) : IStartupTask
     {
         public int Order => 280;
@@ -135,6 +151,7 @@ public sealed class PosModule : IModule
             if (configuration.GetValue("Jobs:Enabled", true) && services.GetService<IRecurringJobManager>() is { } jobs)
             {
                 jobs.AddOrUpdate<PosAlertsJob>("pos:alerts", j => j.RunAsync(CancellationToken.None), Cron.Hourly(15));
+                jobs.AddOrUpdate<EReceiptAlertsJob>("pos:eReceipts", j => j.RunAsync(CancellationToken.None), "*/15 * * * *");
             }
 
             return Task.CompletedTask;
