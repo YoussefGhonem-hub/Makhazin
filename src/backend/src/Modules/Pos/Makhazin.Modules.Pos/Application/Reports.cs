@@ -36,7 +36,15 @@ public sealed record ReceiptDto(Guid Id, PosReceiptKind Kind, string Number, str
     Guid? OriginalReceiptId, Guid? CreditNoteId, string? CreditNoteNumber, DateOnly Date, DateTimeOffset MadeAt, DateTimeOffset SyncedAt, bool Offline, string CurrencyCode,
     decimal Gross, decimal Discount, decimal ManualDiscount, decimal Net, decimal Tax, decimal Total, decimal Tendered, decimal Change, decimal Paid, decimal? DeviceTotal,
     bool JournalDeferred, EInvoiceStatus EInvoiceStatus, IReadOnlyList<string> Flags, Guid? OverrideBy, string? OverrideKind, bool OverrideVerified, int VoidedLines,
-    decimal VoidedAmount, string? Reason, IReadOnlyList<ReceiptLineDto> Lines, IReadOnlyList<ReceiptPaymentDto> Payments, IReadOnlyList<ReceiptTaxDto> Taxes);
+    decimal VoidedAmount, string? Reason, IReadOnlyList<ReceiptLineDto> Lines, IReadOnlyList<ReceiptPaymentDto> Payments, IReadOnlyList<ReceiptTaxDto> Taxes,
+    EReceiptDto? EReceipt = null);
+
+/// <summary>
+/// The Egyptian e-receipt fields of the 80 mm receipt (D11), from what the device printed (its stored JSON): the UUID and its QR, the POS serial,
+/// the receipt number and UTC time, the seller's RIN, branch code, activity code and address, the buyer's id and name (from the threshold up).
+/// </summary>
+public sealed record EReceiptPrintDto(string? Uuid, string? Qr, string PosSerial, string ReceiptNumber, DateTimeOffset DateTimeIssued, string? Rin, string? CompanyTradeName,
+    string? BranchCode, string? ActivityCode, string? Address, string? BuyerId, string? BuyerName, string? PaymentMethod, EReceiptState State, string? ReferenceUuid);
 
 public sealed record ReceiptPrintLine(string NameAr, string NameEn, string? UnitCode, decimal Quantity, decimal UnitPrice, decimal Discount, decimal Total, decimal? Weight,
     bool IsFree);
@@ -52,7 +60,8 @@ public sealed record ReceiptPrintModelDto(string TitleAr, string TitleEn, PosRec
     string CurrencyCode, SnapshotSeller? Seller, string TerminalCode, string CashierName, string? CustomerName, string? CustomerMobile, string? BuyerTaxNumber,
     string? OriginalNumber, string? CreditNoteNumber, IReadOnlyList<ReceiptPrintLine> Lines, decimal Gross, decimal Discount, decimal Net, decimal Tax, decimal Total,
     IReadOnlyList<ReceiptTaxDto> Taxes, IReadOnlyList<ReceiptPrintTender> Tenders, decimal Tendered, decimal Change, string? HeaderAr, string? HeaderEn,
-    string? FooterAr, string? FooterEn, string? ZatcaQr, EInvoiceStatus EInvoiceStatus, string? AuthorityId, string? AuthorityQr, IReadOnlyList<string> Flags);
+    string? FooterAr, string? FooterEn, string? ZatcaQr, EInvoiceStatus EInvoiceStatus, string? AuthorityId, string? AuthorityQr, IReadOnlyList<string> Flags,
+    EReceiptPrintDto? EReceipt = null);
 
 public sealed record NegativeStockRow(Guid ItemId, string ItemCode, string ItemNameAr, string ItemNameEn, Guid WarehouseId, Guid TerminalId, string? TerminalCode,
     Guid DeviceId, string? DeviceCode, Guid ShiftId, string? ShiftNumber, Guid ReceiptId, string ReceiptNumber, DateOnly Date, DateTimeOffset MadeAt, DateTimeOffset SyncedAt,
@@ -231,6 +240,7 @@ public sealed class PosReports(
         var returned = await db.ReceiptLines.AsNoTracking().Where(l => l.OriginalLineId != null && lineIds.Contains(l.OriginalLineId.Value))
             .GroupBy(l => l.OriginalLineId!.Value).Select(g => new { g.Key, Quantity = g.Sum(l => l.Quantity) }).ToDictionaryAsync(g => g.Key, g => g.Quantity, ct);
         var shiftNumber = await db.Shifts.AsNoTracking().Where(s => s.Id == r.ShiftId).Select(s => s.Number).FirstOrDefaultAsync(ct);
+        var eReceipt = await EReceiptAsync(r.Id, ct);
         return new ReceiptDto(r.Id, r.Kind, r.Number, r.DeviceNumber, r.ShiftId, shiftNumber, r.DeviceId, r.TerminalId, r.CompanyId, r.BranchId, r.WarehouseId, r.CashierId,
             r.CustomerId, r.CustomerMobile, r.BuyerName, r.BuyerTaxNumber, r.OriginalReceiptId, r.CreditNoteId, r.CreditNoteNumber, r.Date, r.MadeAt, r.CreatedAt, r.Offline,
             r.CurrencyCode, r.Gross, r.Discount, r.ManualDiscount, r.Net, r.Tax, r.Total, r.Tendered, r.Change, r.Paid, r.DeviceTotal, r.JournalDeferred, r.EInvoiceStatus,
@@ -240,7 +250,37 @@ public sealed class PosReports(
                 l.ListPrice, l.RuleDiscountPercent, l.RuleDiscountAmount, l.ManualDiscountPercent, l.DiscountAmount, l.Net, l.Tax, l.Total, l.IsFree, l.Barcode,
                 l.ScaleWeight, l.OriginalLineId, l.PriceChanged, returned.GetValueOrDefault(l.Id))).ToList(),
             r.Payments.OrderBy(p => p.LineNo).Select(p => new ReceiptPaymentDto(p.MethodKey, p.Kind, p.TreasuryAccountId, p.Tendered, p.Amount, p.Reference)).ToList(),
-            r.Taxes.OrderBy(t => t.Code).Select(t => new ReceiptTaxDto(t.TaxCodeId, t.Code, t.Rate, t.BaseAmount, t.TaxAmount)).ToList());
+            r.Taxes.OrderBy(t => t.Code).Select(t => new ReceiptTaxDto(t.TaxCodeId, t.Code, t.Rate, t.BaseAmount, t.TaxAmount)).ToList(),
+            eReceipt is null ? null : EReceiptService.ToDto(eReceipt, includeJson: false));
+    }
+
+    /// <summary>The e-receipt the receipt printed (D11): its own, never a correction issued later.</summary>
+    private Task<EReceipt?> EReceiptAsync(Guid receiptId, CancellationToken ct) =>
+        db.EReceipts.AsNoTracking().Where(e => e.ReceiptId == receiptId && e.CorrectionOfId == null).FirstOrDefaultAsync(ct);
+
+    /// <summary>The printed e-receipt fields from the stored JSON (what the device printed), or null for another kind of receipt.</summary>
+    private static EReceiptPrintDto? EReceiptPrint(EReceipt? e)
+    {
+        if (e is null)
+        {
+            return null;
+        }
+
+        EtaReceipt? json = null;
+        try
+        {
+            json = e.RawJson is null ? null : EtaReceiptJson.Read(e.RawJson);
+        }
+        catch (ApiException)
+        {
+            // An e-receipt that is not readable prints what the server knows of it.
+        }
+
+        var a = json?.Seller?.BranchAddress;
+        var address = a is null ? null : PosText.Join(a.Street, a.BuildingNumber, a.RegionCity, a.Governate);
+        return new EReceiptPrintDto(e.Uuid, e.QrPayload, e.PosSerial, e.ReceiptNumber, e.DateTimeIssued, json?.Seller?.Rin, json?.Seller?.CompanyTradeName,
+            json?.Seller?.BranchCode, json?.Seller?.ActivityCode, string.IsNullOrEmpty(address) ? null : address, json?.Buyer?.Id, json?.Buyer?.Name, json?.PaymentMethod,
+            e.State, e.ReferenceUuid);
     }
 
     public async Task<ReceiptPrintModelDto> ReceiptPrintModelAsync(Guid id, CancellationToken ct)
@@ -272,9 +312,16 @@ public sealed class PosReports(
         }
 
         string? authorityId = null, authorityQr = null;
-        if (r.EInvoiceStatus is EInvoiceStatus.Submitted or EInvoiceStatus.Accepted
-            && await einvoices.FindAsync(r.Kind == PosReceiptKind.Sale ? SalesDocumentTypes.PosSale : SalesDocumentTypes.CreditNote, r.Kind == PosReceiptKind.Sale ? r.Id : r.CreditNoteId ?? r.Id, ct)
-                is { } document)
+        var eReceipt = await EReceiptAsync(r.Id, ct);
+        if (eReceipt is not null)
+        {
+            // D11: the UUID and the QR the device printed (a reprint shows the same).
+            authorityId = eReceipt.Uuid;
+            authorityQr = eReceipt.QrPayload;
+        }
+        else if (r.EInvoiceStatus is EInvoiceStatus.Submitted or EInvoiceStatus.Accepted
+                 && await einvoices.FindAsync(r.Kind == PosReceiptKind.Sale ? SalesDocumentTypes.PosSale : SalesDocumentTypes.CreditNote,
+                     r.Kind == PosReceiptKind.Sale ? r.Id : r.CreditNoteId ?? r.Id, ct) is { } document)
         {
             authorityId = document.AuthorityId;
             authorityQr = document.QrPayload;
@@ -294,7 +341,8 @@ public sealed class PosReports(
                 var method = terminal.PaymentMethods.FirstOrDefault(m => m.Key == p.MethodKey);
                 return new ReceiptPrintTender(p.MethodKey, method?.NameAr ?? p.MethodKey, method?.NameEn ?? p.MethodKey, p.Tendered, p.Amount);
             }).ToList(),
-            r.Tendered, r.Change, s.ReceiptHeaderAr, s.ReceiptHeaderEn, s.ReceiptFooterAr, s.ReceiptFooterEn, zatca, r.EInvoiceStatus, authorityId, authorityQr, r.FlagList);
+            r.Tendered, r.Change, s.ReceiptHeaderAr, s.ReceiptHeaderEn, s.ReceiptFooterAr, s.ReceiptFooterEn, zatca, r.EInvoiceStatus, authorityId, authorityQr, r.FlagList,
+            EReceiptPrint(eReceipt));
     }
 
     /// <summary>The receipt as an 80 mm PDF (a reprint), with the ZATCA QR image in Saudi Arabia.</summary>
@@ -318,6 +366,29 @@ public sealed class PosReports(
         if (m.OriginalNumber is not null)
         {
             header.Add(new PrintField("original", "الإيصال الأصلي", "Original receipt", m.OriginalNumber));
+        }
+
+        if (m.EReceipt is { } e)
+        {
+            // The ETA's e-receipt (D11): the mandatory fields as the device printed them, the UUID, and the QR image below.
+            header.Add(new PrintField("eta.rin", "رقم التسجيل الضريبي", "Tax registration (RIN)", e.Rin));
+            header.Add(new PrintField("eta.address", "العنوان", "Address", e.Address));
+            header.Add(new PrintField("eta.branchCode", "كود الفرع", "Branch code", e.BranchCode));
+            header.Add(new PrintField("eta.activityCode", "كود النشاط", "Activity code", e.ActivityCode));
+            header.Add(new PrintField("eta.posSerial", "مسلسل نقطة البيع", "POS serial", e.PosSerial));
+            header.Add(new PrintField("eta.receiptNumber", "رقم الإيصال", "Receipt number", e.ReceiptNumber));
+            header.Add(new PrintField("eta.issued", "وقت الإصدار (UTC)", "Issued (UTC)", EtaReceiptJson.Time(e.DateTimeIssued)));
+            if (e.BuyerId is not null || e.BuyerName is not null)
+            {
+                header.Add(new PrintField("eta.buyer", "المشتري", "Buyer", PosText.Join(e.BuyerName, e.BuyerId)));
+            }
+
+            if (e.ReferenceUuid is not null)
+            {
+                header.Add(new PrintField("eta.referenceUuid", "رقم الإيصال الأصلي (UUID)", "Original receipt UUID", e.ReferenceUuid));
+            }
+
+            header.Add(new PrintField("eta.uuid", "الرقم الإلكتروني (UUID)", "E-receipt UUID", e.Uuid));
         }
 
         var totals = new List<PrintField>

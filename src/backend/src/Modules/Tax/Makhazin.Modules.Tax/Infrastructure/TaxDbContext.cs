@@ -31,9 +31,22 @@ public sealed class TaxDbContext : TenantDbContext
     public DbSet<PartnerTaxProfile> PartnerProfiles => Set<PartnerTaxProfile>();
     public DbSet<UnitCodeMapping> UnitCodes => Set<UnitCodeMapping>();
     public DbSet<TaxEntry> Entries => Set<TaxEntry>();
+    public DbSet<EtaReceiptSettings> EReceiptSettings => Set<EtaReceiptSettings>();
 
     protected override void ConfigureModel(ModelBuilder b)
     {
+        b.Entity<EtaReceiptSettings>(e =>
+        {
+            e.ToTable("EReceiptSettings", t => t.IsTemporal());
+            e.HasIndex(x => x.CompanyId).IsUnique();
+            e.Property(x => x.PortalUrl).HasMaxLength(200);
+            e.Property(x => x.Rin).HasMaxLength(30);
+            e.Property(x => x.ActivityCode).HasMaxLength(10);
+            e.Property(x => x.ClientIdProtected).HasMaxLength(2000);
+            e.Property(x => x.ClientSecretProtected).HasMaxLength(4000);
+            e.Property(x => x.ClientIdHint).HasMaxLength(20);
+        });
+
         b.Entity<TaxCode>(e =>
         {
             e.ToTable("Codes", t => t.IsTemporal());

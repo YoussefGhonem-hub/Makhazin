@@ -138,6 +138,52 @@ public sealed class TaxSettings : Entity, IHasTimestamps, IHasRowVersion
 }
 
 /// <summary>
+/// A company's ETA e-receipt settings (D11, ADR 0015 §14): on from a date, the taxpayer's RIN and activity code (a branch's own activity code
+/// wins; its ETA branch code and address are the branch's, P1), the environment and the portal of the QR code, the buyer-id threshold of receipt
+/// v1.2 (150,000 EGP in the ETA's example), and the ERP-channel client id and secret P44 exchanges for a token, encrypted with ASP.NET Data
+/// Protection (never returned, masked in the audit). Egyptian companies only.
+/// </summary>
+public sealed class EtaReceiptSettings : Entity, IHasTimestamps, IHasRowVersion
+{
+    public Guid CompanyId { get; set; }
+    public bool Enabled { get; set; }
+
+    /// <summary>Receipts dated from this day are e-receipts; null: from the day it is enabled.</summary>
+    public DateOnly? EnabledFrom { get; set; }
+
+    public EtaEnvironment Environment { get; set; } = EtaEnvironment.Production;
+
+    /// <summary>The portal base URL of the QR code; null: the environment's (<see cref="EtaReceiptQr.Portal"/>).</summary>
+    public string? PortalUrl { get; set; }
+
+    /// <summary>The taxpayer's registration number; null: the branch's registration, else the company's tax number.</summary>
+    public string? Rin { get; set; }
+
+    /// <summary>The activity code of branches without their own.</summary>
+    public string? ActivityCode { get; set; }
+
+    public decimal BuyerIdThreshold { get; set; } = 150_000m;
+
+    [AuditMask]
+    public string? ClientIdProtected { get; set; }
+
+    [AuditMask]
+    public string? ClientSecretProtected { get; set; }
+
+    /// <summary>The client id's first and last characters, for the settings screen.</summary>
+    public string? ClientIdHint { get; set; }
+
+    public DateTimeOffset? CredentialsUpdatedAt { get; set; }
+    public Guid? CredentialsUpdatedBy { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid? CreatedBy { get; set; }
+    public DateTimeOffset? UpdatedAt { get; set; }
+    public Guid? UpdatedBy { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
+/// <summary>
 /// A partner's tax profile (ADR 0009 §2): the treatment or code that replaces the items' taxes on its sales or purchases, and the
 /// withholding that applies. It lives in the Tax module, keyed by the partner, because it points at tax codes; the partner's
 /// identity for e-invoicing (type B/P/F, tax number, national ID, address) stays on the partner (P6).

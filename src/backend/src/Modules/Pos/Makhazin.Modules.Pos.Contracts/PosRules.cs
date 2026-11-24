@@ -229,6 +229,9 @@ public static class SyncConflicts
         PosErrorCodes.OverrideInvalid, PosErrorCodes.TenderInvalid, PosErrorCodes.TerminalInactive,
         "PERMISSION_DENIED", "INV_NEGATIVE_STOCK", "SA_CREDIT_LIMIT_EXCEEDED", "SA_ITEM_BLOCKED", "SA_CUSTOMER_INACTIVE", "SA_WALK_IN_MUST_PAY",
         "SA_PAYMENTS_EXCEED_TOTAL",
+        // D11: an e-receipt the server cannot take as it is. Online the till builds it again; offline the sale posts, flagged, NeedsCorrection.
+        PosErrorCodes.EReceiptRequired, PosErrorCodes.EReceiptInvalid, PosErrorCodes.EReceiptUuidMismatch, PosErrorCodes.EReceiptChainBroken,
+        PosErrorCodes.EReceiptTotalsMismatch,
     };
 
     public static PosItemStatus Classify(string code, bool offline) =>

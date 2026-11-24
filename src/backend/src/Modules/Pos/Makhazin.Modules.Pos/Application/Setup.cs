@@ -28,7 +28,8 @@ public sealed record PaymentMethodDto(string Key, PosPaymentKind Kind, string Na
 
 public sealed record DeviceDto(Guid Id, Guid TerminalId, string Code, string Name, int Sequence, DateTimeOffset RegisteredAt, Guid? RegisteredBy, DateTimeOffset? RevokedAt,
     string? RevokeReason, DateTimeOffset? AcceptUntil, DateTimeOffset? LastSeenAt, DateTimeOffset? LastSyncAt, long LastReceiptSeq, long LastShiftSeq, long LastCashSeq,
-    Guid? TrustedDeviceId, string? AuthoritySerial, bool HasOpenShift);
+    Guid? TrustedDeviceId, string? AuthoritySerial, bool HasOpenShift, string EtaSerial, string? EtaModel, string? EtaOsVersion, EtaPosState EtaState,
+    DateTimeOffset? EtaActivatedAt, DateTimeOffset? HeartbeatAt, int PendingReceipts, DateTimeOffset? OldestPendingIssuedAt);
 
 public sealed record TerminalDto(Guid Id, string Code, string NameAr, string NameEn, Guid CompanyId, Guid BranchId, Guid WarehouseId, Guid CashBoxId,
     bool RequiresTrustedDevice, bool OneShiftAtATime, bool IsActive, string? Notes, IReadOnlyList<PaymentMethodDto> PaymentMethods, IReadOnlyList<DeviceDto> Devices,
@@ -190,7 +191,8 @@ public sealed class PosSetupService(
     public static PaymentMethodDto ToDto(TerminalPaymentMethod p) => new(p.Key, p.Kind, p.NameAr, p.NameEn, p.TreasuryAccountId, p.SortOrder, p.IsActive);
 
     public static DeviceDto ToDto(Device d, bool hasOpenShift) => new(d.Id, d.TerminalId, d.Code, d.Name, d.Sequence, d.RegisteredAt, d.RegisteredBy, d.RevokedAt,
-        d.RevokeReason, d.AcceptUntil, d.LastSeenAt, d.LastSyncAt, d.LastReceiptSeq, d.LastShiftSeq, d.LastCashSeq, d.TrustedDeviceId, d.AuthoritySerial, hasOpenShift);
+        d.RevokeReason, d.AcceptUntil, d.LastSeenAt, d.LastSyncAt, d.LastReceiptSeq, d.LastShiftSeq, d.LastCashSeq, d.TrustedDeviceId, d.AuthoritySerial, hasOpenShift, d.EtaSerial,
+        d.EtaModel, d.EtaOsVersion, d.EtaState, d.EtaActivatedAt, d.HeartbeatAt, d.PendingReceipts, d.OldestPendingIssuedAt);
 
     public async Task ApplyReasonAsync(CashReason reason, SaveCashReasonRequest r, CancellationToken ct)
     {

@@ -83,12 +83,13 @@ internal sealed class PosFx
 
     public Task<T> ScopeAsync<T>(Func<IServiceProvider, Task<T>> work) => Sa.ScopeAsync(work);
 
-    /// <summary>An item sold by the default tax-inclusive price list, with opening stock at a cost.</summary>
-    public async Task<Guid> ItemAsync(string code, decimal price, decimal stock = 1_000m, decimal cost = 5m, string unit = "PCS", string? scaleCode = null)
+    /// <summary>An item sold by the default tax-inclusive price list, with opening stock at a cost (and its EGS code for e-receipts).</summary>
+    public async Task<Guid> ItemAsync(string code, decimal price, decimal stock = 1_000m, decimal cost = 5m, string unit = "PCS", string? scaleCode = null, string? egs = null)
     {
         var id = Sa.Id(await Owner.PostJson("/api/inventory/items", new
         {
             code, nameAr = "صنف " + code, nameEn = "Item " + code, baseUnitId = Sa.Inv.Units[unit], isWeighed = scaleCode is not null, scaleCode,
+            taxCodeType = egs is null ? null : "EGS", taxItemCode = egs,
         }).OkJson());
         if (stock > 0)
         {
@@ -161,6 +162,25 @@ internal sealed class PosFx
         return http;
     }
 
+    /// <summary>
+    /// D11: the branch's ETA seller data (RIN, activity and branch codes, address) and the company's e-receipt settings on from 2026-11-01 in the
+    /// ETA's pre-production environment.
+    /// </summary>
+    public async Task EnableEReceiptsAsync(decimal threshold = 150_000m)
+    {
+        var current = await Owner.GetAsync($"/api/branches/{BranchId}").OkJson();
+        await Owner.PutJson($"/api/branches/{BranchId}", new
+        {
+            companyId = current.GetProperty("companyId").GetGuid(), code = current.GetProperty("code").GetString(), nameAr = current.GetProperty("nameAr").GetString(),
+            nameEn = current.GetProperty("nameEn").GetString(), isActive = true, rowVersion = current.GetProperty("rowVersion").GetString(), taxRegistrationNumber = "123456789",
+            activityCode = "4711", taxBranchCode = "0", address = "عباس العقاد", buildingNumber = "12", city = "مدينة نصر", region = "القاهرة", postalCode = "11371",
+        }).OkJson();
+        await Owner.PutJson($"/api/tax/e-receipts/settings?companyId={CompanyId}", new
+        {
+            enabled = true, enabledFrom = "2026-11-01", environment = "PreProduction", buyerIdThreshold = threshold,
+        }).OkJson();
+    }
+
     public Task AssertBalancesAsync(string asOf, params (string Code, decimal Expected)[] balances) => Sa.AssertBalancesAsync(asOf, balances);
 
     public async Task<decimal> TillBalanceAsync(string asOf = "2026-12-31") => await Sa.Tr.Gl.BalanceAsync("120110", asOf);
@@ -188,7 +208,20 @@ internal sealed class Till(PosFx fx, HttpClient http, Guid deviceId, string code
     public DateOnly Today { get; set; } = new(2026, 11, 20);
     public DateTimeOffset Clock { get; set; } = new(2026, 11, 20, 8, 0, 0, TimeSpan.FromHours(2));
 
+    /// <summary>D11: the till's corrected clock for <c>dateTimeIssued</c> (the deadlines run on the server's real time), and its chain head.</summary>
+    public DateTimeOffset EtaClock { get; set; } = DateTimeOffset.UtcNow.AddHours(-2);
+
+    public string PreviousUuid { get; set; } = "";
+
+    /// <summary>The e-receipts the till issued, by receipt id: what a return names, and what the tests compare with the server's copy.</summary>
+    public Dictionary<Guid, IssuedEReceipt> Issued { get; } = [];
+
     private DateTimeOffset Tick() => Clock = Clock.AddMinutes(3);
+
+    /// <summary>A till that restarted (a reinstall) carries on with the open shift its bootstrap gave.</summary>
+    public void Resume(SnapshotShift shift) => ShiftId = shift.Id;
+
+    private DateTimeOffset EtaTick() => EtaClock = EtaClock.AddMinutes(1);
 
     public async Task<PosSnapshotDto> BootstrapAsync()
     {
@@ -198,6 +231,13 @@ internal sealed class Till(PosFx fx, HttpClient http, Guid deviceId, string code
         _receipt = Math.Max(_receipt, Snapshot.Numbers.NextReceipt - 1);
         _shift = Math.Max(_shift, Snapshot.Numbers.NextShift - 1);
         _cash = Math.Max(_cash, Snapshot.Numbers.NextCashMovement - 1);
+
+        // A till that lost its chain (a reinstall) continues from the server's head.
+        if (PreviousUuid.Length == 0 && Snapshot.ChainHead is { } head)
+        {
+            PreviousUuid = head.Uuid;
+        }
+
         return Snapshot;
     }
 
@@ -210,11 +250,18 @@ internal sealed class Till(PosFx fx, HttpClient http, Guid deviceId, string code
             ShiftOpen: new ShiftOpenItem(DeviceNumbering.Format(Code, PosNumberKind.Shift, ++_shift), openingFloat, cashier));
     }
 
-    /// <summary>A sale priced offline: the list price and rule discounts from the snapshot, the manual discount given, the tax engine's payable.</summary>
+    /// <summary>
+    /// A sale priced offline: the list price and rule discounts from the snapshot, the manual discount given, the tax engine's payable. When the company
+    /// issues e-receipts (D11) the till builds the ETA receipt from the same calculation, chains it to its last one and hashes it; <paramref name="eta"/>
+    /// changes the receipt before it is hashed, <paramref name="sent"/> what is sent after (a tampered copy), <paramref name="etaPriceDelta"/> builds
+    /// it from other prices than the sale's (a stale snapshot), <paramref name="eReceipt"/> false sends none.
+    /// </summary>
     public (SyncItem Item, decimal Total) Sale(IReadOnlyList<(Guid Item, decimal Quantity)> lines, Func<decimal, IReadOnlyList<TenderItem>>? tenders = null, bool offline = true,
-        decimal? discount = null, OverrideItem? approval = null, Guid? customerId = null, string? mobile = null, Func<int, SaleLineItem, SaleLineItem>? edit = null)
+        decimal? discount = null, OverrideItem? approval = null, Guid? customerId = null, string? mobile = null, Func<int, SaleLineItem, SaleLineItem>? edit = null,
+        Func<EtaReceipt, EtaReceipt>? eta = null, Func<EReceiptItem, EReceiptItem>? sent = null, decimal etaPriceDelta = 0, bool eReceipt = true)
     {
-        var (items, total) = Price(lines, discount);
+        var (items, result) = PriceResult(lines, discount);
+        var total = result.Payable;
         if (edit is not null)
         {
             items = items.Select((l, i) => edit(i, l)).ToList();
@@ -222,12 +269,56 @@ internal sealed class Till(PosFx fx, HttpClient http, Guid deviceId, string code
 
         var id = Guid.NewGuid();
         Receipts.Add(id);
-        var sale = new SaleItem(ShiftId, DeviceNumbering.Format(Code, PosNumberKind.Receipt, ++_receipt), Today, items, tenders?.Invoke(total) ?? [new TenderItem("cash", total)],
-            total, Override: approval, CustomerId: customerId, CustomerMobile: mobile);
+        var number = DeviceNumbering.Format(Code, PosNumberKind.Receipt, ++_receipt);
+        EReceiptItem? receipt = null;
+        if (eReceipt && Snapshot.EReceipt is { } config)
+        {
+            var taxes = etaPriceDelta == 0 ? result : PriceResult(lines, discount, etaPriceDelta).Result;
+            receipt = Build(config, number, EtaReceiptTypes.Sale, taxes, lines.Select(l => l.Item).ToList(), null, null, eta, out var issued);
+            Issued[id] = new IssuedEReceipt(receipt, issued, lines.Select((l, i) => new IssuedLine(l.Item, l.Quantity, result.Lines[i].PostingNet,
+                result.Lines[i].Taxes.Select(t => new TaxCalculationTax(t.Code, t.Rate)).ToList())).ToList());
+            receipt = sent?.Invoke(receipt) ?? receipt;
+        }
+
+        var sale = new SaleItem(ShiftId, number, Today, items, tenders?.Invoke(total) ?? [new TenderItem("cash", total)], total, Override: approval, CustomerId: customerId,
+            CustomerMobile: mobile, EReceipt: receipt);
         return (new SyncItem(PosSyncKind.Sale, id, Tick(), ++_sequence, offline, Sale: sale), total);
     }
 
+    /// <summary>The ETA receipt as the PWA builds it (ADR 0015 §14.2): the seller from the snapshot, the lines from the tax calculation, sealed.</summary>
+    private EReceiptItem Build(SnapshotEReceipt config, string number, string type, TaxDocumentResult taxes, IReadOnlyList<Guid> items, string? referenceUuid,
+        string? salesIssued, Func<EtaReceipt, EtaReceipt>? edit, out string issued)
+    {
+        issued = EtaReceiptJson.Time(EtaTick());
+        var identities = items.Select(itemId =>
+        {
+            var item = Snapshot.Catalog.Changed.Single(i => i.Id == itemId);
+            var unit = Snapshot.Catalog.Units.Single(u => u.Id == (item.SalesUnitId ?? item.BaseUnitId));
+            return new EtaReceiptLineIdentity(item.Code, item.NameAr, item.TaxCode?.Type.ToString() ?? "EGS", item.TaxCode?.Code ?? "",
+                config.UnitTypes.GetValueOrDefault(unit.Code) ?? unit.Code);
+        }).ToList();
+        var receipt = EtaReceiptBuilder.Build(
+            new EtaReceiptHeader
+            {
+                DateTimeIssued = issued, ReceiptNumber = number, Uuid = "", PreviousUuid = PreviousUuid, ReferenceUuid = referenceUuid, SalesIssuedDateTime = salesIssued,
+                Currency = config.CurrencyCode,
+            },
+            new EtaReceiptDocumentType { ReceiptType = type, TypeVersion = config.TypeVersion }, config.Seller, new EtaReceiptBuyer { Type = EtaReceiptTypes.BuyerPerson },
+            identities, taxes, config.PaymentMethods["Cash"]);
+        receipt = edit?.Invoke(receipt) ?? receipt;
+        var sealedReceipt = EtaReceiptUuid.Seal(receipt);
+        PreviousUuid = sealedReceipt.Uuid;
+        return new EReceiptItem(sealedReceipt.Json, sealedReceipt.Uuid, EtaReceiptQr.FromJson(config.PortalUrl, sealedReceipt.Json));
+    }
+
     public (IReadOnlyList<SaleLineItem> Lines, decimal Total) Price(IReadOnlyList<(Guid Item, decimal Quantity)> lines, decimal? manual = null)
+    {
+        var (items, result) = PriceResult(lines, manual);
+        return (items, result.Payable);
+    }
+
+    public (IReadOnlyList<SaleLineItem> Lines, TaxDocumentResult Result) PriceResult(IReadOnlyList<(Guid Item, decimal Quantity)> lines, decimal? manual = null,
+        decimal priceDelta = 0)
     {
         var pricing = Snapshot.Pricing!;
         var taxes = Snapshot.Taxes!;
@@ -245,23 +336,52 @@ internal sealed class Till(PosFx fx, HttpClient http, Guid deviceId, string code
             var rules = r.Discount.Percent != 0 || r.Discount.AmountPerUnit != 0;
             calc.Add(new TaxCalculationLine
             {
-                Key = calc.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), Quantity = quantity, UnitPrice = price, DiscountPercent = rules ? null : manual,
-                DiscountAmount = rules ? SalesLineMath.LineDiscount(quantity, price, r.Discount.Percent, r.Discount.AmountPerUnit, manual ?? 0) : null,
+                Key = calc.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), Quantity = quantity, UnitPrice = price + priceDelta,
+                DiscountPercent = rules ? null : manual,
+                DiscountAmount = rules ? SalesLineMath.LineDiscount(quantity, price + priceDelta, r.Discount.Percent, r.Discount.AmountPerUnit, manual ?? 0) : null,
                 Taxes = taxes.Rates.Where(t => t.Code.Id is { } c && codes.Contains(c)).ToList(),
             });
         }
 
-        var result = TaxCalculator.Calculate(new TaxCalculationInput { Rules = taxes.Rules, PricesIncludeTax = true, Lines = calc });
-        return (items, result.Payable);
+        return (items, TaxCalculator.Calculate(new TaxCalculationInput { Rules = taxes.Rules, PricesIncludeTax = true, Lines = calc }));
     }
 
+    /// <summary>
+    /// A return of a sale's lines. D11: its ETA return receipt credits each line as P12's credit note does (the sale line's net per unit, before tax),
+    /// names the sale's UUID (<c>referenceUUID</c>) and takes the next place in the device's chain.
+    /// </summary>
     public SyncItem Return(Guid originalReceiptId, IReadOnlyList<(int LineNo, decimal Quantity)> lines, decimal refund, bool offline = true, OverrideItem? approval = null,
-        string method = "cash")
+        string method = "cash", Func<EtaReceipt, EtaReceipt>? eta = null, bool eReceipt = true)
     {
         var id = Guid.NewGuid();
         Receipts.Add(id);
-        return new SyncItem(PosSyncKind.Return, id, Tick(), ++_sequence, offline, Return: new ReturnItem(ShiftId, DeviceNumbering.Format(Code, PosNumberKind.Receipt, ++_receipt),
-            Today, originalReceiptId, lines.Select(l => new ReturnLineItem(l.LineNo, l.Quantity)).ToList(), [new TenderItem(method, refund)], refund, "Changed mind", approval));
+        var number = DeviceNumbering.Format(Code, PosNumberKind.Receipt, ++_receipt);
+        EReceiptItem? receipt = null;
+        if (eReceipt && Snapshot.EReceipt is { } config && Issued.TryGetValue(originalReceiptId, out var sale))
+        {
+            var sold = lines.Select(l => (Line: sale.Lines[l.LineNo - 1], l.Quantity)).ToList();
+            var taxes = TaxCalculator.Calculate(new TaxCalculationInput
+            {
+                Rules = Snapshot.Taxes!.Rules, PricesIncludeTax = false,
+                Lines = sold.Select(s => new TaxCalculationLine
+                {
+                    Quantity = s.Quantity, UnitPrice = Math.Round(s.Line.PostingNet / s.Line.Quantity, 6, MidpointRounding.AwayFromZero), Taxes = s.Line.Taxes,
+                }).ToList(),
+            });
+            receipt = Build(config, number, EtaReceiptTypes.Return, taxes, sold.Select(s => s.Line.ItemId).ToList(), sale.Receipt.Uuid, sale.IssuedAt, eta, out var issued);
+            Issued[id] = new IssuedEReceipt(receipt, issued, []);
+        }
+
+        return new SyncItem(PosSyncKind.Return, id, Tick(), ++_sequence, offline, Return: new ReturnItem(ShiftId, number, Today, originalReceiptId,
+            lines.Select(l => new ReturnLineItem(l.LineNo, l.Quantity)).ToList(), [new TenderItem(method, refund)], refund, "Changed mind", approval, receipt));
+    }
+
+    /// <summary>The till's queue report (D11): how many receipts it holds and the oldest one's issue time.</summary>
+    public async Task<DeviceHeartbeatResponse> HeartbeatAsync(int pending, DateTimeOffset? oldest, string? model = null, string? os = null)
+    {
+        var response = await Http.PostAsJsonAsync("/api/pos/device/heartbeat", new DeviceHeartbeatRequest(pending, oldest, model, os), TestApi.JsonOptions);
+        await response.EnsureOk();
+        return JsonSerializer.Deserialize<DeviceHeartbeatResponse>(await response.Content.ReadAsStringAsync(), TestApi.JsonOptions)!;
     }
 
     public SyncItem Cash(PosCashDirection direction, Guid reason, decimal amount, bool offline = true, OverrideItem? approval = null)
@@ -279,15 +399,22 @@ internal sealed class Till(PosFx fx, HttpClient http, Guid deviceId, string code
     public SyncItem Customer(string name, string mobile) =>
         new(PosSyncKind.Customer, Guid.NewGuid(), Tick(), ++_sequence, true, Customer: new CustomerItem(name, mobile));
 
-    public async Task<SyncResponse> SyncAsync(params SyncItem[] items)
+    public Task<SyncResponse> SyncAsync(params SyncItem[] items) => SyncAsync(null, items);
+
+    public async Task<SyncResponse> SyncAsync(PosQueueStatus? queue, params SyncItem[] items)
     {
-        var response = await Http.PostAsJsonAsync("/api/pos/device/sync", new SyncRequest(items), TestApi.JsonOptions);
+        var response = await Http.PostAsJsonAsync("/api/pos/device/sync", new SyncRequest(items, queue), TestApi.JsonOptions);
         await response.EnsureOk();
         return JsonSerializer.Deserialize<SyncResponse>(await response.Content.ReadAsStringAsync(), TestApi.JsonOptions)!;
     }
 
     public async Task<SyncItemResult> SyncOneAsync(SyncItem item) => (await SyncAsync(item)).Results.Single();
 }
+
+/// <summary>An e-receipt the till issued: what it sent, its issue time, and its lines (a return credits them).</summary>
+internal sealed record IssuedEReceipt(EReceiptItem Receipt, string IssuedAt, IReadOnlyList<IssuedLine> Lines);
+
+internal sealed record IssuedLine(Guid ItemId, decimal Quantity, decimal PostingNet, IReadOnlyList<TaxCalculationTax> Taxes);
 
 internal static class PosTestExtensions
 {

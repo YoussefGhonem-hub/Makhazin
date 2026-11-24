@@ -62,6 +62,30 @@ public sealed class SaveTaxSettingsRequestValidator : AbstractValidator<SaveTaxS
     }
 }
 
+public sealed class SaveEtaReceiptSettingsRequestValidator : AbstractValidator<SaveEtaReceiptSettingsRequest>
+{
+    public SaveEtaReceiptSettingsRequestValidator()
+    {
+        RuleFor(x => x.Environment).IsInEnum();
+        RuleFor(x => x.Rin).Matches("^[0-9]{9}$").WithErrorCode(TaxErrorCodes.EtaSettingsInvalid).When(x => !string.IsNullOrWhiteSpace(x.Rin));
+        RuleFor(x => x.ActivityCode).MaximumLength(10).Matches("^[0-9A-Za-z]+$").WithErrorCode(TaxErrorCodes.EtaSettingsInvalid)
+            .When(x => !string.IsNullOrWhiteSpace(x.ActivityCode));
+        RuleFor(x => x.PortalUrl).MaximumLength(200)
+            .Must(u => Uri.TryCreate(u, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http").WithErrorCode(TaxErrorCodes.EtaSettingsInvalid)
+            .When(x => !string.IsNullOrWhiteSpace(x.PortalUrl));
+        RuleFor(x => x.BuyerIdThreshold).GreaterThanOrEqualTo(0).LessThanOrEqualTo(1_000_000_000m);
+    }
+}
+
+public sealed class SaveEtaCredentialsRequestValidator : AbstractValidator<SaveEtaCredentialsRequest>
+{
+    public SaveEtaCredentialsRequestValidator()
+    {
+        RuleFor(x => x.ClientId).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.ClientSecret).NotEmpty().MaximumLength(500);
+    }
+}
+
 public sealed class SaveUnitCodeRequestValidator : AbstractValidator<SaveUnitCodeRequest>
 {
     public SaveUnitCodeRequestValidator()
@@ -365,6 +389,45 @@ public sealed class TaxSetupController(
         p.PurchaseWithholdingCodeId, p.SalesWithholdingCodeId, p.Notes, Convert.ToBase64String(p.RowVersion));
 
     private static UnitCodeDto ToDto(UnitCodeMapping u) => new(u.Id, u.Country, u.UnitCode, u.AuthorityCode, u.NameAr, u.NameEn);
+}
+
+/// <summary>
+/// The company's ETA e-receipt settings (D11, ADR 0015 §14): on from a date, the RIN and activity code, the environment and QR portal, the
+/// buyer-id threshold, each branch's readiness, and the ERP-channel credentials (write-only, encrypted; P44 uses them).
+/// </summary>
+[ApiController]
+[Route("api/tax/e-receipts")]
+public sealed class TaxEReceiptsController(EtaReceiptSettingsService settings) : ControllerBase
+{
+    [HttpGet("settings")]
+    [HasPermission(TaxModule.Setup, PermissionAction.View)]
+    public Task<EtaReceiptSettingsDto> Settings([FromQuery] Guid companyId, CancellationToken ct) => settings.GetAsync(companyId, ct);
+
+    [HttpPut("settings")]
+    [HasPermission(TaxModule.Setup, PermissionAction.Edit)]
+    public Task<EtaReceiptSettingsDto> Save([FromQuery] Guid companyId, SaveEtaReceiptSettingsRequest request, CancellationToken ct) =>
+        settings.SaveAsync(companyId, request, ct);
+
+    /// <summary>What a branch's tills put on their receipts (the seller, the portal, the threshold) and what it misses.</summary>
+    [HttpGet("profile")]
+    [HasPermission(TaxModule.Setup, PermissionAction.View)]
+    public Task<EtaReceiptProfile> Profile([FromQuery] Guid companyId, [FromQuery] Guid branchId, CancellationToken ct) => settings.ProfileAsync(companyId, branchId, ct);
+
+    [HttpPut("credentials")]
+    [HasPermission(TaxModule.Setup, PermissionAction.Edit)]
+    public async Task<IActionResult> SaveCredentials([FromQuery] Guid companyId, SaveEtaCredentialsRequest request, CancellationToken ct)
+    {
+        await settings.SaveCredentialsAsync(companyId, request, ct);
+        return NoContent();
+    }
+
+    [HttpDelete("credentials")]
+    [HasPermission(TaxModule.Setup, PermissionAction.Edit)]
+    public async Task<IActionResult> ClearCredentials([FromQuery] Guid companyId, CancellationToken ct)
+    {
+        await settings.ClearCredentialsAsync(companyId, ct);
+        return NoContent();
+    }
 }
 
 // ------------------------------------------------------------------------------------------------

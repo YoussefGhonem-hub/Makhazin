@@ -46,9 +46,24 @@ public sealed record SnapshotReceiptSettings(string? HeaderAr, string? HeaderEn,
 
 public sealed record SnapshotSettings(PosGlMode GlMode, bool AllowOffline, int ShiftAlertHours, SnapshotReceiptSettings Receipt);
 
+/// <summary>A tax code of the day with its ETA type and subtype (what a receipt line's <c>taxableItems</c> carry).</summary>
+public sealed record SnapshotEtaTaxType(Guid? TaxCodeId, string Code, string? TaxType, string? SubType);
+
+/// <summary>
+/// What the till needs to build, hash and print Egyptian e-receipts offline (D11, ADR 0015 §14): the seller as the receipt carries it (RIN, trade
+/// name, ETA branch code and address, activity code, and this device's serial), the receipt version, the portal of the QR, the buyer-id threshold,
+/// the deadlines and alert hours, the ETA unit types by Makhazin unit code, the payment method codes by tender kind, the tax types of the day's codes
+/// (the items' GS1/EGS codes are on <c>catalog.changed[].taxCode</c>) and what the seller misses. Null when the company issues no e-receipts.
+/// </summary>
+public sealed record SnapshotEReceipt(string TypeVersion, EtaEnvironment Environment, string PortalUrl, DateOnly? EnabledFrom, EtaReceiptSeller Seller, EtaPosState PosState,
+    string CurrencyCode, decimal BuyerIdThreshold, int SubmissionHours, int CorrectionHours, IReadOnlyList<int> AlertHours, IReadOnlyDictionary<string, string> UnitTypes,
+    IReadOnlyDictionary<string, string> PaymentMethods, IReadOnlyList<SnapshotEtaTaxType> TaxTypes, IReadOnlyList<EtaReceiptIssue> Issues);
+
 /// <summary>
 /// The offline bootstrap of a device (or a delta of it). In a delta a section that did not change is null (<c>catalog.changed</c> and
 /// <c>customers</c> then hold only what changed since the cursor; an item or customer with <c>isActive: false</c> is dropped by the till).
+/// D11: <see cref="ServerTime"/> (the till keeps its clock corrected by it), <see cref="EReceipt"/> (a configuration section: when the others
+/// came and it is null, the company issues no e-receipts) and <see cref="ChainHead"/> (always: the device's last e-receipt on the server).
 /// </summary>
 public sealed record PosSnapshotDto(
     DateTimeOffset GeneratedAt,
@@ -68,7 +83,10 @@ public sealed record PosSnapshotDto(
     PricingSnapshot? Pricing,
     SnapshotTaxes? Taxes,
     IReadOnlyList<SnapshotCustomer> Customers,
-    bool CustomersTruncated);
+    bool CustomersTruncated,
+    DateTimeOffset ServerTime,
+    SnapshotEReceipt? EReceipt,
+    SnapshotChainHead? ChainHead);
 
 /// <summary>The delta cursor: what the device has (opaque to the client, base64url JSON).</summary>
 internal sealed record PosCursor(int V, DateTimeOffset Catalog, DateTimeOffset? Customers, string Pricing, string Taxes, string Config)
@@ -115,6 +133,8 @@ public sealed class SnapshotService(
     ITenantUserDirectory users,
     ICurrentUser user,
     IExchangeRates rates,
+    IEtaReceiptSettings eReceipts,
+    IUnitCodeMappings unitCodes,
     TimeProvider time)
 {
     public async Task<PosSnapshotDto> BuildAsync(DeviceContext device, string? cursorText, CancellationToken ct)
@@ -150,7 +170,8 @@ public sealed class SnapshotService(
         var supervisors = await SupervisorsAsync(terminal.BranchId, ct);
         var reasons = (await db.CashReasons.AsNoTracking().Where(r => r.CompanyId == company.Id && r.IsActive).OrderBy(r => r.Code).ToListAsync(ct))
             .Select(PosSetupService.ToDto).ToList();
-        var configHash = Hash(new object?[] { snapshotTerminal, snapshotCompany, seller, snapshotSettings, cashier, supervisors, reasons });
+        var eReceipt = await EReceiptAsync(device, taxSnapshot, ct);
+        var configHash = Hash(new object?[] { snapshotTerminal, snapshotCompany, seller, snapshotSettings, cashier, supervisors, reasons, eReceipt });
 
         var limit = Math.Max(0, s.CustomerCacheLimit);
         var customers = limit == 0 ? [] : await partners.CustomersChangedAsync(cursor?.Customers, limit + 1, ct);
@@ -167,7 +188,33 @@ public sealed class SnapshotService(
             configChanged ? cashier : null, configChanged ? supervisors : null, configChanged ? reasons : null, open, catalogSnapshot,
             cursor is null || cursor.Pricing != pricingHash ? pricingSnapshot : null, cursor is null || cursor.Taxes != taxHash ? taxSnapshot : null,
             customers.Select(c => new SnapshotCustomer(c.Partner.Id, c.Partner.Code, c.Partner.NameAr, c.Partner.NameEn, c.Partner.Mobile, c.Partner.Phone,
-                c.Partner.TaxNumber, c.Partner.PartnerGroupId, c.Partner.IsActive)).ToList(), truncated);
+                c.Partner.TaxNumber, c.Partner.PartnerGroupId, c.Partner.IsActive)).ToList(), truncated, now, configChanged ? eReceipt : null,
+            await EReceiptProcessor.ChainHeadAsync(db, device.Device.Id, ct));
+    }
+
+    /// <summary>The e-receipt section (D11): only for an Egyptian company that issues e-receipts.</summary>
+    private async Task<SnapshotEReceipt?> EReceiptAsync(DeviceContext device, SnapshotTaxes taxes, CancellationToken ct)
+    {
+        if (!string.Equals(device.Company.Country, "EG", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var profile = await eReceipts.ProfileAsync(device.Terminal.CompanyId, device.Terminal.BranchId, ct);
+        if (!profile.Applies)
+        {
+            return null;
+        }
+
+        var units = await unitCodes.ForCountryAsync("EG", ct);
+        return new SnapshotEReceipt(EtaReceiptTypes.Version, profile.Environment, profile.PortalUrl, profile.EnabledFrom,
+            profile.Seller with { DeviceSerialNumber = device.Device.EtaSerial }, device.Device.EtaState, profile.CurrencyCode, profile.BuyerIdThreshold,
+            (int)EtaReceiptDeadlines.SubmissionWindow.TotalHours, (int)EtaReceiptDeadlines.CorrectionWindow.TotalHours, EtaReceiptDeadlines.AlertHours,
+            new SortedDictionary<string, string>(units.ToDictionary(u => u.Key, u => u.Value), StringComparer.Ordinal),
+            new SortedDictionary<string, string>(EtaReceiptTypes.PaymentMethods.ToDictionary(p => p.Key, p => p.Value), StringComparer.Ordinal),
+            taxes.Rates.Select(r => new SnapshotEtaTaxType(r.Code.Id, r.Code.Code, r.Code.AuthorityTaxType, r.Code.AuthoritySubtype)).DistinctBy(t => t.Code)
+                .OrderBy(t => t.Code, StringComparer.Ordinal).ToList(),
+            profile.Issues);
     }
 
     private async Task<SnapshotCashier> CashierAsync(CancellationToken ct)

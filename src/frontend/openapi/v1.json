@@ -16902,6 +16902,46 @@
         }
       }
     },
+    "/api/pos/devices/{id}/eta/activate": {
+      "post": {
+        "tags": [
+          "PosTerminals"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/pos/device/bootstrap": {
       "get": {
         "tags": [
@@ -17011,6 +17051,55 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SyncResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/device/heartbeat": {
+      "post": {
+        "tags": [
+          "PosDevice"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceHeartbeatRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceHeartbeatRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceHeartbeatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceHeartbeatResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceHeartbeatResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceHeartbeatResponse"
                 }
               }
             }
@@ -17566,6 +17655,182 @@
               "application/octet-stream": {
                 "schema": {
                   "$ref": "#/components/schemas/Stream"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/e-receipts": {
+      "get": {
+        "tags": [
+          "PosEReceipts"
+        ],
+        "parameters": [
+          {
+            "name": "companyId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/EReceiptState"
+            }
+          },
+          {
+            "name": "deviceId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "take",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EReceiptDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EReceiptDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EReceiptDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/e-receipts/needs-correction": {
+      "get": {
+        "tags": [
+          "PosEReceipts"
+        ],
+        "parameters": [
+          {
+            "name": "companyId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EReceiptDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EReceiptDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EReceiptDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/e-receipts/{id}": {
+      "get": {
+        "tags": [
+          "PosEReceipts"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/EReceiptDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EReceiptDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EReceiptDto"
                 }
               }
             }
@@ -25692,6 +25957,211 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/tax/e-receipts/settings": {
+      "get": {
+        "tags": [
+          "TaxEReceipts"
+        ],
+        "parameters": [
+          {
+            "name": "companyId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/EtaReceiptSettingsDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EtaReceiptSettingsDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EtaReceiptSettingsDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "TaxEReceipts"
+        ],
+        "parameters": [
+          {
+            "name": "companyId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveEtaReceiptSettingsRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveEtaReceiptSettingsRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveEtaReceiptSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/EtaReceiptSettingsDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EtaReceiptSettingsDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EtaReceiptSettingsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tax/e-receipts/profile": {
+      "get": {
+        "tags": [
+          "TaxEReceipts"
+        ],
+        "parameters": [
+          {
+            "name": "companyId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "branchId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/EtaReceiptProfile"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EtaReceiptProfile"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EtaReceiptProfile"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tax/e-receipts/credentials": {
+      "put": {
+        "tags": [
+          "TaxEReceipts"
+        ],
+        "parameters": [
+          {
+            "name": "companyId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveEtaCredentialsRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveEtaCredentialsRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveEtaCredentialsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "TaxEReceipts"
+        ],
+        "parameters": [
+          {
+            "name": "companyId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
           }
         }
       }
@@ -33984,6 +34454,16 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "taxCode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ItemTaxCode"
+              }
+            ]
           }
         }
       },
@@ -38282,7 +38762,15 @@
           "lastCashSeq",
           "trustedDeviceId",
           "authoritySerial",
-          "hasOpenShift"
+          "hasOpenShift",
+          "etaSerial",
+          "etaModel",
+          "etaOsVersion",
+          "etaState",
+          "etaActivatedAt",
+          "heartbeatAt",
+          "pendingReceipts",
+          "oldestPendingIssuedAt"
         ],
         "type": "object",
         "properties": {
@@ -38376,6 +38864,135 @@
           },
           "hasOpenShift": {
             "type": "boolean"
+          },
+          "etaSerial": {
+            "type": "string"
+          },
+          "etaModel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "etaOsVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "etaState": {
+            "$ref": "#/components/schemas/EtaPosState"
+          },
+          "etaActivatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "heartbeatAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "pendingReceipts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "oldestPendingIssuedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "DeviceHeartbeatRequest": {
+        "required": [
+          "pending",
+          "oldestIssuedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "pending": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "oldestIssuedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "posModelFramework": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "posOsVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "appVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DeviceHeartbeatResponse": {
+        "required": [
+          "serverTime",
+          "revoked",
+          "etaSerial",
+          "etaState",
+          "alertLevel",
+          "submitBy",
+          "chainHead"
+        ],
+        "type": "object",
+        "properties": {
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revoked": {
+            "type": "boolean"
+          },
+          "etaSerial": {
+            "type": "string"
+          },
+          "etaState": {
+            "$ref": "#/components/schemas/EtaPosState"
+          },
+          "alertLevel": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "submitBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "chainHead": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SnapshotChainHead"
+              }
+            ]
           }
         }
       },
@@ -39814,6 +40431,692 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "EReceiptChainStatus": {
+        "enum": [
+          "Verified",
+          "Unverified",
+          "Broken"
+        ]
+      },
+      "EReceiptDto": {
+        "required": [
+          "id",
+          "receiptId",
+          "kind",
+          "salesDocumentType",
+          "salesDocumentId",
+          "companyId",
+          "branchId",
+          "terminalId",
+          "deviceId",
+          "posSerial",
+          "receiptNumber",
+          "chainSequence",
+          "uuid",
+          "previousUuid",
+          "referenceUuid",
+          "referenceOldUuid",
+          "dateTimeIssued",
+          "receivedAt",
+          "submitBy",
+          "correctBy",
+          "arrivedLate",
+          "state",
+          "chainStatus",
+          "issues",
+          "qrPayload",
+          "totalAmount",
+          "attempts",
+          "submissionUuid",
+          "statusMessage",
+          "correctionOfId",
+          "correctedById",
+          "rawJson"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receiptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PosReceiptKind"
+          },
+          "salesDocumentType": {
+            "type": "string"
+          },
+          "salesDocumentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "companyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "terminalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "posSerial": {
+            "type": "string"
+          },
+          "receiptNumber": {
+            "type": "string"
+          },
+          "chainSequence": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "uuid": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "previousUuid": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "referenceUuid": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "referenceOldUuid": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dateTimeIssued": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "submitBy": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "correctBy": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "arrivedLate": {
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/EReceiptState"
+          },
+          "chainStatus": {
+            "$ref": "#/components/schemas/EReceiptChainStatus"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "qrPayload": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "totalAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "submissionUuid": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "statusMessage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "correctionOfId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "correctedById": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "rawJson": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "EReceiptItem": {
+        "required": [
+          "json",
+          "uuid"
+        ],
+        "type": "object",
+        "properties": {
+          "json": {
+            "type": "string"
+          },
+          "uuid": {
+            "type": "string"
+          },
+          "qr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "EReceiptPrintDto": {
+        "required": [
+          "uuid",
+          "qr",
+          "posSerial",
+          "receiptNumber",
+          "dateTimeIssued",
+          "rin",
+          "companyTradeName",
+          "branchCode",
+          "activityCode",
+          "address",
+          "buyerId",
+          "buyerName",
+          "paymentMethod",
+          "state",
+          "referenceUuid"
+        ],
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "qr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "posSerial": {
+            "type": "string"
+          },
+          "receiptNumber": {
+            "type": "string"
+          },
+          "dateTimeIssued": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rin": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "companyTradeName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "branchCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "activityCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "buyerId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "buyerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "paymentMethod": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/EReceiptState"
+          },
+          "referenceUuid": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "EReceiptState": {
+        "enum": [
+          "Pending",
+          "NeedsCorrection",
+          "Late",
+          "Submitted",
+          "Valid",
+          "Invalid",
+          "Rejected",
+          "Corrected"
+        ]
+      },
+      "EtaBranchAddress": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "governate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "regionCity": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "street": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "buildingNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "postalCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "floor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "room": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "landmark": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "additionalInformation": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "EtaBranchReadinessDto": {
+        "required": [
+          "branchId",
+          "code",
+          "nameAr",
+          "nameEn",
+          "taxBranchCode",
+          "activityCode",
+          "issues"
+        ],
+        "type": "object",
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "taxBranchCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "activityCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EtaReceiptIssue"
+            }
+          }
+        }
+      },
+      "EtaEnvironment": {
+        "enum": [
+          "Production",
+          "PreProduction"
+        ]
+      },
+      "EtaPosState": {
+        "enum": [
+          "Pending",
+          "Active",
+          "Deactivated"
+        ]
+      },
+      "EtaReceiptIssue": {
+        "required": [
+          "field",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "EtaReceiptProfile": {
+        "required": [
+          "companyId",
+          "branchId",
+          "country",
+          "applies",
+          "enabledFrom",
+          "environment",
+          "portalUrl",
+          "buyerIdThreshold",
+          "currencyCode",
+          "seller",
+          "issues"
+        ],
+        "type": "object",
+        "properties": {
+          "companyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "country": {
+            "type": "string"
+          },
+          "applies": {
+            "type": "boolean"
+          },
+          "enabledFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "environment": {
+            "$ref": "#/components/schemas/EtaEnvironment"
+          },
+          "portalUrl": {
+            "type": "string"
+          },
+          "buyerIdThreshold": {
+            "type": "number",
+            "format": "double"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "seller": {
+            "$ref": "#/components/schemas/EtaReceiptSeller"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EtaReceiptIssue"
+            }
+          }
+        }
+      },
+      "EtaReceiptSeller": {
+        "type": "object",
+        "properties": {
+          "rin": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "companyTradeName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "branchCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "branchAddress": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EtaBranchAddress"
+              }
+            ]
+          },
+          "deviceSerialNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "syndicateLicenseNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "activityCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "EtaReceiptSettingsDto": {
+        "required": [
+          "companyId",
+          "country",
+          "applies",
+          "enabled",
+          "enabledFrom",
+          "environment",
+          "portalUrl",
+          "effectivePortalUrl",
+          "rin",
+          "activityCode",
+          "buyerIdThreshold",
+          "hasCredentials",
+          "clientIdHint",
+          "credentialsUpdatedAt",
+          "branches",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "companyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "country": {
+            "type": "string"
+          },
+          "applies": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "enabledFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "environment": {
+            "$ref": "#/components/schemas/EtaEnvironment"
+          },
+          "portalUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "effectivePortalUrl": {
+            "type": "string"
+          },
+          "rin": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "activityCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "buyerIdThreshold": {
+            "type": "number",
+            "format": "double"
+          },
+          "hasCredentials": {
+            "type": "boolean"
+          },
+          "clientIdHint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "credentialsUpdatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "branches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EtaBranchReadinessDto"
+            }
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -43179,6 +44482,21 @@
           },
           "pricesIncludeTax": {
             "type": "boolean"
+          }
+        }
+      },
+      "ItemTaxCode": {
+        "required": [
+          "type",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/ItemCodeType"
+          },
+          "code": {
+            "type": "string"
           }
         }
       },
@@ -48959,6 +50277,26 @@
           "Other"
         ]
       },
+      "PosQueueStatus": {
+        "required": [
+          "pending",
+          "oldestIssuedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "pending": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "oldestIssuedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "PosReceiptDto": {
         "required": [
           "id",
@@ -49225,6 +50563,16 @@
             "items": {
               "$ref": "#/components/schemas/ReceiptTaxDto"
             }
+          },
+          "eReceipt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EReceiptDto"
+              }
+            ]
           }
         }
       },
@@ -49384,6 +50732,18 @@
               "null",
               "string"
             ]
+          },
+          "posModelFramework": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "posOsVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -49495,7 +50855,10 @@
           "pricing",
           "taxes",
           "customers",
-          "customersTruncated"
+          "customersTruncated",
+          "serverTime",
+          "eReceipt",
+          "chainHead"
         ],
         "type": "object",
         "properties": {
@@ -49624,6 +50987,30 @@
           },
           "customersTruncated": {
             "type": "boolean"
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "eReceipt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SnapshotEReceipt"
+              }
+            ]
+          },
+          "chainHead": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SnapshotChainHead"
+              }
+            ]
           }
         }
       },
@@ -52202,6 +53589,16 @@
             "items": {
               "type": "string"
             }
+          },
+          "eReceipt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EReceiptPrintDto"
+              }
+            ]
           }
         }
       },
@@ -54146,6 +55543,16 @@
                 "$ref": "#/components/schemas/OverrideItem"
               }
             ]
+          },
+          "eReceipt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EReceiptItem"
+              }
+            ]
           }
         }
       },
@@ -55178,6 +56585,16 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "eReceipt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EReceiptItem"
+              }
             ]
           }
         }
@@ -59036,6 +60453,71 @@
               "null",
               "string"
             ]
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SaveEtaCredentialsRequest": {
+        "required": [
+          "clientId",
+          "clientSecret"
+        ],
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string"
+          },
+          "clientSecret": {
+            "type": "string"
+          }
+        }
+      },
+      "SaveEtaReceiptSettingsRequest": {
+        "required": [
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "enabledFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "environment": {
+            "$ref": "#/components/schemas/EtaEnvironment"
+          },
+          "portalUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rin": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "activityCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "buyerIdThreshold": {
+            "type": "number",
+            "format": "double",
+            "default": 150000
           },
           "rowVersion": {
             "type": [
@@ -65226,6 +66708,31 @@
           }
         }
       },
+      "SnapshotChainHead": {
+        "required": [
+          "uuid",
+          "receiptNumber",
+          "sequence",
+          "dateTimeIssued"
+        ],
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string"
+          },
+          "receiptNumber": {
+            "type": "string"
+          },
+          "sequence": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "dateTimeIssued": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "SnapshotCompany": {
         "required": [
           "id",
@@ -65321,6 +66828,129 @@
           },
           "isActive": {
             "type": "boolean"
+          }
+        }
+      },
+      "SnapshotEReceipt": {
+        "required": [
+          "typeVersion",
+          "environment",
+          "portalUrl",
+          "enabledFrom",
+          "seller",
+          "posState",
+          "currencyCode",
+          "buyerIdThreshold",
+          "submissionHours",
+          "correctionHours",
+          "alertHours",
+          "unitTypes",
+          "paymentMethods",
+          "taxTypes",
+          "issues"
+        ],
+        "type": "object",
+        "properties": {
+          "typeVersion": {
+            "type": "string"
+          },
+          "environment": {
+            "$ref": "#/components/schemas/EtaEnvironment"
+          },
+          "portalUrl": {
+            "type": "string"
+          },
+          "enabledFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "seller": {
+            "$ref": "#/components/schemas/EtaReceiptSeller"
+          },
+          "posState": {
+            "$ref": "#/components/schemas/EtaPosState"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "buyerIdThreshold": {
+            "type": "number",
+            "format": "double"
+          },
+          "submissionHours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "correctionHours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "alertHours": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "unitTypes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "paymentMethods": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "taxTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SnapshotEtaTaxType"
+            }
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EtaReceiptIssue"
+            }
+          }
+        }
+      },
+      "SnapshotEtaTaxType": {
+        "required": [
+          "taxCodeId",
+          "code",
+          "taxType",
+          "subType"
+        ],
+        "type": "object",
+        "properties": {
+          "taxCodeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "taxType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subType": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -66541,6 +68171,16 @@
             "items": {
               "$ref": "#/components/schemas/SyncItem"
             }
+          },
+          "queue": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PosQueueStatus"
+              }
+            ]
           }
         }
       },
@@ -66568,6 +68208,16 @@
           },
           "revoked": {
             "type": "boolean"
+          },
+          "chainHead": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SnapshotChainHead"
+              }
+            ]
           }
         }
       },
@@ -71629,6 +73279,9 @@
       "name": "PosReceipts"
     },
     {
+      "name": "PosEReceipts"
+    },
+    {
       "name": "PosReports"
     },
     {
@@ -71723,6 +73376,9 @@
     },
     {
       "name": "TaxSetup"
+    },
+    {
+      "name": "TaxEReceipts"
     },
     {
       "name": "TaxEngine"

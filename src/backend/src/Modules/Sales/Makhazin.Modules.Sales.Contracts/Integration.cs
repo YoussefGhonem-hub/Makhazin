@@ -121,8 +121,10 @@ public sealed record PosTaxTotal(Guid? TaxCodeId, string Code, decimal Rate, dec
 /// <summary>The figures of a posted POS sale (document currency): what P13 keeps on its receipt for the shift report.</summary>
 /// <param name="JournalDeferred">Its sales entry waits for the shift summary (<see cref="PosSaleRequest.DeferJournal"/>).</param>
 /// <param name="PaymentAdjustment">What <see cref="PosSaleRequest.AdjustToPayable"/> added to the tenders (negative: took off) to meet the payable.</param>
+/// <param name="TaxResult">The calculation the sale posted (ETA 5-decimal line values): P13 compares the device's e-receipt with it (D11).</param>
 public sealed record PosSaleDetail(string CurrencyCode, decimal GrossTotal, decimal DiscountTotal, decimal NetTotal, decimal TaxTotal, decimal Total, decimal Payable,
-    bool JournalDeferred, IReadOnlyList<PosSaleLineResult> Lines, IReadOnlyList<PosTaxTotal> Taxes, decimal PaymentAdjustment = 0, IReadOnlyList<PosPayment>? Payments = null);
+    bool JournalDeferred, IReadOnlyList<PosSaleLineResult> Lines, IReadOnlyList<PosTaxTotal> Taxes, decimal PaymentAdjustment = 0, IReadOnlyList<PosPayment>? Payments = null,
+    TaxDocumentResult? TaxResult = null);
 
 public sealed record PosReturnLine(Guid InvoiceLineId, decimal Quantity, string? BatchNumber = null, IReadOnlyList<string>? SerialNumbers = null);
 
@@ -144,12 +146,13 @@ public sealed record PosReturnLineResult(Guid InvoiceLineId, Guid ItemId, Guid? 
 
 /// <summary>
 /// The posted stock return and its credit note: a draft (a customer's credit, or a walk-in sale's refund for the supervisor to post), or posted
-/// with its refund when <see cref="PosReturnRequest.PostCreditNote"/>. The totals are the credit note's.
+/// with its refund when <see cref="PosReturnRequest.PostCreditNote"/>. The totals are the credit note's; <see cref="TaxResult"/> is its calculation
+/// (the device's return e-receipt is compared with it, D11).
 /// </summary>
 public sealed record PosReturnResult(Guid ReturnId, string Number, Guid? CreditNoteId, bool AlreadyPosted, string? CreditNoteNumber = null,
     DocumentStatus? CreditNoteStatus = null, decimal Total = 0, decimal TaxTotal = 0, decimal NetTotal = 0, decimal Refunded = 0, bool JournalDeferred = false,
     EInvoiceStatus EInvoiceStatus = EInvoiceStatus.NotRequired, IReadOnlyList<PosReturnLineResult>? Lines = null, IReadOnlyList<PosTaxTotal>? Taxes = null,
-    decimal RefundAdjustment = 0, IReadOnlyList<PosPayment>? Refunds = null);
+    decimal RefundAdjustment = 0, IReadOnlyList<PosPayment>? Refunds = null, TaxDocumentResult? TaxResult = null);
 
 /// <summary>
 /// The deferred entries of a POS shift (P13, ledger summarized per shift): its walk-in sales and credit notes posted with

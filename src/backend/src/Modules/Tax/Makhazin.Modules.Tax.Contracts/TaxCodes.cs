@@ -305,4 +305,33 @@ public static class TaxErrorCodes
     // E-invoicing
     public const string QrFieldTooLong = "TAX_QR_FIELD_TOO_LONG";
     public const string AdapterUnavailable = "TAX_ADAPTER_UNAVAILABLE";
+
+    // ETA e-receipts (D11, ADR 0015 §14): the JSON a device built (refused by the serializer) and its fields (the validator's issues)
+    /// <summary>Not JSON, or not a JSON object.</summary>
+    public const string EtaJsonInvalid = "TAX_ETA_JSON_INVALID";
+
+    /// <summary>A <c>null</c> in the receipt: an absent optional field is left out (the ETA serialization has no form for null).</summary>
+    public const string EtaNullValue = "TAX_ETA_NULL_VALUE";
+
+    /// <summary>A number with an exponent (<c>1e3</c>): numbers are hashed as written, so they are written in plain notation.</summary>
+    public const string EtaNumberFormat = "TAX_ETA_NUMBER_FORMAT";
+
+    public const string EtaNestedArray = "TAX_ETA_NESTED_ARRAY";
+    public const string EtaDuplicateProperty = "TAX_ETA_DUPLICATE_PROPERTY";
+    public const string EtaRequired = "TAX_ETA_REQUIRED";
+    public const string EtaInvalid = "TAX_ETA_INVALID";
+    public const string EtaTooLong = "TAX_ETA_TOO_LONG";
+    public const string EtaTooManyLines = "TAX_ETA_TOO_MANY_LINES";
+
+    /// <summary>A business buyer, or a person from the threshold up, without an id and a name.</summary>
+    public const string EtaBuyerIdRequired = "TAX_ETA_BUYER_ID_REQUIRED";
+
+    /// <summary>A total that is not the sum of its lines (or a line that is not its own sum).</summary>
+    public const string EtaInconsistent = "TAX_ETA_INCONSISTENT";
+
+    // ETA e-receipt settings
+    /// <summary>E-receipts (ETA) are for Egyptian companies only.</summary>
+    public const string EtaNotEgypt = "TAX_ETA_NOT_EGYPT";
+
+    public const string EtaSettingsInvalid = "TAX_ETA_SETTINGS_INVALID";
 }

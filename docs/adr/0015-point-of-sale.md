@@ -1,11 +1,11 @@
-# ADR 0015 — Point of sale: terminals and registered devices with their own number series, shifts with a float, cash in and out and a counted close, offline bootstrap, delta and an idempotent ordered sync, receipts posted through the sales contract, per-receipt or per-shift ledger entries, supervisor overrides, X/Z reports and the negative-stock report
+# ADR 0015 — Point of sale: terminals and registered devices with their own number series, shifts with a float, cash in and out and a counted close, offline bootstrap, delta and an idempotent ordered sync, receipts posted through the sales contract, per-receipt or per-shift ledger entries, supervisor overrides, X/Z reports, the negative-stock report, and Egyptian e-receipts issued offline (D11)
 
-- Status: Accepted (2026-11-23)
+- Status: Accepted (2026-11-23); §14 (D11, Egyptian e-receipts offline) added 2026-11-24
 - Phase: P13 in [PHASES.md](../../PHASES.md) · builds on [ADR 0006](0006-general-ledger.md) (journal), [ADR 0008](0008-treasury.md) (cash boxes, treasury postings), [ADR 0009](0009-tax-engine.md) (offline tax calculator, register), [ADR 0010](0010-inventory-core.md) (stock ledger, negative stock), [ADR 0011](0011-inventory-operations.md) (outbound flows, scale label formats), [ADR 0012](0012-roles-limits-and-duties.md) (role limits, trusted devices) and [ADR 0014](0014-sales.md) (`IPosSales`, `ISalesPricing`, `PricingRules`)
 
 ## Context
 
-SPEC §7 asks for a fast cashier screen that keeps selling when the internet drops: shifts with a float, cash in and out, a counted close with a variance and a shift report; split tender with change; an 80 mm receipt; returns linked to their receipt within the cashier's permissions; scale labels (§5.8); customer lookup by mobile. SPEC §3: items, prices, customers and rules cached on the device, each offline device with its own number series, a queue synced to an idempotent API by client ids, the server the source of truth for stock, offline sales that push an item negative shown on a post-sync report. Every receipt carries an e-invoice status and an outbox event for P44 (decision D11). Stock and tax are recorded per receipt; the GL entry per receipt or summarized per shift by a setting. P12 already owns prices, discounts, the POS sale document (`sa.posSale`), its return and credit note, and their posting (`IPosSales`); P13 must not post a second way. The Angular PWA is not part of this phase's code: the server contract below is what it is built against.
+SPEC §7 asks for a fast cashier screen that keeps selling when the internet drops: shifts with a float, cash in and out, a counted close with a variance and a shift report; split tender with change; an 80 mm receipt; returns linked to their receipt within the cashier's permissions; scale labels (§5.8); customer lookup by mobile. SPEC §3: items, prices, customers and rules cached on the device, each offline device with its own number series, a queue synced to an idempotent API by client ids, the server the source of truth for stock, offline sales that push an item negative shown on a post-sync report. Every receipt carries an e-invoice status and an outbox event for P44; how an Egyptian e-receipt is issued offline is decision D11 (§14). Stock and tax are recorded per receipt; the GL entry per receipt or summarized per shift by a setting. P12 already owns prices, discounts, the POS sale document (`sa.posSale`), its return and credit note, and their posting (`IPosSales`); P13 must not post a second way. The Angular PWA is not part of this phase's code: the server contract below is what it is built against.
 
 ## Decision
 
@@ -35,6 +35,7 @@ A device is registered on a terminal by a user with `pos.terminals` Edit (`POST 
 - **Number series**: receipts (sales and returns share one running number) `T01-02-000123`, shifts `T01-02-S0007`, cash movements `T01-02-C0003`. Two devices never make the same number, so numbers made offline never collide; the server keeps the high-water marks (`LastReceiptSeq`, …) moved only forward with a single `UPDATE … WHERE seq < @n` and returns them with every bootstrap and sync. A receipt whose number is taken by another document (it cannot happen through the series, only through a restore) gets the next number of the series, flagged `numberReassigned`. `GET /api/pos/devices/{id}` shows the device, its next numbers, the **gaps** in its receipt series and its last 50 sync records.
 - **Calls**: the device sends `X-Pos-Device: {deviceId}` and `X-Pos-Key: {key}` with the user's bearer token (`POS_DEVICE_REQUIRED` 400; `POS_DEVICE_NOT_FOUND`, `POS_DEVICE_KEY_INVALID`, `POS_DEVICE_REVOKED`, `POS_TERMINAL_INACTIVE`, `POS_TRUSTED_DEVICE_REQUIRED` 403). The device must be in the user's branch scope.
 - **Revocation** (`POST /api/pos/devices/{id}/revoke {reason, acceptUntil?}`): the device's key stops working for the bootstrap and everything online at once; its sync still answers so that what it made **before** the cut-off (`acceptUntil`, default the revocation time, compared with the item's `createdAt`) is posted (flagged `deviceRevoked`) and what it made after is rejected (`POS_DEVICE_REVOKED`); the sync response says `revoked: true` so the PWA wipes its cache. A device's `createdAt` is its own clock: a revoked device that lies about it is the residual risk, bounded by `acceptUntil` and visible in the sync records.
+- **ETA POS** (D11): each device is one ETA POS with its own serial, made at registration and never changed or reused, its reported model and OS, and its ETA state (Pending, Active, Deactivated with the revocation): §14.8.
 
 ### 4. Shifts
 
@@ -160,7 +161,7 @@ Resources `pos.terminals` (View/Create/Edit/Delete), `pos.shifts` (View/Create/E
 
 ### 11. P4 services
 
-Lists `pos.shifts`, `pos.receipts`, `pos.cashMovements`, `pos.terminals` (`/api/lists/{key}/query`, export); search group `pos.receipts` (receipt and device numbers, customer mobile digits, shift numbers); recycle bin for terminals and cash reasons; printables `pos.receipt` and `pos.shiftReport` (`PrintableDefinition.Thermal`: the default template is 80 mm, an A4 one is seeded too); alerts `pos.shiftOpenTooLong` (open longer than the setting, hourly job `pos:alerts`), `pos.largeVariance` (at the close), `pos.syncFailed` (first failure of an item), to the branch's holders of `sensitive.posAllShifts`; module gating (`pos` off: 403 `MODULE_DISABLED` on every POS endpoint and list, while `IPosSales` keeps working).
+Lists `pos.shifts`, `pos.receipts`, `pos.cashMovements`, `pos.terminals` (`/api/lists/{key}/query`, export); search group `pos.receipts` (receipt and device numbers, customer mobile digits, shift numbers); recycle bin for terminals and cash reasons; printables `pos.receipt` and `pos.shiftReport` (`PrintableDefinition.Thermal`: the default template is 80 mm, an A4 one is seeded too); alerts `pos.shiftOpenTooLong` (open longer than the setting, hourly job `pos:alerts`), `pos.largeVariance` (at the close), `pos.syncFailed` (first failure of an item), to the branch's holders of `sensitive.posAllShifts`; the e-receipt alerts `pos.eReceiptDeadline`, `pos.eReceiptLate`, `pos.eReceiptCorrectionDue` (job `pos:eReceipts`, §14.6); module gating (`pos` off: 403 `MODULE_DISABLED` on every POS endpoint and list, while `IPosSales` keeps working).
 
 ### 12. Concurrency
 
@@ -180,16 +181,180 @@ Lists `pos.shifts`, `pos.receipts`, `pos.cashMovements`, `pos.terminals` (`/api/
 - **Workspace**: `PrintableDefinition.Thermal` (80 mm default template).
 - **BuildingBlocks** `ModuleKeys.Pos`; **Platform** the retail plan and `pos` in development; **Api** the module registered.
 
+### 14. Egyptian e-receipts offline (D11)
+
+Decided 2026-11-24 (PHASES §4, D11). Applies only when the company's country is **Egypt** and its e-receipt setting is on (from a date); a Saudi company's offline simplified invoices are ZATCA's (P45) and nothing below touches them.
+
+#### 14.1 The ETA's rules
+
+Sources: the ETA SDK [receipt issuance FAQ](https://sdk.invoicing.eta.gov.eg/receiptissuancefaq/), [document serialization approach](https://sdk.invoicing.eta.gov.eg/document-serialization-approach/), [receipt v1.2](https://sdk.invoicing.eta.gov.eg/documents/receipt-v1-2/) and [return receipt v1.2](https://sdk.invoicing.eta.gov.eg/documents/return-receipt-v1-2/); the ETA's Arabic e-receipt FAQ, 22nd edition (7 Sep 2023).
+
+- **Offline issuance is allowed.** A receipt must reach the ETA within **24 hours** of its `dateTimeIssued` (UTC); later ones are refused unless a **Late Submission Request** (raised on the portal, with a reason, from a yearly quota; it covers receipts up to 30 days old, which must then be submitted within 48 hours; the token is refreshed after approval) covers them.
+- **The UUID is computed on the device**, with no ETA call: the receipt with `previousUUID` (and a return's `referenceUUID`) in it and `uuid` "", serialized in the ETA canonical form, SHA-256, 64 hex digits. No electronic signature is required for receipts (signature validation is not deployed).
+- **`previousUUID`** is the UUID of the same POS's previous receipt *or* return receipt (one chain); it is "" only on that POS's first receipt.
+- **QR** (printed as an image): `{portal}/receipts/search/{uuid}/share/{dateTimeIssued}#Total:{totalAmount},IssuerRIN:{rin}`.
+- **One ETA POS per device**, with a serial that never changes (to change it: deactivate the POS, add another). POS are added on the taxpayer's portal (Pending) and activated through the Authenticate POS call.
+- **Returns** (`receiptType` `r`) carry `referenceUUID` = the sale's UUID (mandatory), optionally `salesIssuedDateTime`; up to 540 days after the sale.
+- **Corrections**: an invalid receipt is re-issued with its content fixed, a **new UUID**, the **same `previousUUID`** and `referenceOldUUID` = the UUID first printed for the consumer; later receipts are never re-chained; submitted within **96 hours** (72 h when the old UUID was never invalidated).
+- **Buyer**: a business buyer (B) always gives its RIN and name; a person (P) from a threshold up (150,000 EGP in the ETA's v1.2 example; configurable per company).
+
+#### 14.2 What the till does (the PWA ports this)
+
+1. **Clock**: `dateTimeIssued` comes from a clock corrected by the server's (`serverTime` in the bootstrap, the delta, the sync answer and the heartbeat), written `yyyy-MM-ddTHH:mm:ssZ` (UTC), never ahead of the server.
+2. **Builds the receipt** from the same `TaxCalculator` result it prices the sale with (`EtaReceiptBuilder.Build`, `Tax.Contracts`):
+
+| Receipt field | Value |
+| --- | --- |
+| `header.receiptNumber` | the device's receipt number (`T01-02-000124`, P13 series; sales and returns share it) |
+| `header.previousUUID` | the device's chain head ("" for its first receipt; after a reinstall, the bootstrap's `chainHead.uuid`) |
+| `header.currency` | the company's currency (`EGP`); `exchangeRate` when another |
+| `documentType` | `receiptType` `s` (sale) or `r` (return), `typeVersion` `1.2` |
+| `seller` | `eReceipt.seller` of the bootstrap as is (its `deviceSerialNumber` is the device's ETA serial) |
+| `buyer` | `type` `P` (walk-in) — with `id` (national ID) and `name` from `buyerIdThreshold` up; `B` with the customer's RIN and name |
+| `itemData[i]` | `internalCode` item code, `description` item name, `itemType`/`itemCode` the catalog item's `taxCode` (GS1/EGS), `unitType` `eReceipt.unitTypes[unit code]`, `quantity`, `unitPrice` the line's exclusive unit price (5 decimals), `totalSale` = sales total, `commercialDiscountData` [discount] when > 0, `netSale` = net, `itemDiscountData` [items discount] when > 0, `valueDifference` when ≠ 0, `taxableItems` (`taxType`, `amount`, `subType`, `rate` for percentage taxes) from the line's taxes with an ETA type, `total` = the line's payable |
+| totals | `totalSales` Σ sales totals, `totalCommercialDiscount` / `totalItemsDiscount` when > 0, `extraReceiptDiscountData` when > 0, `netAmount` Σ nets, `feesAmount` 0, `totalAmount` the ETA total (Σ line totals − extra discount), `taxTotals` per tax type, `paymentMethod` `eReceipt.paymentMethods[kind]` (C cash, V card, O other; a split tender takes the largest tender's), `adjustment` 0 |
+| a return's lines | each returned line credited as P12's credit note credits it: the quantity returned at the sale line's posting net per unit (6 decimals), prices before tax, no discount; `referenceUUID` the sale's UUID, `salesIssuedDateTime` the sale's |
+
+3. **Seals it** (`EtaReceiptUuid.Seal`): writes it with `uuid` "", hashes it (§14.3), writes it again with the UUID in `header.uuid`; builds the QR (`EtaReceiptQr.FromJson`); **advances its chain head** to the new UUID, durably, before printing. An online sale the server refuses for its e-receipt (`POS_ERECEIPT_*`) is rebuilt with the same number and the same `previousUUID` (the refused UUID never enters the chain), so online the head moves when the server accepts it.
+4. **Prints** the 80 mm receipt with the UUID, the QR image and the mandatory fields (§14.8), and queues the sale or return with `eReceipt: { json, uuid, qr }` — the JSON **exactly as hashed** (a string, never re-serialized).
+5. **Reports its queue**: `POST /api/pos/device/heartbeat` (every few minutes while it runs) and `queue` with each sync. It warns the cashier itself at 12 h and 20 h of its oldest unsynced receipt ("use another connection"), since an offline till cannot be reached.
+
+#### 14.3 The canonical form and the UUID (exact)
+
+`EtaSerializer.Serialize`, `EtaReceiptUuid.Compute` (`Tax.Contracts/EtaReceipts.cs`):
+
+- Start at the **receipt object** (not the submission wrapper). Output = for each property, **in the order written**: `"` + the name upper-cased (invariant) + `"`, then its value:
+  - an **object**: its properties, the same way (no braces);
+  - an **array**: nothing more for the name itself, then for each element `"` + the array's upper-cased name + `"` + the element's value (so an array of two writes the name three times; an empty array writes it once);
+  - a **string**: `"` + the value escaped as Newtonsoft's `JsonConvert.ToString` writes it — `"` → `\"`, `\` → `\\`, `\b \f \n \r \t`, any other control character and U+0085, U+2028, U+2029 as `\u` + 4 lower-case hex digits, everything else as it is (UTF-8, Arabic unescaped) — + `"`. A string the writer escaped differently (`\/`, `\u0645` for م) serializes the same: the value is decoded first;
+  - a **number**: `"` + its JSON token **exactly as written** + `"` (`10.00000` stays `10.00000`, `0.0` stays `0.0`); it must match `-?(0|[1-9][0-9]*)(\.[0-9]+)?` (no exponent: `TAX_ETA_NUMBER_FORMAT`);
+  - `true` / `false`: as written in quotes (receipt v1.2 has no boolean field);
+  - **refused**: `null` (`TAX_ETA_NULL_VALUE` — leave an absent field out), an array directly inside an array (`TAX_ETA_NESTED_ARRAY`), a name used twice in one object ignoring case (`TAX_ETA_DUPLICATE_PROPERTY`), text that is not a JSON object (`TAX_ETA_JSON_INVALID`).
+- No whitespace and no separators are written; whitespace in the input does not matter.
+- **UUID** = lower-case hex of SHA-256 over the UTF-8 bytes of the canonical form, written with `header.uuid` as `""` (in its place, whatever it holds). A receipt carrying its own UUID therefore hashes to that UUID.
+
+Pseudo-code (what `eta-ref.mjs`, the independent reference the vectors come from, does; the PWA needs a JSON reader that keeps number tokens as written):
+
+```text
+serialize(obj, blankUuid, path):
+  out = ""
+  for (name, value) in obj.properties (as written):
+    N = upper(name); out += '"' + N + '"'
+    if value is array:  for item in value: out += '"' + N + '"' + valueOf(item)
+    elif blankUuid and path == "header" and N == "UUID": out += '""'
+    else: out += valueOf(value, blankUuid and path == "" and N == "HEADER" ? "header" : …)
+valueOf: object → serialize(...); string → '"' + escape(decoded) + '"'; number → '"' + token + '"'
+uuid = hex(sha256(utf8(serialize(receipt, blankUuid = true))))
+```
+
+**Test vectors** (`tests/Makhazin.UnitTests/EtaReceiptTests.cs`; the ETA publishes no worked receipt with its UUID, so they were computed with the independent JavaScript reference and checked again with PowerShell `Get-FileHash` over the canonical text):
+
+| | Input | UUID (SHA-256) |
+| --- | --- | --- |
+| V1 | `{"a":"0.0","b":{"c":1.10,"d":-0.5},"items":[{"x":"y"},{"x":"z"}],"empty":[],"q":"say \"hi\"","s":"a\nb\u2028c\/d\\e \u0645"}` → `"A""0.0""B""C""1.10""D""-0.5""ITEMS""ITEMS""X""y""ITEMS""X""z""EMPTY""Q""say \"hi\"""S""a\nb\u2028c/d\\e م"` | `1d0cf81f558b1f989a9ce447711fa6f89f35d0243d2e7a02f4e7dfe8b3c01c1d` |
+| V2 | the device's first sale (`previousUUID` ""), two lines (bread 2 × 10.00000 + 14% VAT; milk 20 with a 2.00 commercial discount), numbers written `10.00000`, `0.0`, an escaped `"` in an Arabic description | `c3420ab8c20f91d93b25be99217a591e1fcd42433c2d236761082255d7f45404` |
+| V3 | the next sale, `previousUUID` = V2 | `90780fcdde5d2c953f96dd80c60968f58b7ee7801afefd928d5bc4e230d0ec90` |
+| V4 | a return of one loaf of V2: `receiptType` `r`, `previousUUID` = V3, `referenceUUID` = V2, `salesIssuedDateTime` | `c5aba4b0aa1919f228d1fefd879512e28f8a17fc567d5eb5f61d413a1c932648` |
+| V5 | V3 corrected (a named buyer): `previousUUID` = V2 still, `referenceOldUUID` = V3 (what `EtaReceiptCorrection.Prepare` builds) | `d53c88e544f54c102429d2331f7b9ceae6a659e34bd8d93a523d05453389deec` |
+
+The full texts of V2–V5 and the canonical form of V2 are in the test file. Writing `10` instead of `10.00000` in V2, or `0` instead of `0.0`, gives another UUID (a test): **the JSON that is sent is the JSON that was hashed** — the server and P44 never rebuild it from columns.
+
+#### 14.4 What the server does with it (`EReceiptProcessor`, in the sale's or return's sync transaction)
+
+After `IPosSales` posted the sale (or the return's credit note), under an application lock on the device's chain (`pos.chain:{device}`):
+
+| Check | Issue | Flag (offline) / code (online: refused) |
+| --- | --- | --- |
+| no `eReceipt` came | `missing` | `eReceiptMissing` / `POS_ERECEIPT_REQUIRED` |
+| JSON the serializer refuses; a mandatory field missing or malformed (`EtaReceiptValidator`: lengths, UTC time, UUID forms, currency and rate, seller and address, buyer id and name — B always, P from `buyerIdThreshold` —, 1–300 lines with GS1/EGS codes, one tax of a type per line, zero fees and adjustment, the lines' and totals' sums); `deviceSerialNumber` ≠ the device's serial; `receiptNumber` ≠ the item's number; `rin` / `branchCode` ≠ the company's; sale/return type ≠ the item's kind; a return's `referenceUUID` ≠ its sale's UUID; a UUID the device already used | `json:…`, `field:{path}:{code}`, `serialMismatch`, `numberMismatch`, `rinMismatch`, `branchMismatch`, `typeMismatch`, `referenceMismatch`, `uuidDuplicate` | `eReceiptInvalid` / `POS_ERECEIPT_INVALID` |
+| the UUID sent is not the canonical hash of the JSON, or not the JSON's own `header.uuid` | `uuidMismatch` | `eReceiptUuidMismatch` / `POS_ERECEIPT_UUID_MISMATCH` |
+| totals, taxes per type, lines (quantity, sales total, net, total) ≠ the posting's ETA values (`TaxDocumentResult`, 5 decimals: `EtaReceiptBuilder.Compare`) | `totals:{field}` | `eReceiptTotalsMismatch` / `POS_ERECEIPT_TOTALS_MISMATCH` |
+| the chain (below) is broken | `chainBroken` | `eReceiptChainBroken` / `POS_ERECEIPT_CHAIN_BROKEN` |
+| it arrived after `dateTimeIssued` + 24 h | (state `Late`) | `eReceiptLate` (both) |
+| `dateTimeIssued` more than 5 minutes ahead of the server; the QR sent ≠ the server's | `clockAhead`, `qrMismatch` (notes only) | — |
+
+These are business rules in `SyncConflicts`: an **online** item is refused (the till builds the receipt again while the customer waits; nothing is posted); an **offline** item is **never refused**: it posts, carries the flags, and its e-receipt is `NeedsCorrection`.
+
+**The chain** follows the device's receipt numbers (its sequence), not the order receipts arrive in (a batch posts sales before returns of the same shift; a till may send its queue in pieces). For a receipt at sequence *n* naming `previousUUID` *p*, among the device's own e-receipts (corrections aside):
+
+- *p* = "" → **Verified** if none has a lower sequence, else **Broken**;
+- the nearest one below *n* has UUID *p* → **Verified** (gaps are voided numbers or receipts still on the way);
+- another receipt has UUID *p* (it is not the nearest below: a receipt was skipped, or *p* is later), or the receipt at *n* − 1 is here with another UUID → **Broken**;
+- otherwise *p* has not arrived → **Unverified**, and checked again when it does: every stored receipt re-checks the device's next one above it (Unverified → Verified, or → Broken: flagged on its receipt, `NeedsCorrection`).
+
+**Stored** (`pos.EReceipts`, not audited: an immutable copy): the receipt and its P12 document (`sa.posSale` / the return's `sa.creditNote`), company, branch, terminal, device, the POS serial, the receipt number, the chain sequence, `uuid`, `previousUUID`, `referenceUUID`, `referenceOldUUID`, `dateTimeIssued`, the time received, **`submitBy`** (`dateTimeIssued` + 24 h), `arrivedLate`, the state, the chain status, the issues, the QR, `totalAmount` (`decimal(19,5)`), the **raw JSON unchanged**, P44's attempts / submission UUID / long id / message, and the correction lineage (`correctionOfId`, `correctedById`). States: **Pending** → (P44) Submitted → Valid / Invalid / Rejected; **NeedsCorrection**; **Late** (needs a Late Submission Request first); **Corrected** (replaced). The P12 document's e-invoice state becomes `Pending` with the UUID and the QR (`ISalesEInvoices.RecordStatusAsync`), the receipt's `EInvoiceStatus` `Pending`, and the outbox gets **`PosEReceiptIssued`** (§14.7).
+
+A **return of a sale not on the server yet** (made offline, still queued or failed) is `Failed` with `POS_ORIGINAL_NOT_SYNCED` when made offline (retried, never rejected; the sale's own sync lets it through); online it stays `POS_RECEIPT_NOT_FOUND` (rejected).
+
+#### 14.5 The contract
+
+Bootstrap and delta (§5.1–5.2) gain three sections; the catalog's items gain their `taxCode`:
+
+```jsonc
+{ …,
+  "serverTime": "2026-11-24T07:59:12.5Z",
+  "eReceipt": {                                 // a configuration section (null in a delta when unchanged; null with the others present: e-receipts are off)
+    "typeVersion": "1.2", "environment": "PreProduction", "portalUrl": "https://preprod.invoicing.eta.gov.eg", "enabledFrom": "2026-11-01",
+    "seller": { "rin": "123456789", "companyTradeName": "…", "branchCode": "0",
+                "branchAddress": { "country": "EG", "governate": "القاهرة", "regionCity": "مدينة نصر", "street": "…", "buildingNumber": "12", "postalCode": "11371" },
+                "deviceSerialNumber": "MKZ-3F9A0C51D2E47B86", "activityCode": "4711" },
+    "posState": "Pending", "currencyCode": "EGP", "buyerIdThreshold": 150000, "submissionHours": 24, "correctionHours": 96, "alertHours": [12, 20, 24],
+    "unitTypes": { "PCS": "EA", … }, "paymentMethods": { "Card": "V", "Cash": "C", "Other": "O" },
+    "taxTypes": [ { "taxCodeId": "…", "code": "VAT14", "taxType": "T1", "subType": "V009" } ],
+    "issues": [ { "field": "seller.branchCode", "code": "TAX_ETA_REQUIRED" } ] },
+  "chainHead": { "uuid": "…", "receiptNumber": "T01-02-000123", "sequence": 123, "dateTimeIssued": "…" } | null,   // always: the device's last e-receipt
+  "catalog": { "changed": [ { …, "taxCode": { "type": "EGS", "code": "EG-123456789-BREAD" } } ], … },
+  "device": { …, "etaSerial": "MKZ-…", "etaModel", "etaOsVersion", "etaState": "Pending", "etaActivatedAt", "heartbeatAt", "pendingReceipts", "oldestPendingIssuedAt" } }
+```
+
+Sync (§5.3): a sale and a return carry `"eReceipt": { "json": "{\"header\":{…}}", "uuid": "…64 hex…", "qr": "https://…" }`; the request may carry `"queue": { "pending": 3, "oldestIssuedAt": "…" }` (what the till still holds after this batch). The results' `data` gain `"eReceipt": { "id", "uuid", "state": "Pending|NeedsCorrection|Late", "chainStatus": "Verified|Unverified|Broken", "submitBy", "issues": [] }`, the response `"chainHead"`.
+
+Heartbeat: `POST /api/pos/device/heartbeat { "pending": 3, "oldestIssuedAt": "…", "posModelFramework": "Makhazin PWA / Chrome 131", "posOsVersion": "Windows 11", "appVersion" }` → `{ "serverTime", "revoked", "etaSerial", "etaState", "alertLevel": 0|12|20|24, "submitBy", "chainHead" }` (a revoked device may still report: it has a queue to drain).
+
+Endpoints: `GET /api/pos/e-receipts?companyId&state&deviceId&from&to&take` (oldest first), `GET /api/pos/e-receipts/needs-correction?companyId` (NeedsCorrection and ETA-Invalid), `GET /api/pos/e-receipts/{id}` (with the raw JSON) — `pos.sales` View, branch scope, a cashier their own receipts' only; `POST /api/pos/devices/{id}/eta/activate` (`pos.terminals` Edit); `GET /api/pos/receipts/{id}` gains `eReceipt`, the print model `eReceipt` (§14.8). Tax: `GET/PUT /api/tax/e-receipts/settings?companyId`, `GET /api/tax/e-receipts/profile?companyId&branchId`, `PUT/DELETE /api/tax/e-receipts/credentials?companyId` (`tax.setup` View / Edit).
+
+#### 14.6 Alerts (`pos:eReceipts`, every 15 minutes, every tenant)
+
+To the branch's supervisors (holders of `sensitive.posAllShifts` there: the branch manager) and the account owners, each once:
+
+- **`pos.eReceiptDeadline`** at **12 h, 20 h and 24 h** of a device's oldest unsynced receipt — by its last queue report (heartbeat or sync); for a device with an open shift that reported an empty queue and went silent, by its last contact (what it sold since is at least that old). A new oldest starts the levels again.
+- **`pos.eReceiptLate`** for receipts that reached the server after their deadline (per device): a portal Late Submission Request (≤ 30 days old) is needed.
+- **`pos.eReceiptCorrectionDue`** for receipts NeedsCorrection or Invalid within a day of their 96-hour limit (per branch).
+
+#### 14.7 P44: what it does with this
+
+- **Read**: `PosEReceiptIssued` (outbox: e-receipt id, receipt, the P12 document, company, branch, device, POS serial, receipt number, the UUIDs, `dateTimeIssued`, received, `submitBy`, state, issues, the raw JSON) and `IPosEReceipts` (`ListAsync` by company, states, device and time, oldest first; `FindAsync`). The `SalesDocumentIssued` of a POS sale or its credit note still comes first, unchanged (status `NotRequired`, authority `manual`): P44 sends the **e-receipt**, not that document, and writes its answer back with `ISalesEInvoices.RecordStatusAsync`.
+- **Token**: `POST /connect/token` on the ETA's identity host, client credentials with the company's ERP-channel client id and secret (`EtaReceiptSettingsService.CredentialsAsync`, decrypted in the Tax module), the POS's `posserial`, `pososversion`, `posmodelframework` (the device's) and the pre-shared key headers; the token lasts 3,600 s. A device whose `etaState` is Pending is activated once (Authenticate POS) and then marked Active.
+- **Submit** `POST /api/v1/receiptsubmissions` the stored JSON **unchanged**, `Pending` ones oldest first before their `submitBy`: 1–500 receipts and ≤ 1.5 MB per batch (ERP channel: several POS in one batch), ≤ 300 lines a receipt; a sale before its return; 202 → `submissionUUID`, accepted and rejected documents; 422 DuplicateSubmission → wait `Retry-After`. Record each attempt (`RecordSubmissionAsync`: Submitted, then Valid / Invalid / Rejected with the ETA's message).
+- **Poll** `GET /api/v1/receiptsubmissions/{id}/details` until the batch is Valid or Invalid; update each receipt.
+- **Correct** NeedsCorrection and Invalid ones: `EtaReceiptCorrection.Prepare(rawJson, firstPrintedUuid, fix)` (content fixed, new UUID, the same `previousUUID`, `referenceOldUUID` = the first UUID printed), `RecordCorrectionAsync` (checked; the original becomes Corrected, the correction Pending with `submitBy` = issued + 96 h), then submit it like any other. A `missing` e-receipt has nothing printed to correct: P44 issues it from the posting as the device's POS (the rules for that are P44's to settle with the ETA).
+- **Late**: `Late` ones (and any past `submitBy`) wait for an approved Late Submission Request, the token is refreshed, then they are submitted (they get the ETA's late flag); older than 30 days: escalate to the tax advisor.
+- A `clockAhead` receipt is submitted once its `dateTimeIssued` has passed.
+
+#### 14.8 Settings, devices and printing
+
+- **Company settings** (`tax.EReceiptSettings`, temporal; Tax module, ADR 0009): enabled, from a date, the environment (Production / PreProduction) and the QR's portal (default `https://invoicing.eta.gov.eg` / `https://preprod.invoicing.eta.gov.eg`), the RIN (default: the branch's registration, else the company's tax number), the activity code of branches without one, the buyer-id threshold (150,000 EGP). The ETA's ERP-channel **client id and secret** are encrypted with ASP.NET Data Protection (purpose `Makhazin.Tax.EtaCredentials` bound to the company), audit-masked, never returned (`hasCredentials`, a hint of the client id); P44 alone decrypts them. Nothing secret is seeded. The ETA branch code and the address are the branch's (P1). `IEtaReceiptSettings.ProfileAsync(company, branch)` resolves what a till's receipts carry and what the branch misses.
+- **Devices**: each registered device gets its **ETA POS serial** (`MKZ-` + 16 random hex digits, unique in the tenant, existing devices got theirs in the migration), never changed and never reused (a revoked device keeps it, deactivated; a replacement is a new device with a new serial and a new chain); the model / framework and OS version it reports (registration, heartbeat); its ETA state Pending → Active (`POST /api/pos/devices/{id}/eta/activate`, an administrator now, P44 through the ETA later) → Deactivated (revocation).
+- **Printing**: the till prints offline from its own data; `GET /api/pos/receipts/{id}/print-model` (a reprint) gives `authorityId` = the UUID, `authorityQr` = the QR string (the PDF draws it), and `eReceipt` with what the device printed (from its stored JSON): RIN, trade name, address, branch code, activity code, POS serial, receipt number, `dateTimeIssued` (UTC), the buyer's id and name, the payment method code, a return's `referenceUUID`, the state. Mandatory on the 80 mm roll (ETA FAQ; Executive Regulation): seller name, address and RIN; receipt serial; date and time; branch; buyer name and national ID from the threshold; each item's description, quantity and value; the exchange rate when not EGP; each tax's type and amount; the total; the payment method; the UUID and the QR image.
+
+#### 14.9 Changes to other modules (D11)
+
+- **Tax**: `Tax.Contracts/EtaReceipts.cs` (the receipt v1.2 records, `EtaReceiptJson`, `EtaSerializer`, `EtaReceiptUuid`, `EtaReceiptQr`, `EtaReceiptValidator`, `EtaReceiptDeadlines`, `EtaReceiptBuilder`, `EtaReceiptCorrection`, `EtaReceiptProfile`, `IEtaReceiptSettings`), errors `TAX_ETA_*`; the `EReceiptSettings` table (migration `EtaReceiptSettings`) and its API.
+- **Sales**: `PosSaleDetail.TaxResult` and `PosReturnResult.TaxResult` (the posted calculation, to compare the e-receipt with). Nothing else: `SalesDocumentIssued` is unchanged (backward compatible).
+- **Inventory**: `CatalogItem.TaxCode` (the GS1/EGS code in the offline catalog).
+- **POS**: `Device` ETA columns, the `EReceipts` table (migration `EtaReceipts`), `PosEReceiptIssued`, `IPosEReceipts`, the e-receipt flags, states and codes, `POS_ORIGINAL_NOT_SYNCED`.
+
 ## Consequences
 
 - The PWA is a thin client of two pure libraries it ports from the contracts (pricing, tax, tender, numbering, ordering, scale) and three endpoints (bootstrap, delta, sync); everything that changes books happens on the server, once, per client id.
-- A receipt is a P12 document: everything sales does (reports, margin, e-invoice, returns) sees POS sales without a POS branch; P44/P45 send POS receipts from the same `SalesDocumentIssued` event.
+- A receipt is a P12 document: everything sales does (reports, margin, e-invoice, returns) sees POS sales without a POS branch; P45 sends Saudi POS receipts from the same `SalesDocumentIssued` event, while P44 sends an Egyptian receipt's e-receipt as the device hashed it (`PosEReceiptIssued`, §14).
+- An Egyptian e-receipt is the device's, not the server's: the server never rebuilds it (its UUID is the hash of the text as written), so a receipt it disagrees with is posted (the money and goods moved) and corrected later with the ETA's own mechanism (`referenceOldUUID`), never refused offline.
 - The variance and summary entries hang on the shift (`pos.shift`), so the shift's GL is one drill-down.
 
 ## Not done (open items)
 
 - **The PWA client** (Angular, IndexedDB cache, service worker, sync queue, keyboard and touch UI, receipt printing via the print model or ESC/POS): not in this code. The server contract above, the pure rules in the contracts and the tests' `Till` driver (`tests/Makhazin.IntegrationTests/PosFixtures.cs`) are what it is built against; the POS endpoints are in the OpenAPI snapshot (`src/frontend/openapi/v1.json`).
-- **D11** (Egyptian rules for issuing e-receipts offline): open. Every receipt carries its `EInvoiceStatus` and the outbox event; whether an Egyptian e-receipt may be handed over before the ETA accepts it, and the offline e-receipt UUID/QR, wait for D11 and P44. The receipt prints the authority's id and QR once P44 records them.
+- **D11** is decided (§14): the till issues and prints the e-receipt offline; nothing is sent to the ETA before P44 (§14.7: token, batches, polling, corrections, late requests). Open: the ETA publishes no worked receipt with its UUID (the vectors are the independent reference's, §14.3) — check them against the ETA's pre-production portal (or its toolkit's UUID call) first thing in P44; whether a missing e-receipt is issued afterwards from the server as the device's POS; the ETA's exact escaping of control characters in strings (Newtonsoft's is assumed; the PWA should keep them out of receipts); per-branch thresholds or several RINs per company; a correction screen (the data and `IPosEReceipts.RecordCorrectionAsync` are there).
 - ZATCA Phase 2 (XML, signing, the device's CSID — `Device.AuthoritySerial` is the slot) is P45; the Phase 1 QR is printed now.
 - An offline supervisor override cannot be verified on the device (no PIN data leaves the server): it is verified at the sync and flagged when wrong.
 - Promotions, loyalty points and gift cards at the till are P21; cable scales, cash drawers and card terminals P47.

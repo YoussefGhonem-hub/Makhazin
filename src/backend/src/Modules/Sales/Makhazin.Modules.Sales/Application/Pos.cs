@@ -171,7 +171,8 @@ internal sealed class PosSalesContract(
                 note.Lines.OrderBy(l => l.LineNo).Where(l => l.InvoiceLineId is not null && l.ItemId is not null)
                     .Select(l => new PosReturnLineResult(l.InvoiceLineId!.Value, l.ItemId!.Value, l.UnitId, l.Quantity, l.BaseQuantity, l.NetAmount, l.TaxAmount, l.LineTotal))
                     .ToList(),
-                Taxes(result), refundAdjustment, note.Refunds.OrderBy(p => p.LineNo).Select(p => new PosPayment(p.TreasuryAccountId, p.Amount, p.Method, p.Reference)).ToList());
+                Taxes(result), refundAdjustment, note.Refunds.OrderBy(p => p.LineNo).Select(p => new PosPayment(p.TreasuryAccountId, p.Amount, p.Method, p.Reference)).ToList(),
+                result);
         }, ct: ct);
     }
 
@@ -231,7 +232,7 @@ internal sealed class PosSalesContract(
             doc.Lines.OrderBy(l => l.LineNo).Where(l => l.ItemId is not null)
                 .Select(l => new PosSaleLineResult(l.Id, l.LineNo, l.ItemId!.Value, l.UnitId ?? Guid.Empty, l.Quantity, l.BaseQuantity, l.UnitPrice, l.ListPrice, l.DiscountAmount,
                     l.NetAmount, l.TaxAmount, l.LineTotal, l.IsFree)).ToList(),
-            Taxes(result));
+            Taxes(result), TaxResult: result);
     }
 
     private static IReadOnlyList<PosTaxTotal> Taxes(TaxDocumentResult? result) =>
