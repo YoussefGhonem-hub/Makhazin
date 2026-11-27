@@ -72,3 +72,84 @@
   color: var(--mk-error);
   font: var(--mk-body-m);
 }
+
+.links {
+  display: grid;
+  gap: 8px;
+}
+
+.link-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 56px;
+  padding: 10px 16px;
+  border: 1px solid var(--mk-outline-variant);
+  border-radius: var(--mk-card-radius);
+  background: var(--mk-card);
+  color: var(--mk-on-surface);
+  text-decoration: none;
+  transition: background var(--mk-fast) var(--mk-ease-standard);
+
+  &:hover {
+    background: var(--mk-hover-layer);
+  }
+
+  > mk-icon:first-child {
+    color: var(--mk-primary);
+  }
+}
+
+.link-text {
+  flex: 1;
+  display: grid;
+}
+
+.link-title {
+  font: var(--mk-label-l);
+}
+
+.chevron {
+  color: var(--mk-on-surface-variant);
+}
+
+.role.off .role-text > span:first-child {
+  color: var(--mk-on-surface-variant);
+}
+
+.warnings {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--mk-card-radius);
+  background: var(--mk-attention);
+  color: var(--mk-on-attention);
+  font: var(--mk-body-m);
+
+  p {
+    margin: 0;
+  }
+
+  ul {
+    margin: 6px 0 0;
+    padding-inline-start: 20px;
+  }
+}
+
+.warnings-title {
+  font: var(--mk-title-s);
+}
+
+.device-now {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link-card {
+    transition: none;
+  }
+}

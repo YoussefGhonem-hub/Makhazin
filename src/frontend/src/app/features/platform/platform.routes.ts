@@ -28,4 +28,10 @@ export const PLATFORM_ROUTES: Routes = [
     data: { titleKey: 'platform.plans.edit', back: { url: '/platform/plans', labelKey: 'nav.plans' }, menu: 'plans' },
     loadComponent: () => import('./plan-editor.page').then((m) => m.PlanEditorPage),
   },
+  {
+    // The platform team (ADR 0012 §13): built with the access screens (features/access).
+    path: 'staff',
+    data: { titleKey: 'access.nav.platformStaff' },
+    loadComponent: () => import('../access/platform-staff.page').then((m) => m.PlatformStaffPage),
+  },
 ];

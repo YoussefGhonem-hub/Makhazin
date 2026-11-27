@@ -29,14 +29,19 @@ import { StateSwitcher, StateTemplate, ViewState } from '../../../shared/ui/stat
 import { SubmitStatus } from '../../../shared/ui/submit-button';
 import { MkSwitch } from '../../../shared/ui/switch';
 import { dirtyCounter } from '../../../shared/util/loadable';
-import { CONDITION_OPERATORS, ConditionDraft, RULE_FACTS, RuleDraft, StepDraft, emptyStep, fromDto, ruleProblems, toRequest } from './rule-draft';
+import { type HasUnsavedChanges, warnBeforeUnload } from '../../../shared/forms/unsaved-changes';
+import { Badge } from '../../../shared/ui/chips';
+import { CONDITION_OPERATORS, ConditionDraft, EscalationKind, FLAG_FACTS, RULE_FACTS, RuleDraft, StepDraft, emptyStep, fromDto, ruleProblems, toRequest } from './rule-draft';
+import { factLabel } from './rule-text';
 
 type StepGroup = FormGroup<{
   kind: FormControl<'user' | 'role'>;
   approverUserId: FormControl<string | null>;
   approverRoleId: FormControl<string | null>;
   escalateAfterHours: FormControl<number | null>;
+  escalateKind: FormControl<EscalationKind>;
   escalateToUserId: FormControl<string | null>;
+  escalateToRoleId: FormControl<string | null>;
 }>;
 
 type ConditionGroup = FormGroup<{
@@ -48,8 +53,10 @@ type ConditionGroup = FormGroup<{
 /**
  * An approval rule (P3): for which documents (type, company, branch), when (conditions on the
  * document's facts, e.g. amount ≥ 10,000 — no condition means always), and who approves, step by
- * step (a person or anyone with a role, with an optional escalation after some hours). Steps are
- * reordered by dragging or with the arrow buttons.
+ * step (a person or anyone with a role, with an optional escalation after some hours to a person, to
+ * the first holder of a role who may approve the amount, or to an account owner). Steps are reordered
+ * by dragging or with the arrow buttons. Rules seeded with a module (`seedKey`, ADR 0014 §17) are
+ * marked as defaults and are ordinary rules otherwise.
  */
 @Component({
   selector: 'mk-approval-rule-editor-page',
@@ -76,6 +83,7 @@ type ConditionGroup = FormGroup<{
     StateSwitcher,
     StateTemplate,
     Icon,
+    Badge,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -98,6 +106,9 @@ type ConditionGroup = FormGroup<{
                   <span>{{ 'errors.CONCURRENCY_CONFLICT' | t }}</span>
                   <button type="button" mkButton="text" size="sm" (click)="load()">{{ 'common.reload' | t }}</button>
                 </div>
+              }
+              @if (rule()?.seedKey) {
+                <p class="seeded" role="note" data-testid="rule-seeded"><mk-badge tone="info">{{ 'access.rules.seeded' | t }}</mk-badge>{{ 'access.rules.seededHint' | t }}</p>
               }
               <mk-form-section [title]="'rules.which' | t" [description]="'rules.whichHint' | t">
                 <mk-field for="documentTypeKey" [label]="'rules.documentType' | t" [control]="form.controls.documentTypeKey" required>
@@ -134,7 +145,7 @@ type ConditionGroup = FormGroup<{
                       <mk-field [for]="'operator-' + i" [label]="'rules.operator' | t">
                         <mk-select [inputId]="'operator-' + i" formControlName="operator" [options]="operatorOptions()" />
                       </mk-field>
-                      <mk-field [for]="'value-' + i" [label]="'rules.value' | t" [control]="condition.controls.value">
+                      <mk-field [for]="'value-' + i" [label]="'rules.value' | t" [hint]="isFlag(condition.controls.fact.value) ? ('access.rules.flagHint' | t) : null" [control]="condition.controls.value">
                         <mk-number-input [inputId]="'value-' + i" formControlName="value" [fractionDigits]="2" />
                       </mk-field>
                       <button type="button" mkIconButton class="remove" [label]="'rules.removeCondition' | t" [disabled]="form.disabled" (click)="removeCondition(i)">
@@ -180,9 +191,25 @@ type ConditionGroup = FormGroup<{
                             <mk-number-input [inputId]="'hours-' + i" formControlName="escalateAfterHours" [min]="1" [max]="720" [suffix]="'rules.hours' | t" />
                           </mk-field>
                           @if (step.controls.escalateAfterHours.value !== null) {
-                            <mk-field [for]="'escalate-' + i" [label]="'rules.escalateTo' | t" [control]="step.controls.escalateToUserId" required>
-                              <mk-select [inputId]="'escalate-' + i" formControlName="escalateToUserId" [options]="lookups.userOptions()" filter [placeholder]="'rules.pickUser' | t" />
-                            </mk-field>
+                            <div class="escalate-kind">
+                              <span class="escalate-kind-label" [id]="'escalate-kind-label-' + i">{{ 'access.rules.escalateToKind' | t }}</span>
+                              <mk-radio-group appearance="segmented" [inputId]="'escalate-kind-' + i" formControlName="escalateKind" [options]="escalateKindOptions()" [ariaLabelledby]="'escalate-kind-label-' + i" />
+                            </div>
+                            @switch (step.controls.escalateKind.value) {
+                              @case ('user') {
+                                <mk-field [for]="'escalate-' + i" [label]="'rules.escalateTo' | t" [control]="step.controls.escalateToUserId" required>
+                                  <mk-select [inputId]="'escalate-' + i" formControlName="escalateToUserId" [options]="lookups.userOptions()" filter [placeholder]="'rules.pickUser' | t" />
+                                </mk-field>
+                              }
+                              @case ('role') {
+                                <mk-field [for]="'escalate-role-' + i" [label]="'access.rules.escalateToRole' | t" [hint]="'access.rules.escalateRoleHint' | t" [control]="step.controls.escalateToRoleId" required>
+                                  <mk-select [inputId]="'escalate-role-' + i" formControlName="escalateToRoleId" [options]="lookups.roleOptions()" filter [placeholder]="'rules.pickRole' | t" />
+                                </mk-field>
+                              }
+                              @default {
+                                <p class="owner-hint">{{ 'access.rules.escalateOwnerHint' | t }}</p>
+                              }
+                            }
                           }
                         </div>
                       </div>
@@ -236,9 +263,13 @@ type ConditionGroup = FormGroup<{
     .step-body { display: grid; gap: 12px; }
     .escalation { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
     .problem { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--mk-error); font: var(--mk-body-s); }
+    .seeded { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; color: var(--mk-on-surface-variant); font: var(--mk-body-m); }
+    .escalate-kind { grid-column: 1 / -1; display: grid; gap: 6px; justify-items: start; }
+    .escalate-kind-label { font: var(--mk-label-m); color: var(--mk-on-surface-variant); }
+    .owner-hint { align-self: end; margin: 0; padding-block-end: 10px; color: var(--mk-on-surface-variant); font: var(--mk-body-s); }
   `,
 })
-export class ApprovalRuleEditorPage implements OnInit {
+export class ApprovalRuleEditorPage implements OnInit, HasUnsavedChanges {
   private readonly api = inject(ApprovalRulesApi);
   protected readonly lookups = inject(SettingsLookups);
   private readonly router = inject(Router);
@@ -292,12 +323,36 @@ export class ApprovalRuleEditorPage implements OnInit {
   );
   protected readonly companyOptions = computed(() => [{ value: null, label: this.i18n.t('series.allCompanies') }, ...this.lookups.companyOptions()]);
   protected readonly branchOptions = computed(() => [{ value: null, label: this.i18n.t('series.allBranches') }, ...this.lookups.branchOptions(this.companyId())]);
-  protected readonly factOptions = computed(() => RULE_FACTS.map((f) => ({ value: f, label: this.i18n.t(`rules.fact.${f}`) })));
+  /** Facts a saved rule tests that the list above does not know (a module's own facts), kept selectable. */
+  private readonly extraFacts = signal<string[]>([]);
+  protected readonly factOptions = computed(() =>
+    [...RULE_FACTS, ...this.extraFacts().filter((f) => !(RULE_FACTS as readonly string[]).includes(f))].map((f) => ({
+      value: f,
+      label: (RULE_FACTS as readonly string[]).includes(f) ? factLabel(this.i18n, f) : this.i18n.t('access.rules.unknownFact', { fact: factLabel(this.i18n, f) }),
+    })),
+  );
+  protected readonly escalateKindOptions = computed(() => [
+    { value: 'owner' as const, label: this.i18n.t('access.rules.escalateKinds.owner') },
+    { value: 'role' as const, label: this.i18n.t('access.rules.escalateKinds.role') },
+    { value: 'user' as const, label: this.i18n.t('access.rules.escalateKinds.user') },
+  ]);
   protected readonly operatorOptions = computed(() => CONDITION_OPERATORS.map((o) => ({ value: o, label: this.i18n.t(`rules.op.${o}`) })));
   protected readonly kindOptions = computed(() => [
     { value: 'role', label: this.i18n.t('rules.byRole'), icon: 'shield' as const },
     { value: 'user', label: this.i18n.t('rules.byUser'), icon: 'user' as const },
   ]);
+
+  constructor() {
+    warnBeforeUnload(() => this.hasUnsavedChanges());
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.canEdit() && this.status() === 'idle' && this.dirty.count() > 0;
+  }
+
+  protected isFlag(fact: string): boolean {
+    return FLAG_FACTS.includes(fact);
+  }
 
   async ngOnInit(): Promise<void> {
     await this.lookups.load();
@@ -339,11 +394,14 @@ export class ApprovalRuleEditorPage implements OnInit {
       approverUserId: this.fb.control<string | null>(s.approverUserId),
       approverRoleId: this.fb.control<string | null>(s.approverRoleId),
       escalateAfterHours: this.fb.control<number | null>(s.escalateAfterHours, [Validators.min(1), Validators.max(720)]),
+      escalateKind: this.fb.control<EscalationKind>(s.escalateKind),
       escalateToUserId: this.fb.control<string | null>(s.escalateToUserId),
+      escalateToRoleId: this.fb.control<string | null>(s.escalateToRoleId),
     });
   }
 
   private apply(draft: RuleDraft): void {
+    this.extraFacts.set(draft.conditions.map((c) => c.fact));
     this.conditions.clear({ emitEvent: false });
     this.steps.clear({ emitEvent: false });
     for (const c of draft.conditions) this.conditions.push(this.conditionGroup(c), { emitEvent: false });

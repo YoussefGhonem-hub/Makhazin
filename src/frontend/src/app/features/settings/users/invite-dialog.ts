@@ -5,6 +5,8 @@ import type { BranchDto, InvitationDto, RoleDto } from '../../../core/api/api-ty
 import { ErrorMessages, applyServerErrors } from '../../../core/errors/error-messages';
 import { I18n } from '../../../core/i18n/i18n.service';
 import { NamePipe, TranslatePipe } from '../../../core/i18n/pipes';
+import { SessionService } from '../../../core/session/session.service';
+import { Badge } from '../../../shared/ui/chips';
 import { Field } from '../../../shared/ui/form/field';
 import { Icon } from '../../../shared/ui/icon/icon';
 import { Shake } from '../../../shared/ui/shake';
@@ -21,7 +23,7 @@ import { MkSwitch } from '../../../shared/ui/switch';
  */
 @Component({
   selector: 'mk-invite-dialog',
-  imports: [ReactiveFormsModule, MkDialog, MkInput, MkCheckbox, MkSelect, MkSwitch, TranslatePipe, NamePipe, Field, SubmitButton, Shake, Icon],
+  imports: [ReactiveFormsModule, MkDialog, MkInput, MkCheckbox, MkSelect, MkSwitch, TranslatePipe, NamePipe, Field, SubmitButton, Shake, Icon, Badge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <mk-dialog [visible]="visible()" (visibleChange)="visible.set($event)" [header]="'users.invite.title' | t" width="34rem">
@@ -38,8 +40,16 @@ import { MkSwitch } from '../../../shared/ui/switch';
             <label class="mk-check-row">
               <mk-checkbox [inputId]="'role-' + role.id" [formControl]="$any(roleControl(role.id))" />
               <span dir="auto">{{ role | mkName }}</span>
-              @if (role.grantsAll) {
+              @if (role.isAccountOwner) {
+                <span class="mk-body-s mk-muted">· {{ 'access.member.ownerRoleHint' | t }}</span>
+              } @else if (role.grantsAll) {
                 <span class="mk-body-s mk-muted">· {{ 'roles.allPermissions' | t }}</span>
+              }
+              @if (role.moduleKey) {
+                <mk-badge tone="attention">{{ 'access.roles.packageShort' | t }}</mk-badge>
+              }
+              @if (role.isExternal) {
+                <mk-badge tone="warning">{{ 'access.roles.externalShort' | t }}</mk-badge>
               }
             </label>
           }
@@ -82,6 +92,7 @@ export class InviteDialog {
   private readonly api = inject(UsersApi);
   private readonly errors = inject(ErrorMessages);
   private readonly i18n = inject(I18n);
+  private readonly session = inject(SessionService);
   private readonly fb = inject(FormBuilder).nonNullable;
 
   readonly visible = model(false);
@@ -107,7 +118,10 @@ export class InviteDialog {
       const roles = this.roles();
       const group = this.form.controls.roles;
       for (const role of roles) {
-        if (!group.contains(role.id)) group.addControl(role.id, this.fb.control(false));
+        if (!group.contains(role.id)) {
+          // Only an account owner gives the Account Owner role (OWNER_PROTECTED otherwise).
+          group.addControl(role.id, this.fb.control({ value: false, disabled: role.isAccountOwner && !this.session.isOwner() }));
+        }
       }
     });
     effect(() => {

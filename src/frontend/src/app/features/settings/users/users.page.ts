@@ -113,6 +113,10 @@ export class UsersPage implements OnInit {
   protected onInvited(invitation: InvitationDto): void {
     this.invitations.update((list) => [invitation, ...list.filter((i) => i.id !== invitation.id)]);
     this.notify.success('users.invite.sent', { email: invitation.email });
+    // Segregation of duties (ADR 0012 §9): the invited roles may break a rule together; allowed, and said.
+    for (const conflict of invitation.warnings ?? []) {
+      this.notify.info('users.dutyConflict', { rule: this.i18n.name(conflict) });
+    }
     this.select('invitations');
   }
 

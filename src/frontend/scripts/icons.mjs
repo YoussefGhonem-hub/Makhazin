@@ -232,6 +232,12 @@ const ICONS = {
   // pos: start
   // pos: end
   // access: start
+  'shield-check': ['shield-check', { solid: [0], knock: [1] }],
+  'shield-alert': ['shield-alert', { solid: [0], knock: [1, 2] }],
+  'user-cog': ['user-cog', { solid: [9, 10] }],
+  'calendar-clock': ['calendar-clock', { solid: [5], knock: [1] }],
+  laptop: ['laptop', { solid: [0], knock: [1] }],
+  'user-lock': ['user-lock', { solid: [2, 3] }],
   // access: end
 };
 

@@ -7087,6 +7087,46 @@
         }
       }
     },
+    "/api/roles/{id}/defaults": {
+      "get": {
+        "tags": [
+          "Roles"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleDefaultsDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleDefaultsDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleDefaultsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/roles/{id}/reset-defaults": {
       "post": {
         "tags": [
@@ -58217,6 +58257,50 @@
           "Declined",
           "Awarded"
         ]
+      },
+      "RoleDefaultsDto": {
+        "required": [
+          "roleId",
+          "key",
+          "isPredefined",
+          "permissions",
+          "missing",
+          "extra"
+        ],
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isPredefined": {
+            "type": "boolean"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "extra": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
       },
       "RoleDto": {
         "required": [

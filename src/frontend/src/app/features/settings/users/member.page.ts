@@ -1,5 +1,8 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { AccessApi } from '../../../core/api/api-access';
+import type { DutyConflictDto } from '../../../core/api/api-access.types';
 import { OrganizationApi, RolesApi, UsersApi } from '../../../core/api/api';
 import type { BranchDto, MemberDto, RoleDto } from '../../../core/api/api-types';
 import { ErrorMessages, applyServerErrors } from '../../../core/errors/error-messages';
@@ -13,22 +16,34 @@ import { Field } from '../../../shared/ui/form/field';
 import { FormSection } from '../../../shared/ui/form/form-layout';
 import { Icon } from '../../../shared/ui/icon/icon';
 import { Page } from '../../../shared/ui/page';
+import { MkRadioGroup } from '../../../shared/ui/radio';
 import { Skeleton } from '../../../shared/ui/skeleton';
 import { StateSwitcher, StateTemplate, ViewState } from '../../../shared/ui/state-switcher';
 import { SubmitButton, SubmitStatus } from '../../../shared/ui/submit-button';
 import { MkSelect } from '../../../shared/ui/select';
 import { MkCheckbox } from '../../../shared/ui/checkbox';
 import { MkSwitch } from '../../../shared/ui/switch';
+import { inForce } from '../../access/access-rules';
+import { moduleLabel } from '../../access/permission-labels';
 
-/** One member (P2): their roles, their data scope (branches, own customers only), and access on or off. */
+type DeviceChoice = 'follow' | 'required' | 'never';
+
+/**
+ * One member (P2, ADR 0012 §2–§3, §9, §12): their roles (several add up; package roles count only
+ * while their module is on; only an owner gives the Account Owner role), the duty conflicts the roles
+ * raise together, their data scope, the trusted-device restriction, access on or off, and links to
+ * their effective access and their audit trail.
+ */
 @Component({
   selector: 'mk-member-page',
   imports: [
     FormsModule,
     ReactiveFormsModule,
+    RouterLink,
     MkCheckbox,
     MkSelect,
     MkSwitch,
+    MkRadioGroup,
     TranslatePipe,
     DatePipe,
     DigitsPipe,
@@ -50,6 +65,7 @@ import { MkSwitch } from '../../../shared/ui/switch';
 export class MemberPage implements OnInit {
   private readonly users = inject(UsersApi);
   private readonly rolesApi = inject(RolesApi);
+  private readonly access = inject(AccessApi);
   private readonly org = inject(OrganizationApi);
   private readonly errors = inject(ErrorMessages);
   private readonly notify = inject(Notify);
@@ -67,9 +83,12 @@ export class MemberPage implements OnInit {
   protected readonly state = computed<ViewState>(() => (this.loadError() ? 'error' : this.member() ? 'content' : 'loading'));
   protected readonly canEdit = computed(() => this.session.can('identity.users.edit'));
   protected readonly isSelf = computed(() => this.member()?.userId === this.session.user()?.id);
+  /** Only an account owner gives or takes the Account Owner role, or changes an owner's roles. */
+  protected readonly canManageOwners = computed(() => this.session.isOwner());
 
   protected readonly selectedRoles = signal<Set<string>>(new Set());
   protected readonly rolesStatus = signal<SubmitStatus>('idle');
+  protected readonly warnings = signal<DutyConflictDto[]>([]);
   protected readonly rolesDirty = computed(() => {
     const member = this.member();
     if (!member) return false;
@@ -85,6 +104,24 @@ export class MemberPage implements OnInit {
   protected readonly scopeStatus = signal<SubmitStatus>('idle');
   protected readonly scopeError = signal<string | null>(null);
   protected readonly accessBusy = signal(false);
+
+  protected readonly device = signal<DeviceChoice>('follow');
+  protected readonly deviceStatus = signal<SubmitStatus>('idle');
+  protected readonly deviceDirty = computed(() => this.device() !== choiceOf(this.member()?.requiresTrustedDevice));
+  protected readonly deviceOptions = computed(() => [
+    { value: 'follow' as const, label: this.i18n.t('access.member.deviceFollow') },
+    { value: 'required' as const, label: this.i18n.t('access.member.deviceRequired') },
+    { value: 'never' as const, label: this.i18n.t('access.member.deviceNever') },
+  ]);
+  /** Whether the member is held to trusted devices now: their own setting, else any of their roles in force; never an owner. */
+  protected readonly deviceNow = computed(() => {
+    const member = this.member();
+    if (!member || member.isOwner) return false;
+    const choice = this.device();
+    if (choice !== 'follow') return choice === 'required';
+    const modules = this.session.modules();
+    return this.roles().some((r) => this.selectedRoles().has(r.id) && r.requiresTrustedDevice && inForce(r, modules));
+  });
 
   protected readonly branchOptions = computed(() => this.branches().map((b) => ({ value: b.id, label: this.i18n.name(b) })));
 
@@ -114,8 +151,25 @@ export class MemberPage implements OnInit {
   private apply(member: MemberDto): void {
     this.member.set(member);
     this.selectedRoles.set(new Set(member.roleIds));
+    this.device.set(choiceOf(member.requiresTrustedDevice));
     this.scope.reset({ allBranches: member.scope.allBranches, branchIds: member.scope.branchIds, ownCustomersOnly: member.scope.ownCustomersOnly });
     if (!this.canEdit()) this.scope.disable();
+  }
+
+  protected moduleName(key: string | null | undefined): string {
+    return moduleLabel(this.i18n, key);
+  }
+
+  protected roleInForce(role: RoleDto): boolean {
+    return inForce(role, this.session.modules());
+  }
+
+  /** A role this user may not tick: the Account Owner role (or any role of an owner) for someone who is not an owner. */
+  protected roleLocked(role: RoleDto): boolean {
+    if (!this.canEdit()) return true;
+    const member = this.member();
+    if (!this.canManageOwners() && (role.isAccountOwner || member?.isOwner)) return true;
+    return false;
   }
 
   protected toggleRole(id: string, on: boolean): void {
@@ -135,16 +189,33 @@ export class MemberPage implements OnInit {
       const roleIds = [...this.selectedRoles()];
       const result = await this.users.setRoles(member.userId, roleIds);
       this.rolesStatus.set('success');
-      this.member.set({ ...member, roleIds });
-      this.notify.success('users.rolesSaved');
+      this.member.set({ ...member, roleIds: result.roleIds ?? roleIds });
+      this.selectedRoles.set(new Set(result.roleIds ?? roleIds));
       // Segregation of duties (SPEC §4.1): conflicting roles are allowed, recorded and shown.
-      for (const conflict of result.warnings) {
-        this.notify.info('users.dutyConflict', { rule: this.i18n.name(conflict) });
-      }
+      this.warnings.set(result.warnings ?? []);
+      if (result.warnings?.length) this.notify.info('access.roles.savedWithWarnings', { count: result.warnings.length });
+      else this.notify.success('users.rolesSaved');
       if (this.isSelf()) void this.session.reload();
       setTimeout(() => this.rolesStatus.set('idle'), 900);
     } catch (error) {
       this.rolesStatus.set('idle');
+      this.notify.error(error);
+    }
+  }
+
+  protected async saveDevice(): Promise<void> {
+    const member = this.member();
+    if (!member) return;
+    this.deviceStatus.set('loading');
+    try {
+      const choice = this.device();
+      const saved = await this.access.setDeviceRestriction(member.userId, choice === 'follow' ? null : choice === 'required');
+      this.member.set({ ...member, requiresTrustedDevice: saved.requiresTrustedDevice ?? null });
+      this.deviceStatus.set('success');
+      this.notify.success('access.member.deviceSaved');
+      setTimeout(() => this.deviceStatus.set('idle'), 900);
+    } catch (error) {
+      this.deviceStatus.set('idle');
       this.notify.error(error);
     }
   }
@@ -197,4 +268,8 @@ export class MemberPage implements OnInit {
       this.accessBusy.set(false);
     }
   }
+}
+
+function choiceOf(required: boolean | null | undefined): DeviceChoice {
+  return required === true ? 'required' : required === false ? 'never' : 'follow';
 }

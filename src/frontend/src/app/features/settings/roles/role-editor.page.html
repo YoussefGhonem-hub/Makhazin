@@ -1,10 +1,6 @@
 <mk-page [title]="isNew() ? ('roles.new' | t) : (role() | mkName)" width="wide">
-  @if (role(); as r) {
-    @if (!r.isSystem && canEdit()) {
-      <button mkActions type="button" class="mk-btn mk-btn--danger-text" (click)="remove()">
-        <mk-icon name="trash" [size]="18" />{{ 'common.delete' | t }}
-      </button>
-    }
+  @if (role() && menu().length) {
+    <mk-menu-button mkActions [items]="menu()" [label]="'access.common.more' | t" icon="ellipsis-v" />
   }
 
   <mk-state-switcher [state]="state()" [errorMessage]="loadError()" (retry)="load()">
@@ -17,6 +13,54 @@
 
     <ng-template mkState="content">
       <form [formGroup]="form" (ngSubmit)="save()" novalidate class="editor">
+        @if (role(); as r) {
+          <div class="badges" [attr.aria-label]="'access.roles.kind' | t">
+            @if (r.isAccountOwner) {
+              <mk-badge tone="info"><mk-icon name="verified" [size]="12" />{{ 'access.roles.accountOwner' | t }}</mk-badge>
+            } @else if (r.grantsAll) {
+              <mk-badge tone="info">{{ 'roles.allPermissions' | t }}</mk-badge>
+            }
+            @if (r.isSystem) {
+              <mk-badge>{{ 'roles.system' | t }}</mk-badge>
+            } @else {
+              <mk-badge>{{ 'access.roles.custom' | t }}</mk-badge>
+            }
+            @if (r.moduleKey) {
+              <mk-badge tone="attention"><mk-icon name="box" [size]="12" />{{ 'access.roles.package' | t: { module: moduleName(r.moduleKey) } }}</mk-badge>
+            }
+            @if (r.isExternal) {
+              <mk-badge tone="warning">{{ 'access.roles.external' | t }}</mk-badge>
+            }
+            <span class="mk-body-s mk-muted members">{{ 'access.roles.heldBy' | t: { count: r.memberCount } }}</span>
+          </div>
+        }
+
+        @if (conflict()) {
+          <div class="banner danger" role="alert">
+            <mk-icon name="exclamation-triangle" [size]="18" />
+            <span>{{ 'errors.CONCURRENCY_CONFLICT' | t }}</span>
+            <button type="button" mkButton="text" size="sm" (click)="load()">{{ 'common.reload' | t }}</button>
+          </div>
+        }
+
+        @if (role()?.warnings?.length) {
+          <section class="banner warning" role="status" data-testid="role-warnings">
+            <mk-icon name="shield-alert" [size]="20" />
+            <div>
+              <p class="banner-title">{{ 'access.duties.warningTitle' | t }}</p>
+              <p>{{ 'access.roles.warningsText' | t }}</p>
+              <ul>
+                @for (w of role()!.warnings!; track w.ruleId) {
+                  <li><span dir="auto">{{ w | mkName }}</span></li>
+                }
+              </ul>
+              @if (session.can('identity.roles.view')) {
+                <a routerLink="/settings/duty-conflicts" class="link">{{ 'access.duties.open' | t }}</a>
+              }
+            </div>
+          </section>
+        }
+
         <mk-form-layout class="details">
           <mk-form-section [title]="'roles.details' | t">
             <mk-field for="nameAr" [label]="'org.nameAr' | t" [control]="form.controls.nameAr" required>
@@ -37,9 +81,46 @@
                 {{ ((grantsAll() || form.controls.requiresTwoFactor.value) ? 'common.yes' : 'common.no') | t }}
               </label>
             </mk-field>
-            <mk-field for="maxDiscountPercent" [label]="'roles.maxDiscount' | t" [hint]="'roles.maxDiscountHint' | t" [control]="form.controls.maxDiscountPercent">
-              <mk-number-input inputId="maxDiscountPercent" formControlName="maxDiscountPercent" [min]="0" [max]="100" suffix="%" [fractionDigits]="2" />
+            <mk-field for="requiresTrustedDevice" [label]="'access.roles.trustedDevice' | t" [hint]="'access.roles.trustedDeviceHint' | t">
+              <label class="mk-check-row">
+                <mk-switch inputId="requiresTrustedDevice" formControlName="requiresTrustedDevice" />
+                {{ (form.controls.requiresTrustedDevice.value ? 'common.yes' : 'common.no') | t }}
+              </label>
             </mk-field>
+          </mk-form-section>
+
+          <mk-form-section [title]="'access.limits.title' | t" [description]="'access.limits.hint' | t" [columns]="1" data-testid="role-limits">
+            @if (grantsAll()) {
+              <p class="note" role="note"><mk-icon name="info-circle" [size]="18" />{{ 'access.limits.everything' | t }}</p>
+            } @else {
+              @for (kind of limitKinds(); track kind) {
+                <div class="limit">
+                  <div class="limit-text">
+                    <span class="limit-name" [id]="'limit-' + kind + '-label'">{{ 'access.limits.kinds.' + kind | t }}</span>
+                    <span class="mk-body-s mk-muted">{{ 'access.limits.help.' + kind | t }}</span>
+                  </div>
+                  <mk-radio-group
+                    appearance="segmented"
+                    [inputId]="'limit-' + kind"
+                    [formControlName]="kind + 'Mode'"
+                    [options]="limitModeOptions()"
+                    [ariaLabelledby]="'limit-' + kind + '-label'"
+                  />
+                  @if (limitMode(kind) === 'amount') {
+                    <mk-field [for]="'limit-' + kind + '-amount'" [label]="'access.limits.amount' | t" [control]="limitAmountControl(kind)" required>
+                      <mk-number-input
+                        [inputId]="'limit-' + kind + '-amount'"
+                        [formControlName]="kind + 'Amount'"
+                        [min]="0"
+                        [max]="kind === 'discount' ? 100 : null"
+                        [fractionDigits]="2"
+                        [suffix]="kind === 'discount' ? '%' : null"
+                      />
+                    </mk-field>
+                  }
+                </div>
+              }
+            }
           </mk-form-section>
         </mk-form-layout>
 
@@ -47,33 +128,118 @@
           <header class="permissions-head">
             <div>
               <h2 class="title">{{ 'roles.permissions' | t }}</h2>
-              <p class="mk-body-m mk-muted">{{ 'roles.permissionsHint' | t }}</p>
+              <p class="mk-body-m mk-muted">{{ (mode() === 'deny' ? 'access.roles.denyHint' : 'roles.permissionsHint') | t }}</p>
             </div>
-            <span class="count">
-              {{ 'roles.granted' | t }} <bdi dir="ltr" class="mk-num">{{ grantedCount() | mkNumber }}</bdi>
-            </span>
+            <div class="head-side">
+              <span class="count">
+                {{ 'roles.granted' | t }} <bdi dir="ltr" class="mk-num">{{ grantedCount() | mkNumber }}</bdi>
+                @if (denies().size) {
+                  · <span class="denied-count">{{ 'access.roles.deniedCount' | t: { count: denies().size } }}</span>
+                }
+              </span>
+              @if (!isOwnerRole()) {
+                <mk-radio-group
+                  appearance="segmented"
+                  inputId="matrix-mode"
+                  [value]="mode()"
+                  (valueChange)="mode.set($any($event))"
+                  [options]="modeOptions()"
+                  [ariaLabel]="'access.roles.mode' | t"
+                />
+              }
+            </div>
           </header>
 
-          @if (grantsAll()) {
-            <p class="gm-note" role="note"><mk-icon name="verified" [size]="18" />{{ 'roles.gmNote' | t }}</p>
+          @if (isOwnerRole()) {
+            <p class="gm-note" role="note"><mk-icon name="verified" [size]="18" />{{ 'access.roles.ownerNote' | t }}</p>
+          } @else if (grantsAll()) {
+            <p class="gm-note" role="note"><mk-icon name="verified" [size]="18" />{{ 'access.roles.gmNote' | t }}</p>
+          }
+
+          @if (defaults()) {
+            <div class="defaults" [class.differs]="missingDefaults() > 0" role="status" data-testid="role-defaults">
+              <span class="dot" aria-hidden="true"></span>
+              <span class="defaults-text">
+                @if (missingDefaults() > 0) {
+                  {{ 'access.roles.defaultsMissing' | t: { count: missingDefaults() } }}
+                } @else {
+                  {{ 'access.roles.defaultsMatch' | t }}
+                }
+                @if (extraGrants() > 0) {
+                  {{ 'access.roles.defaultsExtra' | t: { count: extraGrants() } }}
+                }
+                <span class="mk-muted">{{ 'access.roles.defaultsLegend' | t }}</span>
+              </span>
+              @if (missingDefaults() > 0 && canEdit()) {
+                <button type="button" mkButton="tonal" size="sm" (click)="resetDefaults()">
+                  <mk-icon name="restore" [size]="16" />{{ 'access.roles.resetDefaults' | t }}
+                </button>
+              }
+            </div>
           }
 
           @if (catalog(); as c) {
-            <mk-permission-matrix [catalog]="c" [selected]="shown()" [readOnly]="readOnlyMatrix()" (changed)="setPermissions($event)" />
+            <mk-permission-matrix
+              [catalog]="c"
+              [selected]="shown()"
+              [denied]="denies()"
+              [mode]="mode()"
+              [readOnly]="readOnlyMatrix()"
+              [denyReadOnly]="denyReadOnly()"
+              [ownerRole]="isOwnerRole()"
+              [defaults]="defaults()"
+              (changed)="setPermissions($event)"
+              (deniedChange)="setDenies($event)"
+            />
 
-            @if (c.sensitive.length) {
-              <mk-form-section class="sensitive" [title]="'roles.sensitive' | t" [description]="'roles.sensitiveHint' | t">
-                @for (item of c.sensitive; track item.key) {
-                  <label class="mk-check-row sensitive-row">
-                    <mk-switch [inputId]="item.key"
-                      [ngModel]="shown().has(item.key)"
-                      [ngModelOptions]="{ standalone: true }"
-                      [disabled]="readOnlyMatrix()"
-                      (ngModelChange)="toggleSensitive(item.key, $event)"
-                    />
-                    <span dir="auto">{{ item | mkName }}</span>
-                  </label>
-                }
+            @for (group of sensitiveGroups(); track group.key) {
+              <mk-form-section class="sensitive" [title]="group.titleKey | t" [description]="group.hintKey | t" [columns]="1">
+                <ul class="sensitive-list">
+                  @for (item of group.items; track item.key) {
+                    <li class="sensitive-row" [attr.data-key]="item.key">
+                      @if (mode() === 'deny' && !isOwnerRole()) {
+                        <button
+                          type="button"
+                          class="deny"
+                          [class.on]="denies().has(item.key)"
+                          [attr.aria-pressed]="denies().has(item.key)"
+                          [disabled]="denyReadOnly() || (item.ownerOnly && !isOwnerRole())"
+                          [attr.aria-label]="'access.roles.denySensitive' | t: { name: (item | mkName) }"
+                          (click)="toggleSensitiveDeny(item)"
+                        >
+                          <mk-icon [name]="denies().has(item.key) ? 'ban' : 'circle'" [size]="16" />
+                        </button>
+                      } @else if (denies().has(item.key) && !isOwnerRole()) {
+                        <span class="denied" role="img" [attr.aria-label]="'access.roles.deniedSensitive' | t: { name: (item | mkName) }">
+                          <mk-icon name="ban" [size]="16" />
+                        </span>
+                      } @else {
+                        <mk-switch
+                          [inputId]="item.key"
+                          [ngModel]="shown().has(item.key)"
+                          [ngModelOptions]="{ standalone: true }"
+                          [disabled]="readOnlyMatrix() || (item.ownerOnly && !isOwnerRole())"
+                          (ngModelChange)="toggleSensitive(item, $event)"
+                          [ariaLabel]="item | mkName"
+                        />
+                      }
+                      <span class="sensitive-text">
+                        <span class="sensitive-name">
+                          <span dir="auto">{{ item | mkName }}</span>
+                          @if (item.ownerOnly) {
+                            <mk-badge tone="attention">{{ 'access.roles.ownerOnly' | t }}</mk-badge>
+                          }
+                          @if (defaults()?.has(item.key)) {
+                            <span class="dot" [attr.aria-label]="'access.roles.isDefault' | t" role="img"></span>
+                          }
+                        </span>
+                        @if (sensitiveHelp(item); as help) {
+                          <span class="mk-body-s mk-muted">{{ help }}</span>
+                        }
+                      </span>
+                    </li>
+                  }
+                </ul>
               </mk-form-section>
             }
           }
@@ -95,3 +261,22 @@
     </ng-template>
   </mk-state-switcher>
 </mk-page>
+
+<mk-dialog [(visible)]="copying" [header]="'access.roles.copyTitle' | t: { name: (role() | mkName) }" width="30rem">
+  <form [formGroup]="copyForm" (ngSubmit)="copy()" class="copy" novalidate>
+    <p class="mk-body-m mk-muted">{{ 'access.roles.copyHint' | t }}</p>
+    <mk-field for="copy-nameAr" [label]="'org.nameAr' | t" [control]="copyForm.controls.nameAr" required>
+      <input mkInput id="copy-nameAr" formControlName="nameAr" dir="rtl" lang="ar" />
+    </mk-field>
+    <mk-field for="copy-nameEn" [label]="'org.nameEn' | t" [control]="copyForm.controls.nameEn" required>
+      <input mkInput id="copy-nameEn" formControlName="nameEn" dir="ltr" lang="en" />
+    </mk-field>
+    @if (copyError()) {
+      <p class="form-error" role="alert"><mk-icon name="exclamation-circle" [size]="18" />{{ copyError() }}</p>
+    }
+  </form>
+  <ng-container mkDialogFooter>
+    <button type="button" mkButton="text" (click)="copying.set(false)">{{ 'common.cancel' | t }}</button>
+    <mk-submit-button type="button" [status]="copyStatus()" (pressed)="copy()">{{ 'access.roles.copyAction' | t }}</mk-submit-button>
+  </ng-container>
+</mk-dialog>
