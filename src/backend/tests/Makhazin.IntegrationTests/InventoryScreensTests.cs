@@ -173,7 +173,7 @@ public sealed class InventoryScreensTests(ApiHostFixture host)
         Assert.Equal(("أغذية", 2, 1), (rice.GetProperty("parentName").GetString(), rice.GetProperty("level").GetInt32(), rice.GetProperty("itemCount").GetInt32()));
         Assert.Equal(1, Items(await owner.PostJson("/api/lists/inv.brands/query", new { }).OkJson()).Single().GetProperty("itemCount").GetInt32());
         Assert.Contains(Items(await owner.PostJson("/api/lists/inv.units/query", new { }).OkJson()), u => u.GetProperty("code").GetString() == "PCS" && u.GetProperty("itemCount").GetInt32() == 1);
-        Assert.NotNull(await owner.PostJson("/api/lists/inv.groups/query", new { }).OkJson());
+        Assert.All(Items(await owner.PostJson("/api/lists/inv.groups/query", new { }).OkJson()), g => Assert.True(g.TryGetProperty("itemCount", out _)));
         string[] none = ["inv.items.view"];
         var role = Inv.Id(await owner.PostJson("/api/roles", new { nameAr = "أصناف", nameEn = "Items", requiresTwoFactor = false, permissions = none }).OkJson());
         using var viewer = await inv.InviteAsync(role, new { allBranches = true, branchIds = Array.Empty<Guid>(), ownCustomersOnly = false });

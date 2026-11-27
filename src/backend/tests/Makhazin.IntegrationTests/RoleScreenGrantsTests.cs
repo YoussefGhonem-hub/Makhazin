@@ -19,6 +19,9 @@ public sealed class RoleScreenGrantsTests(ApiHostFixture host)
         { SystemRoles.Accountant, "org.companies.view" },
         { SystemRoles.Accountant, "inv.items.view" },
         { SystemRoles.Accountant, "inv.units.view" },
+        // ...and the e-invoice status screen lists sales invoices and POS e-receipts.
+        { SystemRoles.Accountant, "sa.invoices.view" },
+        { SystemRoles.Accountant, "pos.sales.view" },
 
         // Treasurer: vouchers pick expense categories, GL accounts, cost centers, tax codes, currencies and partners, and allocate
         // against the partner's open items.
