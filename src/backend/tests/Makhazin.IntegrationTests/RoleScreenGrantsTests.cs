@@ -51,6 +51,19 @@ public sealed class RoleScreenGrantsTests(ApiHostFixture host)
         { SystemRoles.SalesRep, "gl.currencies.view" },
         { SystemRoles.SalesRep, "bp.setup.view" },
 
+        // Cashier: the till opens with pos.sales.create, and the cashier opens and closes their shift and records cash in and out.
+        { SystemRoles.Cashier, "pos.sales.create" },
+        { SystemRoles.Cashier, "pos.shifts.create" },
+        { SystemRoles.Cashier, "pos.cashMovements.create" },
+
+        // Branch manager (the POS supervisor): terminals and devices, and the pickers of the POS back office.
+        { SystemRoles.BranchManager, "pos.terminals.edit" },
+        { SystemRoles.BranchManager, "org.companies.view" },
+        { SystemRoles.BranchManager, "org.branches.view" },
+        { SystemRoles.BranchManager, "inv.warehouses.view" },
+        { SystemRoles.BranchManager, "tr.accounts.view" },
+        { SystemRoles.BranchManager, "gl.accounts.view" },
+
         // Sales manager: discount rules and rep rates are keyed by item group and customer group.
         { SystemRoles.SalesManager, "inv.categories.view" },
         { SystemRoles.SalesManager, "bp.setup.view" },
