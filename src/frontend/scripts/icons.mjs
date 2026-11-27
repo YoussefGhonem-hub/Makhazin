@@ -230,6 +230,20 @@ const ICONS = {
   'badge-dollar-sign': ['badge-dollar-sign'],
   // sales: end
   // pos: start
+  wifi: ['wifi'],
+  'cloud-upload': ['cloud-upload'],
+  'shield-check': ['shield-check'],
+  'user-search': ['user-search'],
+  activity: ['activity'],
+  braces: ['braces'],
+  unlink: ['unlink'],
+  'tablet-smartphone': ['tablet-smartphone'],
+  'file-warning': ['file-warning'],
+  'alarm-clock': ['alarm-clock'],
+  'door-open': ['door-open'],
+  'door-closed': ['door-closed'],
+  'arrow-down-to-line': ['arrow-down-to-line'],
+  'arrow-up-from-line': ['arrow-up-from-line'],
   // pos: end
   // access: start
   'shield-check': ['shield-check', { solid: [0], knock: [1] }],

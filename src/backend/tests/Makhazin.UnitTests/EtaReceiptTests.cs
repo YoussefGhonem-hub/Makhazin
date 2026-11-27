@@ -353,6 +353,74 @@ public sealed class EtaReceiptTests
         Assert.Contains(EtaReceiptBuilder.Compare(read, Calculate((2m, 11.4m, null))), d => d.Field == "itemData");
     }
 
+    // The till's port (src/frontend/src/app/features/pos/till/engine/eta-receipt.spec.ts) builds these two receipts with its own tax calculator and
+    // asserts the same texts and UUIDs: the JSON a till sends is, byte for byte, the JSON this builder writes.
+    // (Each piece starts and ends with a character other than a quote, as a one-line raw string must.)
+    private const string BuiltSeller =
+        ""","seller":{"rin":"123456789","companyTradeName":"شركة مخازن للتجارة","branchCode":"0","branchAddress":{"country":"EG","governate":"القاهرة","regionCity":"مدينة نصر","street":"عباس العقاد","buildingNumber":"12"}""" +
+        ""","deviceSerialNumber":"MKZ-3F9A0C51D2E47B86","activityCode":"4711"},"buyer":{"type":"P"}""";
+
+    private const string BuiltSaleJson =
+        """{"header":{"dateTimeIssued":"2026-11-20T06:03:00Z","receiptNumber":"T01-01-000001","uuid":"","previousUUID":"","currency":"EGP"},"documentType":{"receiptType":"s","typeVersion":"1.2"}""" +
+        BuiltSeller +
+        ""","itemData":[{"internalCode":"ITEM0","description":"صنف 0","itemType":"EGS","itemCode":"EG-123456789-ITEM0","unitType":"EA","quantity":2,"unitPrice":10,"netSale":20,"totalSale":20,"total":22.8""" +
+        ""","taxableItems":[{"taxType":"T1","amount":2.8,"subType":"V009","rate":14}]}""" +
+        """,{"internalCode":"ITEM1","description":"صنف 1","itemType":"EGS","itemCode":"EG-123456789-ITEM1","unitType":"EA","quantity":3,"unitPrice":6.35965,"netSale":17.17105,"totalSale":19.07895,"total":19.57105""" +
+        ""","commercialDiscountData":[{"amount":1.9079,"description":"Discount"}],"taxableItems":[{"taxType":"T1","amount":2.4,"subType":"V009","rate":14}]}]""" +
+        ""","totalSales":39.07895,"totalCommercialDiscount":1.9079,"netAmount":37.17105,"feesAmount":0,"totalAmount":42.37105""" +
+        ""","taxTotals":[{"taxType":"T1","amount":5.2}],"paymentMethod":"C","adjustment":0}""";
+
+    private const string BuiltSaleUuid = "56fe25ccf7527f0dd3750a560836448949e8668e42f2343c1c104df041864d3c";
+
+    private const string BuiltReturnJson =
+        $$"""{"header":{"dateTimeIssued":"2026-11-20T06:09:00Z","receiptNumber":"T01-01-000002","uuid":"","previousUUID":"{{BuiltSaleUuid}}","referenceUUID":"{{BuiltSaleUuid}}","salesIssuedDateTime":"2026-11-20T06:03:00Z","currency":"EGP"}""" +
+        ""","documentType":{"receiptType":"r","typeVersion":"1.2"}""" + BuiltSeller +
+        ""","itemData":[{"internalCode":"ITEM1","description":"صنف 1","itemType":"EGS","itemCode":"EG-123456789-ITEM1","unitType":"EA","quantity":1,"unitPrice":5.723333,"netSale":5.72333,"totalSale":5.72333,"total":6.52333""" +
+        ""","taxableItems":[{"taxType":"T1","amount":0.8,"subType":"V009","rate":14}]}]""" +
+        ""","totalSales":5.72333,"netAmount":5.72333,"feesAmount":0,"totalAmount":6.52333,"taxTotals":[{"taxType":"T1","amount":0.8}],"paymentMethod":"C","adjustment":0}""";
+
+    private const string BuiltReturnUuid = "601699faf10d96de2a7b1731449ae75f5aa4aa8bdd586b167a892cd5588deaf0";
+
+    [Fact]
+    public void A_built_receipt_and_its_return_are_written_and_sealed_to_the_texts_the_till_port_asserts()
+    {
+        // Two lines at tax-inclusive shelf prices, the second with a 10% discount (VAT 14%, T1/V009, ETA rounding).
+        var taxes = Calculate((2m, 11.4m, null), (3m, 7.25m, 10m));
+        var sale = Build(taxes);
+        Assert.Equal(BuiltSaleJson, EtaReceiptJson.Write(sale));
+        var sealedSale = EtaReceiptUuid.Seal(sale);
+        Assert.Equal(BuiltSaleUuid, sealedSale.Uuid);
+        Assert.Equal(BuiltSaleUuid, EtaReceiptUuid.Compute(BuiltSaleJson));
+        Assert.Equal(BuiltSaleJson.Replace("\"uuid\":\"\"", $"\"uuid\":\"{BuiltSaleUuid}\"", StringComparison.Ordinal), sealedSale.Json);
+        Assert.Equal($"https://preprod.invoicing.eta.gov.eg/receipts/search/{BuiltSaleUuid}/share/2026-11-20T06:03:00Z#Total:42.37105,IssuerRIN:123456789",
+            EtaReceiptQr.FromJson(EtaReceiptQr.Portal(EtaEnvironment.PreProduction), sealedSale.Json));
+
+        // One of the second line returned as the till returns it (PosFixtures' Till.Return): the sale line's posting net per unit (6 decimals), before
+        // tax, naming the sale's UUID and chained to it.
+        var line = taxes.Lines[1];
+        var credited = TaxCalculator.Calculate(new TaxCalculationInput
+        {
+            Rules = TaxRoundingRules.For("EG"), PricesIncludeTax = false,
+            Lines =
+            [
+                new TaxCalculationLine
+                {
+                    Quantity = 1m, UnitPrice = Math.Round(line.PostingNet / line.Quantity, 6, MidpointRounding.AwayFromZero), Taxes = [new TaxCalculationTax(Vat14, 14m)],
+                },
+            ],
+        });
+        var refund = EtaReceiptBuilder.Build(
+            new EtaReceiptHeader
+            {
+                DateTimeIssued = "2026-11-20T06:09:00Z", ReceiptNumber = "T01-01-000002", Uuid = "", PreviousUuid = sealedSale.Uuid, ReferenceUuid = sealedSale.Uuid,
+                SalesIssuedDateTime = "2026-11-20T06:03:00Z", Currency = "EGP",
+            },
+            new EtaReceiptDocumentType { ReceiptType = EtaReceiptTypes.Return, TypeVersion = EtaReceiptTypes.Version }, EtaReceiptJson.Read(V2()).Seller!,
+            new EtaReceiptBuyer { Type = EtaReceiptTypes.BuyerPerson }, [new EtaReceiptLineIdentity("ITEM1", "صنف 1", "EGS", "EG-123456789-ITEM1", "EA")], credited, "C");
+        Assert.Equal(BuiltReturnJson, EtaReceiptJson.Write(refund));
+        Assert.Equal(BuiltReturnUuid, EtaReceiptUuid.Seal(refund).Uuid);
+    }
+
     [Fact]
     public void Numbers_and_times_are_written_plainly()
     {
