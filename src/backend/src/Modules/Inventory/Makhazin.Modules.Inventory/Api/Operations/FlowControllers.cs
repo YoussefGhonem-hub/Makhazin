@@ -195,6 +195,9 @@ public sealed record ScanBody(string Code, Guid? ItemId = null, Guid? WarehouseI
 public sealed record ScanDto(Guid ItemId, string ItemCode, string ItemNameAr, string ItemNameEn, ItemTracking Tracking, Guid UnitId, string UnitCode, string Code, ScanMatch Match,
     decimal Quantity, decimal? BaseQuantity, decimal? Price, string? BatchNumber, DateOnly? ExpiryDate, DateOnly? ProductionDate, string? SerialNumber, Gs1Reading? Gs1);
 
+/// <summary>The text of an item's QR code and the version of its format.</summary>
+public sealed record QrPayloadDto(string Payload, string Version);
+
 public sealed record BarcodeSettingsDto(string InStorePrefix, bool AutoGenerate);
 
 public sealed record GenerateBarcodesBody(IReadOnlyList<Guid>? ItemIds = null, bool IncludeUnits = false);
@@ -231,7 +234,7 @@ public sealed class BarcodesController(
     /// <summary>The QR payload of an item, an item's batch (with its expiry) or an item's serial (SPEC §5.9), for a label or a screen.</summary>
     [HttpGet("qr-payload")]
     [HasPermission(InventoryModule.Items, PermissionAction.View)]
-    public async Task<object> QrPayload([FromQuery] Guid itemId, [FromQuery] Guid? unitId, [FromQuery] string? batchNumber, [FromQuery] string? serialNumber, CancellationToken ct)
+    public async Task<QrPayloadDto> QrPayload([FromQuery] Guid itemId, [FromQuery] Guid? unitId, [FromQuery] string? batchNumber, [FromQuery] string? serialNumber, CancellationToken ct)
     {
         var item = await catalog.FindAsync(itemId, ct) ?? throw ApiException.NotFound(InventoryErrorCodes.ItemNotFound);
         var unit = item.Unit(unitId) ?? throw ApiException.Validation("unitId", InventoryErrorCodes.UnitNotAllowed);
@@ -244,7 +247,7 @@ public sealed class BarcodesController(
 
         var gtin = item.Barcodes.FirstOrDefault(b => (b.UnitId ?? item.BaseUnitId) == unit.UnitId && Gtin.IsValid(b.Barcode))?.Barcode;
         var kind = serialNumber is not null ? QrPayloadKind.ItemSerial : batchNumber is not null ? QrPayloadKind.ItemBatch : QrPayloadKind.Item;
-        return new { payload = QrPayloads.Build(kind, item.Code, gtin, unit.IsBase ? null : unit.Code, batchNumber, expiry, serialNumber), version = QrPayloads.Version };
+        return new QrPayloadDto(QrPayloads.Build(kind, item.Code, gtin, unit.IsBase ? null : unit.Code, batchNumber, expiry, serialNumber), QrPayloads.Version);
     }
 
     [HttpGet("barcode-settings")]

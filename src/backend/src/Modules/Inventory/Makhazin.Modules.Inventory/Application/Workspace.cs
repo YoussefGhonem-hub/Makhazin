@@ -40,6 +40,7 @@ internal static class InventoryListOptions
     [
         new("Default", "المخزن", "Stock"), new("Bin", "خانة", "Bin"), new("Receiving", "استلام", "Receiving"), new("Quality", "فحص جودة", "Quality"),
         new("Damaged", "تالف", "Damaged"), new("InTransit", "في الطريق", "In transit"), new("SalesRepCustody", "عهدة مندوب", "Sales rep custody"),
+        new("Packing", "تغليف", "Packing"), new("Output", "منطقة الشحن", "Output"),
     ];
 }
 
@@ -58,10 +59,13 @@ public sealed class ItemRow
     public bool HasExpiry { get; set; }
     public Guid? CategoryId { get; set; }
     public string? CategoryName { get; set; }
+    public string? CategoryNameEn { get; set; }
     public Guid? GroupId { get; set; }
     public string? GroupName { get; set; }
+    public string? GroupNameEn { get; set; }
     public Guid? BrandId { get; set; }
     public string? BrandName { get; set; }
+    public string? BrandNameEn { get; set; }
     public string UnitCode { get; set; } = "";
     public string? Barcode { get; set; }
     public Guid? TaxCategoryId { get; set; }
@@ -94,9 +98,12 @@ internal sealed class ItemsList : ListSource<ItemRow>
         new("hasExpiry", "له صلاحية", "Has expiry", ListFieldType.Boolean, Groupable: true, Hidden: true),
         new("categoryId", "التصنيف", "Category", ListFieldType.Id, Groupable: true, Hidden: true),
         new("categoryName", "التصنيف", "Category", ListFieldType.Text, Groupable: true),
+        new("categoryNameEn", "التصنيف بالإنجليزي", "Category (English)", ListFieldType.Text, Groupable: true, Hidden: true),
         new("groupId", "المجموعة", "Group", ListFieldType.Id, Groupable: true, Hidden: true),
         new("groupName", "المجموعة", "Group", ListFieldType.Text, Groupable: true),
+        new("groupNameEn", "المجموعة بالإنجليزي", "Group (English)", ListFieldType.Text, Groupable: true, Hidden: true),
         new("brandName", "الماركة", "Brand", ListFieldType.Text, Groupable: true, Hidden: true),
+        new("brandNameEn", "الماركة بالإنجليزي", "Brand (English)", ListFieldType.Text, Groupable: true, Hidden: true),
         new("unitCode", "الوحدة", "Unit", ListFieldType.Text, Groupable: true),
         new("barcode", "الباركود", "Barcode", ListFieldType.Text, Searchable: true),
         new("isWeighed", "صنف موزون", "Weighed", ListFieldType.Boolean, Hidden: true),
@@ -117,8 +124,11 @@ internal sealed class ItemsList : ListSource<ItemRow>
         {
             Id = i.Id, Code = i.Code, NameAr = i.NameAr, NameEn = i.NameEn, Type = i.Type, Tracking = i.Tracking, HasExpiry = i.HasExpiry, CategoryId = i.CategoryId,
             CategoryName = db.Categories.Where(c => c.Id == i.CategoryId).Select(c => c.NameAr).FirstOrDefault(),
+            CategoryNameEn = db.Categories.Where(c => c.Id == i.CategoryId).Select(c => c.NameEn).FirstOrDefault(),
             GroupId = i.GroupId, GroupName = db.Groups.Where(g => g.Id == i.GroupId).Select(g => g.NameAr).FirstOrDefault(),
+            GroupNameEn = db.Groups.Where(g => g.Id == i.GroupId).Select(g => g.NameEn).FirstOrDefault(),
             BrandId = i.BrandId, BrandName = db.Brands.Where(b => b.Id == i.BrandId).Select(b => b.NameAr).FirstOrDefault(),
+            BrandNameEn = db.Brands.Where(b => b.Id == i.BrandId).Select(b => b.NameEn).FirstOrDefault(),
             UnitCode = db.Units.Where(u => u.Id == i.BaseUnitId).Select(u => u.Code).FirstOrDefault() ?? "",
             Barcode = i.Barcodes.OrderByDescending(b => b.IsPrimary).Select(b => b.Barcode).FirstOrDefault(),
             TaxCategoryId = i.TaxCategoryId, IsWeighed = i.IsWeighed, IsTemplate = i.IsTemplate, TemplateId = i.TemplateId,
@@ -186,10 +196,13 @@ public sealed class StockRow
     public Guid ItemId { get; set; }
     public string ItemCode { get; set; } = "";
     public string ItemName { get; set; } = "";
+    public string ItemNameEn { get; set; } = "";
     public Guid? BatchId { get; set; }
     public string? BatchNumber { get; set; }
     public DateOnly? ExpiryDate { get; set; }
     public decimal Quantity { get; set; }
+    public string UnitCode { get; set; } = "";
+    public bool IsNegative { get; set; }
     public DateOnly LastDate { get; set; }
 }
 
@@ -211,9 +224,12 @@ internal sealed class StockList : ListSource<StockRow>
         new("itemId", "الصنف", "Item", ListFieldType.Id, Hidden: true),
         new("itemCode", "كود الصنف", "Item code", ListFieldType.Text, Searchable: true),
         new("itemName", "الصنف", "Item", ListFieldType.Text, Searchable: true),
+        new("itemNameEn", "الصنف بالإنجليزي", "Item (English)", ListFieldType.Text, Searchable: true, Hidden: true),
         new("batchNumber", "التشغيلة", "Batch", ListFieldType.Text, Searchable: true),
         new("expiryDate", "الصلاحية", "Expiry", ListFieldType.Date),
         new("quantity", "الكمية", "Quantity", ListFieldType.Number),
+        new("unitCode", "الوحدة", "Unit", ListFieldType.Text, Groupable: true),
+        new("isNegative", "رصيد سالب", "Negative", ListFieldType.Boolean, Groupable: true, Hidden: true),
         new("lastDate", "آخر حركة", "Last movement", ListFieldType.Date, Hidden: true),
     ];
 
@@ -221,6 +237,7 @@ internal sealed class StockList : ListSource<StockRow>
     {
         var db = services.GetRequiredService<InventoryDbContext>();
         var visible = await services.GetRequiredService<InventoryAccess>().VisibleIdsAsync(ct);
+        var units = db.Units.AsNoTracking().IgnoreQueryFilters([QueryFilters.SoftDelete]);
         return from b in db.Balances.AsNoTracking()
                where visible.Contains(b.WarehouseId) && b.Quantity != 0
                join w in db.Warehouses.AsNoTracking() on b.WarehouseId equals w.Id
@@ -229,10 +246,11 @@ internal sealed class StockList : ListSource<StockRow>
                select new StockRow
                {
                    Id = b.Id, CompanyId = b.CompanyId, WarehouseId = b.WarehouseId, WarehouseCode = w.Code, LocationId = b.LocationId, LocationCode = l.Code, LocationKind = l.Kind,
-                   ItemId = b.ItemId, ItemCode = i.Code, ItemName = i.NameAr, BatchId = b.BatchId,
+                   ItemId = b.ItemId, ItemCode = i.Code, ItemName = i.NameAr, ItemNameEn = i.NameEn, BatchId = b.BatchId,
                    BatchNumber = db.Batches.Where(x => x.Id == b.BatchId).Select(x => x.Number).FirstOrDefault(),
                    ExpiryDate = db.Batches.Where(x => x.Id == b.BatchId).Select(x => x.ExpiryDate).FirstOrDefault(),
-                   Quantity = b.Quantity, LastDate = b.LastDate,
+                   Quantity = b.Quantity, UnitCode = units.Where(u => u.Id == i.BaseUnitId).Select(u => u.Code).FirstOrDefault() ?? "",
+                   IsNegative = b.Quantity < 0, LastDate = b.LastDate,
                };
     }
 }
@@ -249,6 +267,7 @@ public sealed class MovementRow
     public Guid ItemId { get; set; }
     public string ItemCode { get; set; } = "";
     public string ItemName { get; set; } = "";
+    public string ItemNameEn { get; set; } = "";
     public StockMovementKind Kind { get; set; }
     public decimal Quantity { get; set; }
     public string? BatchNumber { get; set; }
@@ -280,6 +299,7 @@ internal sealed class MovementsList : ListSource<MovementRow>
         new("itemId", "الصنف", "Item", ListFieldType.Id, Hidden: true),
         new("itemCode", "كود الصنف", "Item code", ListFieldType.Text, Searchable: true),
         new("itemName", "الصنف", "Item", ListFieldType.Text, Searchable: true),
+        new("itemNameEn", "الصنف بالإنجليزي", "Item (English)", ListFieldType.Text, Searchable: true, Hidden: true),
         new("kind", "الحركة", "Movement", ListFieldType.Enum, Groupable: true, Options: InventoryListOptions.Kinds),
         new("quantity", "الكمية", "Quantity", ListFieldType.Number),
         new("batchNumber", "التشغيلة", "Batch", ListFieldType.Text, Searchable: true),
@@ -302,7 +322,7 @@ internal sealed class MovementsList : ListSource<MovementRow>
                select new MovementRow
                {
                    Id = e.Id, EntryNumber = e.EntryNumber, PostingDate = e.PostingDate, CompanyId = e.CompanyId, BranchId = e.BranchId, WarehouseId = e.WarehouseId,
-                   WarehouseCode = w.Code, ItemId = e.ItemId, ItemCode = i.Code, ItemName = i.NameAr, Kind = e.Kind, Quantity = e.Quantity,
+                   WarehouseCode = w.Code, ItemId = e.ItemId, ItemCode = i.Code, ItemName = i.NameAr, ItemNameEn = i.NameEn, Kind = e.Kind, Quantity = e.Quantity,
                    BatchNumber = db.Batches.Where(b => b.Id == e.BatchId).Select(b => b.Number).FirstOrDefault(),
                    SerialNumber = db.Serials.Where(s => s.Id == e.SerialId).Select(s => s.Number).FirstOrDefault(),
                    SourceType = e.SourceType, SourceId = e.SourceId, SourceNumber = e.SourceNumber,
@@ -317,6 +337,7 @@ public sealed class BatchRow
     public Guid ItemId { get; set; }
     public string ItemCode { get; set; } = "";
     public string ItemName { get; set; } = "";
+    public string ItemNameEn { get; set; } = "";
     public string Number { get; set; } = "";
     public DateOnly? ProductionDate { get; set; }
     public DateOnly? ExpiryDate { get; set; }
@@ -336,6 +357,7 @@ internal sealed class BatchesList : ListSource<BatchRow>
         new("itemId", "الصنف", "Item", ListFieldType.Id, Hidden: true),
         new("itemCode", "كود الصنف", "Item code", ListFieldType.Text, Searchable: true, Groupable: true),
         new("itemName", "الصنف", "Item", ListFieldType.Text, Searchable: true),
+        new("itemNameEn", "الصنف بالإنجليزي", "Item (English)", ListFieldType.Text, Searchable: true, Hidden: true),
         new("number", "التشغيلة", "Batch", ListFieldType.Text, Searchable: true),
         new("productionDate", "تاريخ الإنتاج", "Production date", ListFieldType.Date, Hidden: true),
         new("expiryDate", "تاريخ الانتهاء", "Expiry date", ListFieldType.Date),
@@ -351,7 +373,7 @@ internal sealed class BatchesList : ListSource<BatchRow>
                where db.StockEntries.Any(e => e.BatchId == b.Id && visible.Contains(e.WarehouseId))
                select new BatchRow
                {
-                   Id = b.Id, ItemId = b.ItemId, ItemCode = i.Code, ItemName = i.NameAr, Number = b.Number, ProductionDate = b.ProductionDate, ExpiryDate = b.ExpiryDate,
+                   Id = b.Id, ItemId = b.ItemId, ItemCode = i.Code, ItemName = i.NameAr, ItemNameEn = i.NameEn, Number = b.Number, ProductionDate = b.ProductionDate, ExpiryDate = b.ExpiryDate,
                    OnHand = db.Balances.Where(x => x.BatchId == b.Id && visible.Contains(x.WarehouseId)).Sum(x => (decimal?)x.Quantity) ?? 0,
                };
     }
@@ -363,6 +385,7 @@ public sealed class SerialRow
     public Guid ItemId { get; set; }
     public string ItemCode { get; set; } = "";
     public string ItemName { get; set; } = "";
+    public string ItemNameEn { get; set; } = "";
     public string Number { get; set; } = "";
     public SerialStatus Status { get; set; }
     public Guid? WarehouseId { get; set; }
@@ -384,6 +407,7 @@ internal sealed class SerialsList : ListSource<SerialRow>
         new("itemId", "الصنف", "Item", ListFieldType.Id, Hidden: true),
         new("itemCode", "كود الصنف", "Item code", ListFieldType.Text, Searchable: true, Groupable: true),
         new("itemName", "الصنف", "Item", ListFieldType.Text, Searchable: true),
+        new("itemNameEn", "الصنف بالإنجليزي", "Item (English)", ListFieldType.Text, Searchable: true, Hidden: true),
         new("number", "الرقم المسلسل", "Serial number", ListFieldType.Text, Searchable: true),
         new("status", "الحالة", "Status", ListFieldType.Enum, Groupable: true, Options: [new("InStock", "في المخزن", "In stock"), new("Issued", "منصرف", "Issued")]),
         new("warehouseCode", "المخزن", "Warehouse", ListFieldType.Text, Groupable: true),
@@ -400,7 +424,7 @@ internal sealed class SerialsList : ListSource<SerialRow>
                join i in db.Items.AsNoTracking().IgnoreQueryFilters([QueryFilters.SoftDelete]) on s.ItemId equals i.Id
                select new SerialRow
                {
-                   Id = s.Id, ItemId = s.ItemId, ItemCode = i.Code, ItemName = i.NameAr, Number = s.Number, Status = s.Status, WarehouseId = s.WarehouseId,
+                   Id = s.Id, ItemId = s.ItemId, ItemCode = i.Code, ItemName = i.NameAr, ItemNameEn = i.NameEn, Number = s.Number, Status = s.Status, WarehouseId = s.WarehouseId,
                    WarehouseCode = db.Warehouses.Where(w => w.Id == s.WarehouseId).Select(w => w.Code).FirstOrDefault(),
                    ReceivedOn = s.ReceivedOn, IssuedOn = s.IssuedOn,
                };

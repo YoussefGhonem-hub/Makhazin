@@ -6147,6 +6147,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/items/by-ids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ItemIdsRequest"];
+                    "text/json": components["schemas"]["ItemIdsRequest"];
+                    "application/*+json": components["schemas"]["ItemIdsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ItemInfo"][];
+                        "application/json": components["schemas"]["ItemInfo"][];
+                        "text/json": components["schemas"]["ItemInfo"][];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/items/{id}/vendors": {
         parameters: {
             query?: never;
@@ -6368,7 +6411,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["FefoDto"];
+                        "application/json": components["schemas"]["FefoDto"];
+                        "text/json": components["schemas"]["FefoDto"];
+                    };
                 };
             };
         };
@@ -7142,7 +7189,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ScaleParseDto"];
+                        "application/json": components["schemas"]["ScaleParseDto"];
+                        "text/json": components["schemas"]["ScaleParseDto"];
+                    };
                 };
             };
         };
@@ -7181,7 +7232,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CountDto"];
+                        "application/json": components["schemas"]["CountDto"];
+                        "text/json": components["schemas"]["CountDto"];
+                    };
                 };
             };
         };
@@ -7214,7 +7269,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CountDto"];
+                        "application/json": components["schemas"]["CountDto"];
+                        "text/json": components["schemas"]["CountDto"];
+                    };
                 };
             };
         };
@@ -7240,7 +7299,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CountDto"];
+                        "application/json": components["schemas"]["CountDto"];
+                        "text/json": components["schemas"]["CountDto"];
+                    };
                 };
             };
         };
@@ -7276,7 +7339,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CountDto"];
+                        "application/json": components["schemas"]["CountDto"];
+                        "text/json": components["schemas"]["CountDto"];
+                    };
                 };
             };
         };
@@ -7441,7 +7508,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CountDto"];
+                        "application/json": components["schemas"]["CountDto"];
+                        "text/json": components["schemas"]["CountDto"];
+                    };
                 };
             };
         };
@@ -7476,7 +7547,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CountDto"];
+                        "application/json": components["schemas"]["CountDto"];
+                        "text/json": components["schemas"]["CountDto"];
+                    };
                 };
             };
         };
@@ -7884,7 +7959,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["QrPayloadDto"];
+                        "application/json": components["schemas"]["QrPayloadDto"];
+                        "text/json": components["schemas"]["QrPayloadDto"];
+                    };
                 };
             };
         };
@@ -9270,7 +9349,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CreatedTransferDto"];
+                        "application/json": components["schemas"]["CreatedTransferDto"];
+                        "text/json": components["schemas"]["CreatedTransferDto"];
+                    };
                 };
             };
         };
@@ -9423,6 +9506,45 @@ export interface paths {
                         "text/plain": components["schemas"]["SerialInfo"][];
                         "application/json": components["schemas"]["SerialInfo"][];
                         "text/json": components["schemas"]["SerialInfo"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/serials/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SerialInfo"];
+                        "application/json": components["schemas"]["SerialInfo"];
+                        "text/json": components["schemas"]["SerialInfo"];
                     };
                 };
             };
@@ -9873,7 +9995,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["RebuildDto"];
+                        "application/json": components["schemas"]["RebuildDto"];
+                        "text/json": components["schemas"]["RebuildDto"];
+                    };
                 };
             };
         };
@@ -9945,6 +10071,45 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/transfer-warehouses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    companyId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["TransferWarehouseDto"][];
+                        "application/json": components["schemas"]["TransferWarehouseDto"][];
+                        "text/json": components["schemas"]["TransferWarehouseDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -25129,6 +25294,17 @@ export interface components {
             inStorePrefix: string;
             autoGenerate: boolean;
         };
+        BatchAllocation: {
+            /** Format: uuid */
+            batchId: string;
+            number: string;
+            /** Format: date */
+            expiryDate: null | string;
+            /** Format: double */
+            quantity: number;
+            /** Format: uuid */
+            locationId?: null | string;
+        };
         BatchDto: {
             /** Format: uuid */
             id: string;
@@ -25869,6 +26045,51 @@ export interface components {
         };
         /** @enum {unknown} */
         CostingMethod: "Average" | "Fifo";
+        CountDto: {
+            /** Format: uuid */
+            id: string;
+            number: null | string;
+            draftReference: string;
+            status: components["schemas"]["DocumentStatus"];
+            stage: components["schemas"]["CountStage"];
+            /** Format: date */
+            documentDate: string;
+            /** Format: uuid */
+            companyId: string;
+            /** Format: uuid */
+            branchId: string;
+            /** Format: uuid */
+            warehouseId: string;
+            scope: components["schemas"]["CountScope"];
+            scopeIds: string[];
+            isBlind: boolean;
+            uncountedAsZero: boolean;
+            /** Format: date-time */
+            snapshotAt: null | string;
+            /** Format: date-time */
+            closedAt: null | string;
+            description: null | string;
+            /** Format: int32 */
+            lineCount: number;
+            /** Format: int32 */
+            countedLines: number;
+            /** Format: double */
+            shortageQuantity: number;
+            /** Format: double */
+            surplusQuantity: number;
+            /** Format: double */
+            shortageValue: null | number;
+            /** Format: double */
+            surplusValue: null | number;
+            /** Format: uuid */
+            reversalOfId: null | string;
+            /** Format: uuid */
+            reversedById: null | string;
+            lines: components["schemas"]["CountLineDto"][];
+            stockEntries: components["schemas"]["EntryDto"][];
+            ledgerEntries: components["schemas"]["LedgerEntryInfo"][];
+            rowVersion: string;
+        };
         /**
          * @default Add
          * @enum {unknown}
@@ -25901,6 +26122,34 @@ export interface components {
             /** Format: double */
             counted: number;
         };
+        CountLineDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            lineNo: number;
+            /** Format: uuid */
+            locationId: string;
+            /** Format: uuid */
+            itemId: string;
+            batchNumber: null | string;
+            /** Format: date */
+            expiryDate: null | string;
+            /** Format: int32 */
+            round: number;
+            inSnapshot: boolean;
+            /** Format: double */
+            bookQuantity: number;
+            bookSerials: string[];
+            /** Format: double */
+            counted: null | number;
+            countedSerials: string[];
+            /** Format: double */
+            expectedQuantity: null | number;
+            /** Format: double */
+            varianceQuantity: null | number;
+            /** Format: double */
+            varianceValue: null | number;
+        };
         CountScanDto: {
             line: components["schemas"]["CountSheetLineDto"];
             match: components["schemas"]["ScanMatch"];
@@ -25918,10 +26167,7 @@ export interface components {
             quantity?: null | number;
             mode?: components["schemas"]["CountEntryMode"];
         };
-        /**
-         * @default Full
-         * @enum {unknown}
-         */
+        /** @enum {unknown} */
         CountScope: "Full" | "ItemGroup" | "Category" | "Location" | "Items";
         CountSheetLineDto: {
             /** Format: uuid */
@@ -26007,6 +26253,13 @@ export interface components {
         CreatedStaffDto: {
             staff: components["schemas"]["PlatformStaffDto"];
             temporaryPassword: string;
+        };
+        CreatedTransferDto: {
+            /** Format: uuid */
+            id: string;
+            draftReference: string;
+            /** Format: int32 */
+            lines: number;
         };
         CreateFiscalYearRequest: {
             /** Format: uuid */
@@ -27241,6 +27494,11 @@ export interface components {
             /** Format: double */
             quantity: number;
         };
+        FefoDto: {
+            allocations: components["schemas"]["BatchAllocation"][];
+            /** Format: double */
+            short: number;
+        };
         FiscalPeriodDto: {
             /** Format: uuid */
             id: string;
@@ -27840,6 +28098,7 @@ export interface components {
             /** Format: int32 */
             expiryAlertDays: number;
             scrapRequiresApproval: boolean;
+            transitShortage?: null | components["schemas"]["TransitShortageMode"];
         };
         InventorySettingsDto: {
             /** Format: uuid */
@@ -27849,6 +28108,7 @@ export interface components {
             /** Format: int32 */
             expiryAlertDays: number;
             scrapRequiresApproval: boolean;
+            transitShortage: components["schemas"]["TransitShortageMode"];
         };
         InventoryTransferDto: {
             /** Format: uuid */
@@ -28096,6 +28356,62 @@ export interface components {
             hasMovements: boolean;
             costs: null | components["schemas"]["ItemCostDto"][];
             rowVersion: string;
+        };
+        ItemIdsRequest: {
+            ids: string[];
+        };
+        ItemInfo: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            nameAr: string;
+            nameEn: string;
+            type: components["schemas"]["ItemType"];
+            tracking: components["schemas"]["ItemTracking"];
+            hasExpiry: boolean;
+            /** Format: int32 */
+            expiryAlertDays: null | number;
+            /** Format: uuid */
+            categoryId: null | string;
+            /** Format: uuid */
+            groupId: null | string;
+            /** Format: uuid */
+            brandId: null | string;
+            /** Format: uuid */
+            baseUnitId: string;
+            /** Format: uuid */
+            purchaseUnitId: null | string;
+            /** Format: uuid */
+            salesUnitId: null | string;
+            /** Format: uuid */
+            taxCategoryId: null | string;
+            taxCode: null | components["schemas"]["ItemTaxCode"];
+            hsCode: null | string;
+            countryOfOrigin: null | string;
+            /** Format: double */
+            weight: null | number;
+            /** Format: double */
+            volume: null | number;
+            isWeighed: boolean;
+            scaleCode: null | string;
+            isActive: boolean;
+            purchaseBlocked: boolean;
+            salesBlocked: boolean;
+            isTemplate: boolean;
+            /** Format: uuid */
+            templateId: null | string;
+            size: null | string;
+            color: null | string;
+            packSize: null | string;
+            units: components["schemas"]["ItemUnitInfo"][];
+            barcodes: components["schemas"]["ItemBarcodeInfo"][];
+            /** Format: date-time */
+            updatedAt: null | string;
+            issuePolicy?: null | components["schemas"]["IssuePolicy"];
+            isStockable?: boolean;
+            canPurchase?: boolean;
+            canSell?: boolean;
+            baseUnit?: components["schemas"]["ItemUnitInfo"];
         };
         ItemLookupDto: {
             item: components["schemas"]["ItemDto"];
@@ -30473,6 +30789,10 @@ export interface components {
             /** Format: int32 */
             billDueAlertDays: number;
         };
+        QrPayloadDto: {
+            payload: string;
+            version: string;
+        };
         QuickCustomerBody: {
             name: string;
             mobile?: null | string;
@@ -30523,6 +30843,11 @@ export interface components {
         ReassignRequest: {
             /** Format: uuid */
             userId: string;
+        };
+        RebuildDto: {
+            /** Format: int32 */
+            items: number;
+            issues: components["schemas"]["IntegrityIssue"][];
         };
         ReceiptFromOrderBody: {
             /** Format: date */
@@ -33776,6 +34101,13 @@ export interface components {
             value: number;
             weightUnitCode: string;
         };
+        ScaleParseDto: {
+            reading: components["schemas"]["ScaleBarcodeReading"];
+            /** Format: uuid */
+            itemId: null | string;
+            /** Format: double */
+            baseQuantity: null | number;
+        };
         /** @enum {unknown} */
         ScaleValueKind: "Weight" | "Price";
         ScanBody: {
@@ -35400,8 +35732,21 @@ export interface components {
             /** Format: double */
             inTransit: number;
         };
+        TransferWarehouseDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            nameAr: string;
+            nameEn: string;
+            /** Format: uuid */
+            companyId: string;
+            /** Format: uuid */
+            branchId: string;
+            transitTransfers: boolean;
+            inScope: boolean;
+        };
         /** @enum {unknown} */
-        TransitShortageMode: "WriteOff" | "MoveToDamaged" | null;
+        TransitShortageMode: "WriteOff" | "MoveToDamaged";
         TreasuryAccountDto: {
             /** Format: uuid */
             id: string;

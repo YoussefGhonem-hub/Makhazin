@@ -8016,6 +8016,64 @@
         }
       }
     },
+    "/api/inventory/items/by-ids": {
+      "post": {
+        "tags": [
+          "Items"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemIdsRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemIdsRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemIdsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ItemInfo"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ItemInfo"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ItemInfo"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/inventory/items/{id}/vendors": {
       "get": {
         "tags": [
@@ -8367,7 +8425,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FefoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FefoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FefoDto"
+                }
+              }
+            }
           }
         }
       }
@@ -9372,7 +9447,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScaleParseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScaleParseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScaleParseDto"
+                }
+              }
+            }
           }
         }
       }
@@ -9404,7 +9496,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountDto"
+                }
+              }
+            }
           }
         }
       }
@@ -9427,7 +9536,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountDto"
+                }
+              }
+            }
           }
         }
       },
@@ -9468,7 +9594,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountDto"
+                }
+              }
+            }
           }
         }
       }
@@ -9491,7 +9634,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountDto"
+                }
+              }
+            }
           }
         }
       }
@@ -9683,7 +9843,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountDto"
+                }
+              }
+            }
           }
         }
       }
@@ -9706,7 +9883,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountDto"
+                }
+              }
+            }
           }
         }
       }
@@ -10190,7 +10384,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/QrPayloadDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QrPayloadDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QrPayloadDto"
+                }
+              }
+            }
           }
         }
       }
@@ -11950,7 +12161,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedTransferDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedTransferDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedTransferDto"
+                }
+              }
+            }
           }
         }
       }
@@ -12214,6 +12442,46 @@
                   "items": {
                     "$ref": "#/components/schemas/SerialInfo"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/serials/{id}": {
+      "get": {
+        "tags": [
+          "Stock"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SerialInfo"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SerialInfo"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SerialInfo"
                 }
               }
             }
@@ -12885,7 +13153,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RebuildDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RebuildDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RebuildDto"
+                }
+              }
+            }
           }
         }
       }
@@ -12993,6 +13278,54 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WarehouseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/transfer-warehouses": {
+      "get": {
+        "tags": [
+          "Warehouses"
+        ],
+        "parameters": [
+          {
+            "name": "companyId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TransferWarehouseDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TransferWarehouseDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TransferWarehouseDto"
+                  }
                 }
               }
             }
@@ -33599,6 +33932,42 @@
           }
         }
       },
+      "BatchAllocation": {
+        "required": [
+          "batchId",
+          "number",
+          "expiryDate",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "batchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "expiryDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "quantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "locationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "BatchDto": {
         "required": [
           "id",
@@ -36363,6 +36732,177 @@
           "Fifo"
         ]
       },
+      "CountDto": {
+        "required": [
+          "id",
+          "number",
+          "draftReference",
+          "status",
+          "stage",
+          "documentDate",
+          "companyId",
+          "branchId",
+          "warehouseId",
+          "scope",
+          "scopeIds",
+          "isBlind",
+          "uncountedAsZero",
+          "snapshotAt",
+          "closedAt",
+          "description",
+          "lineCount",
+          "countedLines",
+          "shortageQuantity",
+          "surplusQuantity",
+          "shortageValue",
+          "surplusValue",
+          "reversalOfId",
+          "reversedById",
+          "lines",
+          "stockEntries",
+          "ledgerEntries",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "draftReference": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DocumentStatus"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/CountStage"
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "companyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "warehouseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/CountScope"
+          },
+          "scopeIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "isBlind": {
+            "type": "boolean"
+          },
+          "uncountedAsZero": {
+            "type": "boolean"
+          },
+          "snapshotAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "closedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lineCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "countedLines": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "shortageQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "surplusQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "shortageValue": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "surplusValue": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "reversalOfId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "reversedById": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CountLineDto"
+            }
+          },
+          "stockEntries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntryDto"
+            }
+          },
+          "ledgerEntries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LedgerEntryInfo"
+            }
+          },
+          "rowVersion": {
+            "type": "string"
+          }
+        }
+      },
       "CountEntryMode": {
         "enum": [
           "Add",
@@ -36453,6 +36993,108 @@
           }
         }
       },
+      "CountLineDto": {
+        "required": [
+          "id",
+          "lineNo",
+          "locationId",
+          "itemId",
+          "batchNumber",
+          "expiryDate",
+          "round",
+          "inSnapshot",
+          "bookQuantity",
+          "bookSerials",
+          "counted",
+          "countedSerials",
+          "expectedQuantity",
+          "varianceQuantity",
+          "varianceValue"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lineNo": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "batchNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expiryDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "round": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inSnapshot": {
+            "type": "boolean"
+          },
+          "bookQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "bookSerials": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "counted": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "countedSerials": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expectedQuantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "varianceQuantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "varianceValue": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "CountScanDto": {
         "required": [
           "line",
@@ -36526,8 +37168,7 @@
           "Category",
           "Location",
           "Items"
-        ],
-        "default": "Full"
+        ]
       },
       "CountSheetLineDto": {
         "required": [
@@ -36826,6 +37467,27 @@
           },
           "temporaryPassword": {
             "type": "string"
+          }
+        }
+      },
+      "CreatedTransferDto": {
+        "required": [
+          "id",
+          "draftReference",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "draftReference": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -41582,6 +42244,25 @@
           }
         }
       },
+      "FefoDto": {
+        "required": [
+          "allocations",
+          "short"
+        ],
+        "type": "object",
+        "properties": {
+          "allocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchAllocation"
+            }
+          },
+          "short": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "FiscalPeriodDto": {
         "required": [
           "id",
@@ -43691,6 +44372,16 @@
           },
           "scrapRequiresApproval": {
             "type": "boolean"
+          },
+          "transitShortage": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TransitShortageMode"
+              }
+            ]
           }
         }
       },
@@ -43700,7 +44391,8 @@
           "costingMethod",
           "allowNegativeStock",
           "expiryAlertDays",
-          "scrapRequiresApproval"
+          "scrapRequiresApproval",
+          "transitShortage"
         ],
         "type": "object",
         "properties": {
@@ -43720,6 +44412,9 @@
           },
           "scrapRequiresApproval": {
             "type": "boolean"
+          },
+          "transitShortage": {
+            "$ref": "#/components/schemas/TransitShortageMode"
           }
         }
       },
@@ -44704,6 +45399,259 @@
           },
           "rowVersion": {
             "type": "string"
+          }
+        }
+      },
+      "ItemIdsRequest": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "ItemInfo": {
+        "required": [
+          "id",
+          "code",
+          "nameAr",
+          "nameEn",
+          "type",
+          "tracking",
+          "hasExpiry",
+          "expiryAlertDays",
+          "categoryId",
+          "groupId",
+          "brandId",
+          "baseUnitId",
+          "purchaseUnitId",
+          "salesUnitId",
+          "taxCategoryId",
+          "taxCode",
+          "hsCode",
+          "countryOfOrigin",
+          "weight",
+          "volume",
+          "isWeighed",
+          "scaleCode",
+          "isActive",
+          "purchaseBlocked",
+          "salesBlocked",
+          "isTemplate",
+          "templateId",
+          "size",
+          "color",
+          "packSize",
+          "units",
+          "barcodes",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ItemType"
+          },
+          "tracking": {
+            "$ref": "#/components/schemas/ItemTracking"
+          },
+          "hasExpiry": {
+            "type": "boolean"
+          },
+          "expiryAlertDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "groupId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "brandId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "baseUnitId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "purchaseUnitId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "salesUnitId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "taxCategoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "taxCode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ItemTaxCode"
+              }
+            ]
+          },
+          "hsCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "countryOfOrigin": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "weight": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "volume": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "isWeighed": {
+            "type": "boolean"
+          },
+          "scaleCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "purchaseBlocked": {
+            "type": "boolean"
+          },
+          "salesBlocked": {
+            "type": "boolean"
+          },
+          "isTemplate": {
+            "type": "boolean"
+          },
+          "templateId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "size": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "color": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "packSize": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "units": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemUnitInfo"
+            }
+          },
+          "barcodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemBarcodeInfo"
+            }
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "issuePolicy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IssuePolicy"
+              }
+            ]
+          },
+          "isStockable": {
+            "type": "boolean"
+          },
+          "canPurchase": {
+            "type": "boolean"
+          },
+          "canSell": {
+            "type": "boolean"
+          },
+          "baseUnit": {
+            "$ref": "#/components/schemas/ItemUnitInfo"
           }
         }
       },
@@ -53458,6 +54406,21 @@
           }
         }
       },
+      "QrPayloadDto": {
+        "required": [
+          "payload",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "payload": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
       "QuickCustomerBody": {
         "required": [
           "name"
@@ -53640,6 +54603,25 @@
           "userId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "RebuildDto": {
+        "required": [
+          "items",
+          "issues"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntegrityIssue"
+            }
           }
         }
       },
@@ -65374,6 +66356,33 @@
           }
         }
       },
+      "ScaleParseDto": {
+        "required": [
+          "reading",
+          "itemId",
+          "baseQuantity"
+        ],
+        "type": "object",
+        "properties": {
+          "reading": {
+            "$ref": "#/components/schemas/ScaleBarcodeReading"
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "baseQuantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "ScaleValueKind": {
         "enum": [
           "Weight",
@@ -71277,11 +72286,52 @@
           }
         }
       },
+      "TransferWarehouseDto": {
+        "required": [
+          "id",
+          "code",
+          "nameAr",
+          "nameEn",
+          "companyId",
+          "branchId",
+          "transitTransfers",
+          "inScope"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "companyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "transitTransfers": {
+            "type": "boolean"
+          },
+          "inScope": {
+            "type": "boolean"
+          }
+        }
+      },
       "TransitShortageMode": {
         "enum": [
           "WriteOff",
-          "MoveToDamaged",
-          null
+          "MoveToDamaged"
         ]
       },
       "TreasuryAccountDto": {
