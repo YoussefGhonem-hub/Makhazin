@@ -65,6 +65,59 @@ public sealed class AccountingTests(ApiHostFixture host, ITestOutputHelper outpu
     }
 
     [Fact]
+    public async Task An_old_chart_gets_the_accounts_of_its_unmapped_purposes()
+    {
+        var gl = await Gl.SetupAsync(Factory);
+        var owner = gl.Tenant.Owner;
+        var suggestions = $"/api/accounting/posting-setup/suggestions?companyId={gl.CompanyId}";
+        Assert.Empty((await owner.GetAsync(suggestions).OkJson()).EnumerateArray());
+
+        // A chart from before P11 and P13: no price-variance account at all, and a card-clearing account nothing maps.
+        var rules = (await owner.GetAsync($"/api/accounting/posting-setup?companyId={gl.CompanyId}").OkJson()).EnumerateArray()
+            .ToDictionary(r => r.GetProperty("purpose").GetString()!, r => r.GetProperty("id").GetGuid());
+        foreach (var purpose in new[] { "purchasePriceVariance", "cardClearing" })
+        {
+            await (await owner.DeleteAsync($"/api/accounting/posting-setup/{rules[purpose]}")).EnsureOk();
+        }
+
+        await (await owner.DeleteAsync($"/api/accounting/accounts/{gl.Account("510104")}")).EnsureOk();
+        var missing = (await owner.GetAsync(suggestions).OkJson()).EnumerateArray().ToDictionary(s => s.GetProperty("purpose").GetString()!);
+        Assert.Equal(["cardClearing", "purchasePriceVariance"], missing.Keys.Order());
+        Assert.Equal(gl.Account("120291"), missing["cardClearing"].GetProperty("accountId").GetGuid());
+        // In the recycle bin the code is still taken: the next one after it.
+        Assert.Equal(("510105", "5101", JsonValueKind.Null), (missing["purchasePriceVariance"].GetProperty("code").GetString(),
+            missing["purchasePriceVariance"].GetProperty("parentCode").GetString(), missing["purchasePriceVariance"].GetProperty("accountId").ValueKind));
+        await (await owner.DeleteAsync($"/api/recycle-bin/gl.account/{gl.Account("510104")}")).EnsureOk();
+        Assert.Equal("510104", (await owner.GetAsync(suggestions).OkJson()).EnumerateArray().Single(s => s.GetProperty("purpose").GetString() == "purchasePriceVariance")
+            .GetProperty("code").GetString());
+
+        // The setup permission alone does not create accounts; an unknown purpose is refused.
+        var role = await owner.PostJson("/api/roles", new { nameAr = "ضابط ترحيل", nameEn = "Posting officer", requiresTwoFactor = false,
+            permissions = new[] { "gl.postingSetup.view", "gl.postingSetup.edit" } }).OkJson();
+        using (var officer = await InviteAsync(gl.Tenant, role.GetProperty("id").GetGuid()))
+        {
+            await officer.GetAsync(suggestions).OkJson();
+            await officer.PostJson("/api/accounting/posting-setup/suggestions", new { companyId = gl.CompanyId }).ExpectError(403, "PERMISSION_DENIED");
+        }
+
+        await owner.PostJson("/api/accounting/posting-setup/suggestions", new { companyId = gl.CompanyId, purposes = new[] { "nope" } }).ExpectError(400, "VALIDATION_FAILED");
+        var one = await owner.PostJson("/api/accounting/posting-setup/suggestions", new { companyId = gl.CompanyId, purposes = new[] { "purchasePriceVariance" } }).OkJson();
+        Assert.Equal(["purchasePriceVariance"], one.EnumerateArray().Select(p => p.GetString()));
+        var created = await owner.GetAsync($"/api/accounting/posting-setup/resolve?companyId={gl.CompanyId}&purpose=purchasePriceVariance").OkJson();
+        Assert.Equal("510104", created.GetProperty("accountCode").GetString());
+        var account = await owner.GetAsync($"/api/accounting/accounts/{created.GetProperty("accountId").GetGuid()}").OkJson();
+        Assert.Equal(("CostOfSales", "purchasePriceVariance", 4), (account.GetProperty("category").GetString(), account.GetProperty("systemRole").GetString(),
+            account.GetProperty("level").GetInt32()));
+        await owner.PostJson("/api/accounting/posting-setup/suggestions", new { companyId = gl.CompanyId }).OkJson();
+        Assert.Empty((await owner.GetAsync(suggestions).OkJson()).EnumerateArray());
+
+        // Another tenant reaches neither.
+        var other = await Gl.SetupAsync(Factory);
+        await other.Tenant.Owner.GetAsync(suggestions).ExpectError(404, "GL_COMPANY_NOT_FOUND");
+        await other.Tenant.Owner.PostJson("/api/accounting/posting-setup/suggestions", new { companyId = gl.CompanyId }).ExpectError(404, "GL_COMPANY_NOT_FOUND");
+    }
+
+    [Fact]
     public async Task A_manual_journal_posts_with_its_number_and_cancels_with_a_mirror_entry()
     {
         var gl = await Gl.SetupAsync(Factory);

@@ -1,0 +1,137 @@
+:host {
+  display: block;
+}
+
+.skeleton {
+  display: grid;
+  gap: 16px;
+  max-inline-size: 880px;
+}
+
+.columns {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+@media (min-width: 1200px) {
+  .columns {
+    grid-template-columns: minmax(0, 880px) minmax(280px, 360px);
+  }
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--mk-field-radius);
+  background: var(--mk-danger);
+  color: var(--mk-on-danger);
+  font: var(--mk-body-m);
+
+  span {
+    flex: 1;
+  }
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--mk-field-radius);
+  background: var(--mk-tertiary-container);
+  color: var(--mk-on-tertiary-container);
+  font: var(--mk-body-m);
+}
+
+.side {
+  display: grid;
+  gap: 16px;
+}
+
+.card {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  h2 {
+    margin: 0;
+    font: var(--mk-title-s);
+  }
+}
+
+.hint {
+  margin: 0;
+  font: var(--mk-body-s);
+  color: var(--mk-on-surface-variant);
+}
+
+.rates {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--mk-outline-variant);
+    border-radius: var(--mk-field-radius);
+
+    &.current {
+      border-color: var(--mk-primary);
+    }
+
+    &.past {
+      color: var(--mk-on-surface-variant);
+    }
+  }
+}
+
+.rate-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.value {
+  font: var(--mk-title-m);
+}
+
+.range {
+  grid-column: 1;
+  font: var(--mk-body-s);
+  color: var(--mk-on-surface-variant);
+}
+
+.rate-actions {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  align-items: center;
+}
+
+.dialog {
+  display: grid;
+  gap: 14px;
+}
+
+.error {
+  margin: 0;
+  color: var(--mk-error);
+  font: var(--mk-body-m);
+}

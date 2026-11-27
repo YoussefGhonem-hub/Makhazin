@@ -213,6 +213,31 @@ public sealed class ReportService(AccountingDbContext db, AccountingCache cache,
         }).ToList());
     }
 
+    /// <summary>Every entry of the range (the export of the journal), up to <see cref="MaxLedgerLines"/> lines.</summary>
+    public async Task<JournalReportDto> JournalAllAsync(ReportQuery query, CancellationToken ct)
+    {
+        var (_, from, to) = await RangeAsync(query, ct);
+        if (await (await LinesAsync(query, ct)).CountAsync(l => l.Date >= from && l.Date <= to, ct) > MaxLedgerLines)
+        {
+            throw ApiException.BadRequest(AccountingErrorCodes.ReportTooLarge, "Choose a shorter period.", new { max = MaxLedgerLines });
+        }
+
+        var first = await JournalAsync(query with { Page = 1, PageSize = 500 }, ct);
+        var entries = first.Entries.ToList();
+        for (var page = 2; entries.Count < first.Total; page++)
+        {
+            var next = await JournalAsync(query with { Page = page, PageSize = 500 }, ct);
+            if (next.Entries.Count == 0)
+            {
+                break;
+            }
+
+            entries.AddRange(next.Entries);
+        }
+
+        return first with { PageSize = entries.Count, Entries = entries };
+    }
+
     /// <summary>The income statement for the range. Closing entries are left out, so a closed year still shows its profit.</summary>
     public async Task<StatementDto> IncomeStatementAsync(ReportQuery query, CancellationToken ct)
     {

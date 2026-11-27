@@ -1,0 +1,150 @@
+<mk-settings-page [settings]="settings" [title]="'tax.eReceipts.title' | t" [subtitle]="'tax.eReceipts.hint' | t">
+  <mk-company-select mkSettingsActions />
+  @if (settings.value(); as s) {
+    @if (s.country !== 'EG') {
+      <p class="info" role="status"><mk-icon name="info-circle" [size]="18" />{{ 'tax.eReceipts.notEgypt' | t }}</p>
+    } @else {
+      <p class="status" [class.on]="s.applies" role="status">
+        <mk-icon [name]="s.applies ? 'check-circle' : 'pause-circle'" [size]="20" />
+        @if (s.applies) {
+          {{ (s.enabledFrom ? 'tax.eReceipts.onFrom' : 'tax.eReceipts.on') | t: { date: (s.enabledFrom | mkDate) } }}
+        } @else {
+          {{ 'tax.eReceipts.off' | t }}
+        }
+      </p>
+
+      <form [formGroup]="form" mkEnterNext novalidate (submit)="$event.preventDefault()">
+        <mk-form-section [title]="'tax.eReceipts.issuing' | t" [description]="'tax.eReceipts.issuingHint' | t">
+          <mk-field for="er-enabled" [label]="'tax.eReceipts.enabled' | t">
+            <label class="mk-check-row"><mk-switch inputId="er-enabled" formControlName="enabled" />{{ (form.controls.enabled.value ? 'common.yes' : 'common.no') | t }}</label>
+          </mk-field>
+          <mk-field for="er-from" [label]="'tax.eReceipts.from' | t" [hint]="'tax.eReceipts.fromHint' | t" [control]="form.controls.enabledFrom">
+            <mk-date-picker inputId="er-from" formControlName="enabledFrom" />
+          </mk-field>
+          <mk-field class="wide" for="er-env" [label]="'tax.eReceipts.environment' | t" [hint]="'tax.eReceipts.environmentHint' | t">
+            <mk-radio-group inputId="er-env" appearance="segmented" formControlName="environment" [options]="environmentOptions()" />
+          </mk-field>
+          <mk-field class="wide" for="er-portal" [label]="'tax.eReceipts.portal' | t" [hint]="'tax.eReceipts.portalHint' | t: { url: s.effectivePortalUrl }" [control]="form.controls.portalUrl" patternKey="tax.validation.URL">
+            <input mkInput id="er-portal" formControlName="portalUrl" dir="ltr" type="url" [placeholder]="s.effectivePortalUrl" />
+          </mk-field>
+        </mk-form-section>
+
+        <mk-form-section [title]="'tax.eReceipts.seller' | t" [description]="'tax.eReceipts.sellerHint' | t">
+          <mk-field for="er-rin" [label]="'tax.eReceipts.rin' | t" [hint]="'tax.eReceipts.rinHint' | t" [control]="form.controls.rin" patternKey="tax.validation.RIN">
+            <input mkInput id="er-rin" formControlName="rin" dir="ltr" inputmode="numeric" maxlength="9" />
+          </mk-field>
+          <mk-field for="er-activity" [label]="'org.activityCode' | t" [hint]="'tax.eReceipts.activityHint' | t" [control]="form.controls.activityCode" patternKey="validation.INVALID_CODE">
+            <input mkInput id="er-activity" formControlName="activityCode" dir="ltr" maxlength="10" />
+          </mk-field>
+          <mk-field for="er-threshold" [label]="'tax.eReceipts.threshold' | t" [hint]="'tax.eReceipts.thresholdHint' | t" [control]="form.controls.buyerIdThreshold">
+            <mk-number-input inputId="er-threshold" formControlName="buyerIdThreshold" [min]="0" [fractionDigits]="2" [suffix]="scope.baseCurrency()" />
+          </mk-field>
+        </mk-form-section>
+      </form>
+
+      <section class="card">
+        <header>
+          <mk-icon name="key" [size]="20" />
+          <h2>{{ 'tax.eReceipts.credentials' | t }}</h2>
+          @if (s.hasCredentials) {
+            <mk-badge tone="success">{{ 'tax.eReceipts.credentialsStored' | t }}</mk-badge>
+          } @else {
+            <mk-badge tone="warning">{{ 'tax.eReceipts.credentialsMissing' | t }}</mk-badge>
+          }
+        </header>
+        <p class="hint">{{ 'tax.eReceipts.credentialsHint' | t }}</p>
+        @if (s.hasCredentials) {
+          <p class="saved">
+            {{ 'tax.eReceipts.clientId' | t }}: <bdi dir="ltr">{{ s.clientIdHint }}</bdi>
+            @if (s.credentialsUpdatedAt) {
+              · {{ 'tax.eReceipts.savedOn' | t: { date: (s.credentialsUpdatedAt | mkDate: 'datetime') } }}
+            }
+          </p>
+        }
+        <div class="actions" *mkCan="perm(R.setup, 'edit'); module: M">
+          <button type="button" mkButton="tonal" (click)="openCredentials()"><mk-icon name="key" />{{ (s.hasCredentials ? 'tax.eReceipts.replace' : 'tax.eReceipts.enterCredentials') | t }}</button>
+          @if (s.hasCredentials) {
+            <button type="button" mkButton="danger-text" (click)="deleteCredentials()"><mk-icon name="trash" />{{ 'common.delete' | t }}</button>
+          }
+        </div>
+      </section>
+
+      <section class="card">
+        <header>
+          <mk-icon [name]="blocking().length ? 'exclamation-triangle' : 'check-circle'" [size]="20" [class.off]="blocking().length" />
+          <h2>{{ 'tax.eReceipts.branches' | t }}</h2>
+        </header>
+        <p class="hint">{{ (blocking().length ? 'tax.eReceipts.blocking' : 'tax.eReceipts.branchesReady') | t: { count: blocking().length } }}</p>
+        <ul class="branches">
+          @for (b of s.branches; track b.branchId) {
+            <li [class.off]="b.issues.length">
+              <div class="b-head">
+                <strong>{{ b | mkName }}</strong> <bdi dir="ltr" class="code">{{ b.code | mkDigits }}</bdi>
+                @if (b.taxBranchCode) {
+                  <span class="code">{{ 'tax.eReceipts.etaBranch' | t }} <bdi dir="ltr">{{ b.taxBranchCode }}</bdi></span>
+                }
+                <span class="spacer"></span>
+                <button type="button" mkButton="text" size="sm" (click)="showProfile(b.branchId)">{{ 'tax.eReceipts.showProfile' | t }}</button>
+                @if (b.issues.length && canBranch()) {
+                  <button type="button" mkButton="tonal" size="sm" (click)="editingBranch.set(b.branchId)">{{ 'tax.readiness.fixBranch' | t }}</button>
+                }
+              </div>
+              @if (b.issues.length) {
+                <ul class="issues">
+                  @for (issue of b.issues; track issue.field) {
+                    <li>
+                      {{ issueText(issue.field, issue.code, issue.detail) }}
+                      @if (fixOf(issue.field) === 'settings') {
+                        <span class="where">{{ 'tax.eReceipts.fixAbove' | t }}</span>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  }
+</mk-settings-page>
+
+<mk-dialog [(visible)]="credentialsOpen" [header]="'tax.eReceipts.credentials' | t" width="30rem" [dismissable]="false">
+  <form id="eta-credentials" class="dialog" [formGroup]="credentials" (ngSubmit)="saveCredentials()" autocomplete="off" novalidate>
+    <p class="hint">{{ 'tax.eReceipts.credentialsWarning' | t }}</p>
+    <mk-field for="eta-client" [label]="'tax.eReceipts.clientId' | t" [control]="credentials.controls.clientId" required><input mkInput id="eta-client" formControlName="clientId" dir="ltr" autocomplete="off" /></mk-field>
+    <mk-field for="eta-secret" [label]="'tax.eReceipts.clientSecret' | t" [control]="credentials.controls.clientSecret" required><mk-password-input inputId="eta-secret" formControlName="clientSecret" autocomplete="new-password" /></mk-field>
+    @if (credentialsError(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+  </form>
+  <ng-container mkDialogFooter>
+    <button type="button" mkButton="text" (click)="credentialsOpen.set(false)">{{ 'common.cancel' | t }}</button>
+    <button type="submit" form="eta-credentials" mkButton="filled" [loading]="credentialsBusy()">{{ 'common.save' | t }}</button>
+  </ng-container>
+</mk-dialog>
+
+<mk-dialog [(visible)]="profileOpen" kind="drawer" [header]="'tax.eReceipts.profileTitle' | t" width="30rem">
+  @if (profile(); as p) {
+    <dl class="profile">
+      <div><dt>{{ 'tax.eReceipts.applies' | t }}</dt><dd>{{ (p.applies ? 'common.yes' : 'common.no') | t }}</dd></div>
+      <div><dt>{{ 'tax.eReceipts.rin' | t }}</dt><dd><bdi dir="ltr">{{ p.seller.rin || '—' }}</bdi></dd></div>
+      <div><dt>{{ 'tax.eReceipts.fields.companyTradeName' | t }}</dt><dd dir="auto">{{ p.seller.companyTradeName || '—' }}</dd></div>
+      <div><dt>{{ 'tax.eReceipts.fields.branchCode' | t }}</dt><dd><bdi dir="ltr">{{ p.seller.branchCode || '—' }}</bdi></dd></div>
+      <div><dt>{{ 'org.activityCode' | t }}</dt><dd><bdi dir="ltr">{{ p.seller.activityCode || '—' }}</bdi></dd></div>
+      <div class="wide"><dt>{{ 'org.address' | t }}</dt><dd dir="auto">{{ address(p) }}</dd></div>
+      <div><dt>{{ 'tax.eReceipts.environment' | t }}</dt><dd>{{ (p.environment === 'Production' ? 'tax.eReceipts.production' : 'tax.eReceipts.preProduction') | t }}</dd></div>
+      <div class="wide"><dt>{{ 'tax.eReceipts.portal' | t }}</dt><dd><bdi dir="ltr">{{ p.portalUrl }}</bdi></dd></div>
+      <div><dt>{{ 'tax.eReceipts.threshold' | t }}</dt><dd><bdi dir="ltr" class="mk-num">{{ p.buyerIdThreshold | mkMoney: p.currencyCode }}</bdi></dd></div>
+    </dl>
+    @if (p.issues.length) {
+      <ul class="issues">
+        @for (issue of p.issues; track issue.field) {
+          <li>{{ issueText(issue.field, issue.code, issue.detail) }}</li>
+        }
+      </ul>
+    }
+  }
+</mk-dialog>
+
+<mk-branch-tax-dialog [visible]="editingBranch() !== null" (visibleChange)="!$event && editingBranch.set(null)" [branchId]="editingBranch()" (saved)="settings.load()" />

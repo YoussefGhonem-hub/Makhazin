@@ -1131,6 +1131,110 @@
         }
       }
     },
+    "/api/accounting/posting-setup/suggestions": {
+      "get": {
+        "tags": [
+          "PostingSetup"
+        ],
+        "parameters": [
+          {
+            "name": "companyId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PostingSuggestionDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PostingSuggestionDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PostingSuggestionDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "PostingSetup"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyPostingSuggestionsRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyPostingSuggestionsRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyPostingSuggestionsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/accounting/posting-setup/resolve": {
       "get": {
         "tags": [
@@ -25650,6 +25754,44 @@
         }
       }
     },
+    "/api/tax/partners/profiles": {
+      "get": {
+        "tags": [
+          "TaxSetup"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PartnerTaxProfileRow"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PartnerTaxProfileRow"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PartnerTaxProfileRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tax/partners/{partnerId}/profile": {
       "get": {
         "tags": [
@@ -26566,6 +26708,143 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/tax/reports/withholding": {
+      "get": {
+        "tags": [
+          "TaxReports"
+        ],
+        "parameters": [
+          {
+            "name": "companyId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "branchId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TaxDirection"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/WithholdingReport"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WithholdingReport"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WithholdingReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tax/reports/withholding/export": {
+      "get": {
+        "tags": [
+          "TaxReports"
+        ],
+        "parameters": [
+          {
+            "name": "companyId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "branchId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TaxDirection"
             }
           },
           {
@@ -32662,6 +32941,27 @@
               "number"
             ],
             "format": "double"
+          }
+        }
+      },
+      "ApplyPostingSuggestionsRequest": {
+        "required": [
+          "companyId"
+        ],
+        "type": "object",
+        "properties": {
+          "companyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "purposes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -49673,6 +49973,120 @@
           }
         }
       },
+      "PartnerTaxProfileRow": {
+        "required": [
+          "partnerId",
+          "partnerCode",
+          "partnerNameAr",
+          "partnerNameEn",
+          "isCustomer",
+          "isVendor",
+          "taxNumber",
+          "salesTreatment",
+          "salesTaxCodeId",
+          "salesTaxCode",
+          "purchaseTreatment",
+          "purchaseTaxCodeId",
+          "purchaseTaxCode",
+          "purchaseWithholdingCodeId",
+          "purchaseWithholdingCode",
+          "salesWithholdingCodeId",
+          "salesWithholdingCode",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "partnerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "partnerCode": {
+            "type": "string"
+          },
+          "partnerNameAr": {
+            "type": "string"
+          },
+          "partnerNameEn": {
+            "type": "string"
+          },
+          "isCustomer": {
+            "type": "boolean"
+          },
+          "isVendor": {
+            "type": "boolean"
+          },
+          "taxNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "salesTreatment": {
+            "$ref": "#/components/schemas/TaxTreatment"
+          },
+          "salesTaxCodeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "salesTaxCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "purchaseTreatment": {
+            "$ref": "#/components/schemas/TaxTreatment"
+          },
+          "purchaseTaxCodeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "purchaseTaxCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "purchaseWithholdingCodeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "purchaseWithholdingCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "salesWithholdingCodeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "salesWithholdingCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "PartnerType": {
         "enum": [
           "Business",
@@ -51169,6 +51583,78 @@
           },
           "accountNameEn": {
             "type": "string"
+          }
+        }
+      },
+      "PostingSuggestionDto": {
+        "required": [
+          "purpose",
+          "code",
+          "nameAr",
+          "nameEn",
+          "type",
+          "category",
+          "isControl",
+          "accountId",
+          "parentId",
+          "parentCode",
+          "parentNameAr",
+          "parentNameEn"
+        ],
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/AccountType"
+          },
+          "category": {
+            "$ref": "#/components/schemas/AccountCategory"
+          },
+          "isControl": {
+            "type": "boolean"
+          },
+          "accountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "parentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "parentCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "parentNameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "parentNameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -73107,6 +73593,134 @@
           },
           "rowVersion": {
             "type": "string"
+          }
+        }
+      },
+      "WithholdingReport": {
+        "required": [
+          "companyId",
+          "baseCurrency",
+          "from",
+          "to",
+          "branchId",
+          "rows",
+          "deducted",
+          "suffered"
+        ],
+        "type": "object",
+        "properties": {
+          "companyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "baseCurrency": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "branchId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WithholdingRow"
+            }
+          },
+          "deducted": {
+            "type": "number",
+            "format": "double"
+          },
+          "suffered": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "WithholdingRow": {
+        "required": [
+          "direction",
+          "partnerId",
+          "partyName",
+          "partyTaxNumber",
+          "taxCodeId",
+          "code",
+          "nameAr",
+          "nameEn",
+          "authoritySubtype",
+          "rate",
+          "baseAmount",
+          "taxAmount",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "direction": {
+            "$ref": "#/components/schemas/TaxDirection"
+          },
+          "partnerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "partyName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "partyTaxNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "taxCodeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "authoritySubtype": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rate": {
+            "type": "number",
+            "format": "double"
+          },
+          "baseAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "taxAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       }

@@ -1,0 +1,215 @@
+<mk-state-switcher [state]="state()" [errorMessage]="loadError()" (retry)="load()">
+  <ng-template mkState="loading">
+    <div class="skeleton" aria-hidden="true">
+      <mk-skeleton width="220px" height="28px" />
+      <mk-skeleton height="160px" radius="18px" />
+      <mk-skeleton height="220px" radius="18px" />
+    </div>
+  </ng-template>
+  <ng-template mkState="content">
+    <mk-document-page [number]="number()" [status]="status()" [approval]="typeInfo()?.supportsApproval ?? true">
+      <ng-container mkDocActions>
+        @if (moreItems().length) {
+          <mk-menu-button [items]="moreItems()" icon="copy-plus" [label]="'accounting.journals.reuse' | t" />
+        }
+        @if (doc(); as d) {
+          <mk-document-actions
+            [typeKey]="type"
+            [documentId]="d.id"
+            [status]="d.status"
+            [number]="number()"
+            [resource]="R.journals"
+            [module]="M"
+            [supportsApproval]="typeInfo()?.supportsApproval ?? true"
+            [supportsPosting]="typeInfo()?.supportsPosting ?? true"
+            [supportsCancellation]="typeInfo()?.supportsCancellation ?? true"
+            [canDecide]="canDecide()"
+            [beforeAction]="saveFirst"
+            (changed)="afterLifecycle()"
+            (deleted)="leave()"
+            (activity)="chatter()?.reload()"
+          />
+        }
+      </ng-container>
+
+      <ng-container mkSmartButtons>
+        @if (doc(); as d) {
+          @if (d.kind === 'Opening') {
+            <span class="note"><mk-icon name="book-open" [size]="16" />{{ 'accounting.entryKind.Opening' | t }}</span>
+          }
+          @if (d.reversalOfId) {
+            <span class="note"><mk-icon name="undo" [size]="16" />{{ 'accounting.journals.isReversal' | t }}</span>
+          }
+          @if (d.autoReversalOfId) {
+            <a class="note" [routerLink]="['/accounting/journals', d.autoReversalOfId]"><mk-icon name="history" [size]="16" />{{ 'accounting.journals.isAutoReversal' | t }}</a>
+          }
+          @if (d.recurringEntryId) {
+            <a class="note" [routerLink]="['/accounting/recurring', d.recurringEntryId]"><mk-icon name="history" [size]="16" />{{ 'accounting.journals.fromRecurring' | t }}</a>
+          }
+          @if (canReport()) {
+            @for (entry of d.ledgerEntries; track entry.entryId) {
+              <a class="smart" [routerLink]="['/accounting/entries', entry.entryId]">
+                <mk-icon name="book-open" [size]="16" />{{ 'accounting.entries.entry' | t }} <bdi dir="ltr" class="n">{{ entry.entryNumber | mkDigits }}</bdi>
+              </a>
+            }
+          }
+        }
+        <mk-document-links [groups]="links()" />
+      </ng-container>
+
+      <form mkDocHeader class="header-form" [formGroup]="form" (ngSubmit)="save()" mkEnterNext novalidate>
+        @if (conflict()) {
+          <div class="banner" role="alert">
+            <mk-icon name="exclamation-triangle" [size]="18" />
+            <span>{{ 'errors.CONCURRENCY_CONFLICT' | t }}</span>
+            <button type="button" mkButton="text" size="sm" (click)="load()">{{ 'common.reload' | t }}</button>
+          </div>
+        }
+        @if (doc()?.cancellationReason; as reason) {
+          <div class="banner info"><mk-icon name="info-circle" [size]="18" /><span>{{ 'accounting.journals.cancelledBecause' | t: { reason } }}</span></div>
+        }
+        @if (editable() && period()?.period?.status === 'Closed') {
+          <div class="banner warn" role="status"><mk-icon name="lock" [size]="18" /><span>{{ 'accounting.journals.closedPeriod' | t }}</span></div>
+        }
+        <mk-form-section [title]="'accounting.journals.header' | t">
+          <mk-field for="documentDate" [label]="'accounting.journals.date' | t" [control]="form.controls.documentDate" required>
+            <mk-date-picker inputId="documentDate" formControlName="documentDate" [readonly]="!editable()" [clearable]="false" />
+          </mk-field>
+          <mk-field for="branchId" [label]="'accounting.journals.branch' | t" [control]="form.controls.branchId" required>
+            <mk-select inputId="branchId" formControlName="branchId" [options]="branchOptions()" />
+          </mk-field>
+          <mk-field class="wide" for="description" [label]="'accounting.journals.description' | t" [control]="form.controls.description">
+            <input mkInput id="description" formControlName="description" [readonly]="!editable()" dir="auto" autocomplete="off" />
+          </mk-field>
+          <mk-field for="reference" [label]="'accounting.journals.reference' | t" [control]="form.controls.reference">
+            <input mkInput id="reference" formControlName="reference" [readonly]="!editable()" dir="auto" autocomplete="off" />
+          </mk-field>
+          <mk-field for="kind" [label]="'accounting.journals.kind' | t" [hint]="value().kind === 'Opening' ? ('accounting.journals.openingHint' | t) : null" [control]="form.controls.kind">
+            <mk-select inputId="kind" formControlName="kind" [options]="kindOptions()" />
+          </mk-field>
+          <mk-field for="currencyCode" [label]="'accounting.journals.currency' | t" [control]="form.controls.currencyCode" required>
+            <mk-currency-picker inputId="currencyCode" formControlName="currencyCode" [readonly]="!editable()" />
+          </mk-field>
+          @if (foreign()) {
+            <mk-field for="exchangeRate" [label]="'accounting.journals.rate' | t" [control]="form.controls.exchangeRate">
+              <mk-exchange-rate
+                inputId="exchangeRate"
+                formControlName="exchangeRate"
+                [currency]="value().currencyCode"
+                [date]="value().documentDate"
+                [companyId]="company()?.id ?? null"
+                [baseCurrency]="baseCurrency()"
+                [readonly]="!editable()"
+                keep
+              />
+            </mk-field>
+          }
+          <mk-field for="autoReverse" [label]="'accounting.journals.autoReverse' | t" [hint]="'accounting.journals.autoReverseHint' | t">
+            <label class="mk-check-row"><mk-switch inputId="autoReverse" formControlName="autoReverse" />{{ (value().autoReverse ? 'common.yes' : 'common.no') | t }}</label>
+          </mk-field>
+          @if (value().autoReverse) {
+            <mk-field for="reverseOn" [label]="'accounting.journals.reverseOn' | t" [hint]="value().reverseOn ? null : ('accounting.journals.reverseOnDefault' | t: { date: (defaultReversal() | mkDate) })" [control]="form.controls.reverseOn">
+              <mk-date-picker inputId="reverseOn" formControlName="reverseOn" [readonly]="!editable()" [min]="value().documentDate" />
+            </mk-field>
+          }
+          <mk-field class="wide" for="notes" [label]="'accounting.common.notes' | t" [control]="form.controls.notes">
+            <textarea mkInput autosize id="notes" formControlName="notes" rows="2" [readonly]="!editable()" dir="auto"></textarea>
+          </mk-field>
+        </mk-form-section>
+      </form>
+
+      <div mkDocLines class="lines">
+        <div class="lines-bar">
+          <p class="hint">{{ 'accounting.journals.linesHint' | t }}</p>
+          <mk-menu-button [items]="columnItems()" icon="columns-2" [label]="'accounting.journals.columnsLabel' | t" />
+        </div>
+        <mk-line-editor
+          [lines]="form.controls.lines"
+          [columns]="columns()"
+          [newLine]="newLine"
+          [isBlank]="isBlank"
+          [context]="lineContext()"
+          [serverErrors]="lineErrors()"
+          [readonly]="!editable()"
+          titleKey="accounting.journals.lines"
+        >
+          <ng-template mkLineCell="currencyCode" let-line let-i="index" let-readonly="readonly">
+            @if (readonly) {
+              <bdi dir="ltr">{{ line.controls.currencyCode.value || entry().currency }}</bdi>
+            } @else {
+              <mk-select [options]="currencyOptions()" [formControl]="line.controls.currencyCode" (valueChange)="onLineCurrency(line, $any($event))" [ariaLabel]="('accounting.journals.currency' | t) + ' ' + (i + 1)" />
+            }
+          </ng-template>
+          <ng-template mkLineCell="exchangeRate" let-line let-i="index" let-readonly="readonly">
+            @if (readonly || isBaseLine(line)) {
+              <bdi dir="ltr" class="mk-num">{{ effectiveRate(line) | mkRate }}</bdi>
+            } @else {
+              <mk-number-input [formControl]="line.controls.exchangeRate" [fractionDigits]="8" [min]="0" [useGrouping]="false" [placeholder]="(effectiveRate(line) | mkRate) || ''" [ariaLabel]="('accounting.journals.rate' | t) + ' ' + (i + 1)" />
+            }
+          </ng-template>
+          <ng-template mkLineCell="costCenterId" let-line let-i="index" let-readonly="readonly">
+            @if (line.controls.costCenterSplit.value.length) {
+              <button type="button" class="split" [disabled]="readonly" (click)="splitting.set(line)">
+                <mk-icon name="chart-pie" [size]="16" /><bdi dir="ltr">{{ splitText(line.controls.costCenterSplit.value) | mkDigits }}</bdi>
+              </button>
+            } @else {
+              <div class="center">
+                <mk-dimension-picker kind="CostCenter" clearable [formControl]="line.controls.costCenterId" [companyId]="company()?.id ?? null" [readonly]="readonly" [ariaLabel]="('lines.costCenter' | t) + ' ' + (i + 1)" />
+                @if (!readonly) {
+                  <button type="button" mkIconButton tabindex="-1" [label]="'accounting.split.title' | t" (click)="splitting.set(line)"><mk-icon name="chart-pie" /></button>
+                }
+              </div>
+            }
+          </ng-template>
+          <ng-template mkLineCell="projectId" let-line let-i="index" let-readonly="readonly">
+            <mk-dimension-picker kind="Project" clearable [formControl]="line.controls.projectId" [companyId]="company()?.id ?? null" [readonly]="readonly" [ariaLabel]="('accounting.journals.project' | t) + ' ' + (i + 1)" />
+          </ng-template>
+          <ng-template mkLineCell="salesRepId" let-line let-i="index" let-readonly="readonly">
+            <mk-dimension-picker kind="SalesRep" clearable [formControl]="line.controls.salesRepId" [companyId]="company()?.id ?? null" [readonly]="readonly" [ariaLabel]="('accounting.journals.salesRep' | t) + ' ' + (i + 1)" />
+          </ng-template>
+        </mk-line-editor>
+        @if (totals().mixed) {
+          <p class="hint">{{ 'accounting.journals.mixedHint' | t: { currency: baseCurrency() } }}</p>
+        }
+      </div>
+
+      <mk-totals-ticket mkDocTotals [lines]="totalLines()" [total]="totals().debitBase" [currency]="baseCurrency()" />
+
+      <div mkDocBelow class="below">
+        @if (approvals().length) {
+          <mk-approval-history [requests]="approvals()" [currency]="baseCurrency()" />
+        }
+        <mk-custom-fields #customFields [entityType]="type" [entityId]="doc()?.id ?? null" [readonly]="!editable()" />
+      </div>
+
+      <div mkChatter class="aside">
+        @if (doc(); as d) {
+          <mk-attachments [entityType]="type" [entityId]="d.id" [readonly]="d.status === 'Cancelled'" (changed)="chatter()?.reload()" />
+          <mk-chatter #timeline [entityType]="type" [entityId]="d.id" />
+        } @else {
+          <p class="aside-hint">{{ 'accounting.journals.saveFirst' | t }}</p>
+        }
+      </div>
+    </mk-document-page>
+
+    <mk-save-bar
+      [visible]="editable() && (isNew() || dirty.count() > 0 || linesDirty() || saveStatus() !== 'idle')"
+      [dirty]="dirty.count() || (linesDirty() ? 1 : 0)"
+      [status]="saveStatus()"
+      [error]="saveError()"
+      [failures]="failures()"
+      [label]="isNew() ? ('accounting.journals.newLabel' | t) : null"
+      [saveLabel]="isNew() ? ('common.create' | t) : null"
+      (save)="save()"
+      (discard)="discard()"
+    />
+
+    <mk-split-dialog
+      [visible]="splitting() !== null"
+      (visibleChange)="!$event && splitting.set(null)"
+      [value]="splitting()?.controls?.costCenterSplit?.value ?? []"
+      [companyId]="company()?.id ?? null"
+      (changed)="applySplit($event)"
+    />
+  </ng-template>
+</mk-state-switcher>

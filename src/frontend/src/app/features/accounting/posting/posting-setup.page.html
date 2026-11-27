@@ -1,0 +1,170 @@
+<mk-page [title]="'accounting.posting.title' | t" [subtitle]="'accounting.posting.hint' | t" width="wide">
+  <ng-container mkActions>
+    <mk-company-select />
+    <button type="button" mkButton="outlined" (click)="startTest()"><mk-icon name="question-circle" />{{ 'accounting.posting.test' | t }}</button>
+  </ng-container>
+
+  <mk-state-switcher [state]="data.state()" [errorMessage]="data.error()" (retry)="data.load()">
+    <ng-template mkState="loading"><mk-skeleton-list [count]="10" /></ng-template>
+    <ng-template mkState="content">
+      @if (problems()) {
+        <section class="alert" role="status">
+          <mk-icon name="exclamation-triangle" [size]="24" />
+          <div class="alert-text">
+            <h2>{{ 'accounting.posting.problemsTitle' | t: { count: problems() } }}</h2>
+            <p>{{ 'accounting.posting.problemsText' | t }}</p>
+          </div>
+          @if (canFix() && fixableRows().length) {
+            <button type="button" mkButton="filled" [loading]="fixing() === '*'" (click)="fix(null)"><mk-icon name="sparkles" />{{ 'accounting.posting.fixAllCount' | t: { count: fixableRows().length } }}</button>
+          }
+        </section>
+      } @else {
+        <p class="fine"><mk-icon name="check-circle" [size]="18" />{{ 'accounting.posting.complete' | t }}</p>
+      }
+
+      <div class="bar mk-panel" role="search">
+        <label class="search">
+          <mk-icon name="search" [size]="18" />
+          <span class="mk-visually-hidden">{{ 'grid.search' | t }}</span>
+          <input type="search" [placeholder]="'accounting.posting.search' | t" [value]="search()" (input)="search.set($any($event.target).value)" dir="auto" />
+        </label>
+        <mk-radio-group appearance="segmented" orientation="horizontal" [options]="filterOptions()" [value]="filter()" (valueChange)="filter.set($any($event))" [ariaLabel]="'grid.filters' | t" />
+      </div>
+
+      @for (group of groups(); track group.key) {
+        <section class="group">
+          <h2>{{ group | mkName }}</h2>
+          <ul>
+            @for (row of group.rows; track row.purpose.key) {
+              <li class="row" [class.problem]="row.problem">
+                <div class="line">
+                  <div class="purpose">
+                    <span class="name">{{ row.purpose | mkName }}</span>
+                    @if (row.purpose.byItemGroup || row.purpose.byPartnerGroup) {
+                      <span class="by">{{ (row.purpose.byItemGroup && row.purpose.byPartnerGroup ? 'accounting.posting.byBoth' : row.purpose.byItemGroup ? 'accounting.posting.byItem' : 'accounting.posting.byPartner') | t }}</span>
+                    }
+                  </div>
+
+                  <div class="account">
+                    @if (row.rule; as rule) {
+                      <bdi dir="ltr" class="code">{{ rule.accountCode | mkDigits }}</bdi> <span dir="auto">{{ accountName(rule) }}</span>
+                      @if (row.problem) {
+                        <mk-badge tone="danger">{{ 'accounting.posting.problem.' + row.problem | t }}</mk-badge>
+                      }
+                    } @else {
+                      <mk-badge tone="danger"><mk-icon name="exclamation-triangle" [size]="14" />{{ 'accounting.posting.problem.missing' | t }}</mk-badge>
+                      @if (row.suggestion; as s) {
+                        <span class="suggestion">{{ (s.accountId ? 'accounting.posting.useExisting' : 'accounting.posting.createNew') | t }} <bdi dir="ltr" class="code">{{ s.code | mkDigits }}</bdi> {{ s | mkName }}</span>
+                      }
+                    }
+                  </div>
+
+                  <div class="actions">
+                    @if (row.problem === 'missing' && row.suggestion && (row.suggestion.accountId || row.suggestion.parentId) && canFix()) {
+                      <button type="button" mkButton="tonal" size="sm" [loading]="fixing() === row.purpose.key" (click)="fix(row)">{{ (row.suggestion.accountId ? 'accounting.posting.map' : 'accounting.posting.createAndMap') | t }}</button>
+                    }
+                    @if (canOverride(row) && (canEdit() || row.overrides.length)) {
+                      <button type="button" mkButton="text" size="sm" [attr.aria-expanded]="open().has(row.purpose.key)" (click)="toggle(row.purpose.key)">
+                        <mk-icon [name]="open().has(row.purpose.key) ? 'chevron-up' : 'chevron-down'" [size]="16" />{{ 'accounting.posting.overrides' | t: { count: row.overrides.length } }}
+                      </button>
+                    }
+                    @if (canEdit()) {
+                      <button type="button" mkButton="text" size="sm" (click)="edit(row, null)">{{ (row.rule ? 'accounting.posting.change' : 'accounting.posting.choose') | t }}</button>
+                      @if (row.rule) {
+                        <button type="button" mkIconButton [label]="'accounting.posting.clear' | t: { name: (row.purpose | mkName) }" (click)="remove(row, row.rule)"><mk-icon name="trash" /></button>
+                      }
+                    }
+                  </div>
+                </div>
+
+                @if (open().has(row.purpose.key)) {
+                  <div class="overrides">
+                    @for (rule of overridesOf(row); track rule.id) {
+                      <div class="override">
+                        @if (row.purpose.byItemGroup) {
+                          <span class="g"><mk-icon name="boxes" [size]="16" />{{ groupName('item', rule.itemGroupId) }}</span>
+                        }
+                        @if (row.purpose.byPartnerGroup) {
+                          <span class="g"><mk-icon name="users" [size]="16" />{{ groupName('partner', rule.partnerGroupId) }}</span>
+                        }
+                        <span class="to"><mk-icon name="arrow-right" [size]="16" /><bdi dir="ltr" class="code">{{ rule.accountCode | mkDigits }}</bdi> {{ accountName(rule) }}</span>
+                        @if (canEdit()) {
+                          <span class="o-actions">
+                            <button type="button" mkIconButton [label]="'common.edit' | t" (click)="edit(row, rule)"><mk-icon name="pencil" /></button>
+                            <button type="button" mkIconButton [label]="'common.delete' | t" (click)="remove(row, rule)"><mk-icon name="trash" /></button>
+                          </span>
+                        }
+                      </div>
+                    } @empty {
+                      <p class="none">{{ 'accounting.posting.noOverrides' | t }}</p>
+                    }
+                    @if (canEdit()) {
+                      <button type="button" mkButton="text" size="sm" (click)="edit(row, 'new')"><mk-icon name="plus" />{{ 'accounting.posting.addOverride' | t }}</button>
+                    }
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        </section>
+      } @empty {
+        <mk-empty-state [compact]="true" [title]="(filter() === 'missing' ? 'accounting.posting.complete' : 'grid.noMatches') | t" />
+      }
+    </ng-template>
+  </mk-state-switcher>
+</mk-page>
+
+<mk-dialog [visible]="editing() !== null" (visibleChange)="!$event && editing.set(null)" [header]="editing() ? (editing()!.row.purpose | mkName) : ''" width="32rem">
+  @if (editing(); as e) {
+    <form id="posting-rule" class="dialog" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <p class="text">{{ (e.override ? 'accounting.posting.overrideText' : 'accounting.posting.defaultText') | t }}</p>
+      @if (e.override) {
+        @if (e.row.purpose.byItemGroup) {
+          <mk-field for="rule-item" [label]="'accounting.posting.itemGroup' | t" [control]="form.controls.itemGroupId">
+            <mk-select inputId="rule-item" formControlName="itemGroupId" filter [options]="itemGroupOptions()" />
+          </mk-field>
+        }
+        @if (e.row.purpose.byPartnerGroup) {
+          <mk-field for="rule-partner" [label]="'accounting.posting.partnerGroup' | t" [control]="form.controls.partnerGroupId">
+            <mk-select inputId="rule-partner" formControlName="partnerGroupId" filter [options]="partnerGroupOptions()" />
+          </mk-field>
+        }
+      }
+      <mk-field for="rule-account" [label]="'lines.account' | t" [control]="form.controls.accountId" required>
+        <mk-account-picker inputId="rule-account" formControlName="accountId" [companyId]="scope.companyId()" />
+      </mk-field>
+      @if (dialogError(); as message) {
+        <p class="error" role="alert">{{ message }}</p>
+      }
+    </form>
+  }
+  <ng-container mkDialogFooter>
+    <button type="button" mkButton="text" (click)="editing.set(null)">{{ 'common.cancel' | t }}</button>
+    <button type="submit" form="posting-rule" mkButton="filled" [loading]="busy()">{{ 'common.save' | t }}</button>
+  </ng-container>
+</mk-dialog>
+
+<mk-dialog [(visible)]="testing" [header]="'accounting.posting.test' | t" width="32rem">
+  <form id="posting-test" class="dialog" [formGroup]="testForm" (ngSubmit)="resolve()" novalidate>
+    <p class="text">{{ 'accounting.posting.testText' | t }}</p>
+    <mk-field for="test-purpose" [label]="'accounting.posting.purpose' | t" [control]="testForm.controls.purpose" required>
+      <mk-select inputId="test-purpose" formControlName="purpose" filter [options]="purposeOptions()" />
+    </mk-field>
+    @if (testRow()?.purpose?.byItemGroup) {
+      <mk-field for="test-item" [label]="'accounting.posting.itemGroup' | t"><mk-select inputId="test-item" formControlName="itemGroupId" filter [options]="itemGroupOptions()" /></mk-field>
+    }
+    @if (testRow()?.purpose?.byPartnerGroup) {
+      <mk-field for="test-partner" [label]="'accounting.posting.partnerGroup' | t"><mk-select inputId="test-partner" formControlName="partnerGroupId" filter [options]="partnerGroupOptions()" /></mk-field>
+    }
+    @if (resolved(); as r) {
+      <p class="result" role="status"><mk-icon name="check-circle" [size]="18" /><bdi dir="ltr" class="code">{{ r.accountCode | mkDigits }}</bdi> {{ accountName(r) }}</p>
+    }
+    @if (resolveError(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+  </form>
+  <ng-container mkDialogFooter>
+    <button type="button" mkButton="text" (click)="testing.set(false)">{{ 'common.close' | t }}</button>
+    <button type="submit" form="posting-test" mkButton="filled" [loading]="busy()">{{ 'accounting.posting.resolve' | t }}</button>
+  </ng-container>
+</mk-dialog>

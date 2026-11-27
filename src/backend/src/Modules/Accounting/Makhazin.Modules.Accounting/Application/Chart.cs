@@ -10,6 +10,14 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Makhazin.Modules.Accounting.Application;
 
+/// <summary>
+/// What fills a posting purpose that has no account: the account of the company country's chart template, which charts created
+/// before the purpose was added lack. <see cref="AccountId"/> is set when the chart already holds a matching account; otherwise the
+/// account is created under <see cref="ParentId"/> (null: the template's parent is not in the chart either).
+/// </summary>
+public sealed record PostingSuggestionDto(string Purpose, string Code, string NameAr, string NameEn, AccountType Type, AccountCategory Category, bool IsControl,
+    Guid? AccountId, Guid? ParentId, string? ParentCode, string? ParentNameAr, string? ParentNameEn);
+
 /// <summary>The chart of accounts: templates, the tree rules, and the company defaults of the posting setup.</summary>
 public sealed class ChartService(AccountingDbContext db, AccountingCache cache, PostingSetupService setup)
 {
@@ -70,6 +78,76 @@ public sealed class ChartService(AccountingDbContext db, AccountingCache cache, 
         }
 
         setup.Forget(companyId);
+    }
+
+    /// <summary>The template account of every purpose of <paramref name="purposes"/> without a company default (see <see cref="PostingSuggestionDto"/>).</summary>
+    public async Task<IReadOnlyList<PostingSuggestionDto>> SuggestionsAsync(Guid companyId, IEnumerable<string> purposes, CancellationToken ct)
+    {
+        var company = await cache.CompanyAsync(companyId, ct);
+        var template = ChartTemplates.ForCountry(company.Country);
+        var mapped = await db.PostingSetupRules.AsNoTracking().Where(r => r.CompanyId == companyId && r.ItemGroupId == null && r.PartnerGroupId == null)
+            .Select(r => r.Purpose).ToListAsync(ct);
+        var accounts = await db.Accounts.AsNoTracking().Where(a => a.CompanyId == companyId).ToListAsync(ct);
+        // A deleted account keeps its code until the recycle bin purges it.
+        var codes = (await db.Accounts.AsNoTracking().IgnoreQueryFilters([QueryFilters.SoftDelete]).Where(a => a.CompanyId == companyId).Select(a => a.Code).ToListAsync(ct))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var byCode = accounts.ToDictionary(a => a.Code, StringComparer.OrdinalIgnoreCase);
+        var suggestions = new List<PostingSuggestionDto>();
+        foreach (var purpose in purposes.Distinct().Where(p => !mapped.Contains(p)))
+        {
+            if (template.Accounts.FirstOrDefault(t => !t.IsGroup && t.Role == purpose) is not { } t)
+            {
+                continue;
+            }
+
+            var existing = accounts.FirstOrDefault(a => a is { IsGroup: false, IsActive: true } && a.SystemRole == purpose)
+                           ?? (byCode.TryGetValue(t.Code, out var same) && same is { IsGroup: false, IsActive: true } && same.Type == t.Type ? same : null);
+            var parent = t.ParentCode is { } parentCode && byCode.TryGetValue(parentCode, out var p) && p.IsGroup && p.Type == t.Type ? p : null;
+            var code = existing?.Code ?? t.Code;
+            while (existing is null && codes.Contains(code) && long.TryParse(code, out var number))
+            {
+                // The template's code is taken by another account: the next free one after it.
+                code = (number + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+
+            codes.Add(code);
+            suggestions.Add(new PostingSuggestionDto(purpose, code, existing?.NameAr ?? t.NameAr, existing?.NameEn ?? t.NameEn, t.Type, t.Category, t.IsControl, existing?.Id,
+                parent?.Id, parent?.Code, parent?.NameAr, parent?.NameEn));
+        }
+
+        return suggestions;
+    }
+
+    /// <summary>
+    /// Maps the purposes to their suggested accounts, creating the missing ones, in one save. Suggestions whose parent is not in the
+    /// chart are left out (the user picks their account).
+    /// </summary>
+    public async Task<IReadOnlyList<string>> ApplySuggestionsAsync(Guid companyId, IReadOnlyCollection<string> purposes, CancellationToken ct)
+    {
+        var applied = new List<string>();
+        foreach (var s in (await SuggestionsAsync(companyId, purposes, ct)).Where(s => s.AccountId is not null || s.ParentId is not null))
+        {
+            var accountId = s.AccountId;
+            if (accountId is null)
+            {
+                var account = new Account
+                {
+                    CompanyId = companyId, Code = s.Code, NameAr = s.NameAr, NameEn = s.NameEn, Type = s.Type, Category = s.Category,
+                    NormalBalance = AccountRules.DefaultNormalBalance(s.Type), CashFlow = AccountRules.DefaultCashFlow(s.Category), IsControl = s.IsControl, SystemRole = s.Purpose,
+                };
+                account.Level = await PlaceUnderAsync(account, s.ParentId, ct);
+                account.ParentId = s.ParentId;
+                db.Accounts.Add(account);
+                accountId = account.Id;
+            }
+
+            db.PostingSetupRules.Add(new PostingSetupRule { CompanyId = companyId, Purpose = s.Purpose, AccountId = accountId.Value });
+            applied.Add(s.Purpose);
+        }
+
+        await db.SaveChangesAsync(ct);
+        setup.Forget(companyId);
+        return applied;
     }
 
     /// <summary>Checks a new or moved account's parent and returns its level. A leaf without entries becomes a group when it gets its first child.</summary>

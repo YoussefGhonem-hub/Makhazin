@@ -1,0 +1,132 @@
+<mk-page [title]="'tax.simulator.title' | t" [subtitle]="'tax.simulator.hint' | t" width="wide">
+  <mk-company-select mkActions />
+  <div class="layout">
+    <div class="main">
+      <form [formGroup]="form" novalidate (submit)="$event.preventDefault()">
+        <mk-form-section [title]="'tax.simulator.document' | t">
+          <mk-field for="sim-direction" [label]="'tax.simulator.direction' | t">
+            <mk-radio-group inputId="sim-direction" appearance="segmented" formControlName="direction" [options]="directionOptions()" />
+          </mk-field>
+          <mk-field for="sim-date" [label]="'tax.simulator.date' | t" [hint]="'tax.simulator.dateHint' | t"><mk-date-picker inputId="sim-date" formControlName="date" [clearable]="false" /></mk-field>
+          @if (branchOptions().length > 1) {
+            <mk-field for="sim-branch" [label]="'report.branch' | t"><mk-select inputId="sim-branch" formControlName="branchId" [options]="branchOptions()" /></mk-field>
+          }
+          <mk-field for="sim-partner" [label]="'tax.simulator.partner' | t" [hint]="'tax.simulator.partnerHint' | t">
+            <mk-partner-picker inputId="sim-partner" formControlName="partnerId" [role]="value().direction === 'Output' ? 'Customer' : 'Vendor'" clearable />
+          </mk-field>
+          <mk-field for="sim-currency" [label]="'tax.simulator.currency' | t"><mk-currency-picker inputId="sim-currency" formControlName="currencyCode" [placeholder]="scope.baseCurrency()" /></mk-field>
+          <mk-field for="sim-discount" [label]="'tax.simulator.documentDiscount' | t"><mk-number-input inputId="sim-discount" formControlName="discountPercent" [min]="0" [max]="100" [fractionDigits]="2" suffix="%" /></mk-field>
+          <mk-field for="sim-extra" [label]="'tax.simulator.extraDiscount' | t" [hint]="'tax.simulator.extraDiscountHint' | t"><mk-number-input inputId="sim-extra" formControlName="extraDiscount" [min]="0" [fractionDigits]="2" /></mk-field>
+          <div class="checks">
+            <mk-checkbox formControlName="pricesIncludeTax" [label]="'tax.simulator.inclusive' | t" />
+            <mk-checkbox formControlName="applyWithholding" [label]="'tax.simulator.withholding' | t" />
+          </div>
+        </mk-form-section>
+      </form>
+
+      <mk-line-editor [lines]="form.controls.lines" [columns]="columns()" [newLine]="newLine" [context]="lineContext()" titleKey="tax.simulator.lines" />
+
+      @if (taxes.error(); as error) {
+        <p class="error" role="alert"><mk-icon name="exclamation-triangle" [size]="18" />{{ error }}</p>
+      }
+
+      @if (taxes.result(); as result) {
+        <section class="panel">
+          <h2>{{ 'tax.simulator.perLine' | t }}</h2>
+          <div class="scroll" tabindex="0" role="region" [attr.aria-label]="'tax.simulator.perLine' | t">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col" class="num">{{ 'tax.simulator.unitPrice' | t }}</th>
+                  <th scope="col" class="num">{{ 'tax.simulator.net' | t }}</th>
+                  <th scope="col">{{ 'tax.simulator.taxes' | t }}</th>
+                  <th scope="col" class="num">{{ 'tax.simulator.total' | t }}</th>
+                  <th scope="col">{{ 'tax.simulator.why' | t }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (line of result.lines ?? []; track $index; let i = $index) {
+                  <tr>
+                    <td><bdi dir="ltr">{{ i + 1 }}</bdi></td>
+                    <td class="num"><bdi dir="ltr" class="mk-num">{{ line.unitPrice | mkNumber: { maximumFractionDigits: 6 } }}</bdi></td>
+                    <td class="num"><bdi dir="ltr" class="mk-num">{{ line.net | mkNumber: { maximumFractionDigits: 5 } }}</bdi></td>
+                    <td>
+                      @for (tax of line.taxes ?? []; track $index) {
+                        <span class="tax"><bdi dir="ltr">{{ tax.code.code }} {{ tax.rate | mkNumber: { maximumFractionDigits: 4 } }}{{ tax.code.rateKind === 'Percent' ? '%' : '' }}</bdi> <bdi dir="ltr" class="mk-num">{{ tax.isWithholding ? '−' : '' }}{{ tax.amount | mkAmount: currency() }}</bdi></span>
+                      } @empty {
+                        —
+                      }
+                    </td>
+                    <td class="num"><bdi dir="ltr" class="mk-num">{{ line.payable | mkAmount: currency() }}</bdi></td>
+                    <td>
+                      <ol class="why">
+                        @for (step of line.resolution ?? []; track $index) {
+                          <li [class.skipped]="!step.applied">{{ stepText(step) }}@if (step.note) { <span class="note">({{ step.note }})</span>}</li>
+                        }
+                      </ol>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <dl class="rules">
+            <div><dt>{{ 'tax.simulator.rounding' | t }}</dt><dd>{{ 'tax.rounding.' + result.rules.method | t }}</dd></div>
+            <div><dt>{{ 'tax.simulator.lineDecimals' | t }}</dt><dd><bdi dir="ltr">{{ result.rules.lineDecimals }}</bdi></dd></div>
+            <div><dt>{{ 'tax.simulator.taxDecimals' | t }}</dt><dd><bdi dir="ltr">{{ result.rules.taxDecimals }}</bdi></dd></div>
+            @if (result.roundingAdjustment) {
+              <div><dt>{{ 'tax.simulator.roundingAdjustment' | t }}</dt><dd><bdi dir="ltr" class="mk-num">{{ result.roundingAdjustment | mkAmount: currency() }}</bdi></dd></div>
+            }
+          </dl>
+        </section>
+
+        @if ((result.categories ?? []).length && scope.country() === 'SA') {
+          <section class="panel">
+            <h2>{{ 'tax.simulator.categories' | t }}</h2>
+            <ul class="pairs">
+              @for (c of result.categories; track $index) {
+                <li><span><bdi dir="ltr">{{ c.category }} {{ c.rate }}%</bdi>@if (c.exemptionReasonCode) { · <bdi dir="ltr">{{ c.exemptionReasonCode }}</bdi>}</span><bdi dir="ltr" class="mk-num">{{ c.taxableAmount | mkAmount: currency() }} → {{ c.taxAmount | mkAmount: currency() }}</bdi></li>
+              }
+            </ul>
+          </section>
+        }
+        @if ((result.authorityTotals ?? []).length && scope.country() === 'EG') {
+          <section class="panel">
+            <h2>{{ 'tax.simulator.etaTotals' | t }}</h2>
+            <ul class="pairs">
+              @for (t of result.authorityTotals; track t.taxType) {
+                <li><bdi dir="ltr">{{ t.taxType }}</bdi><bdi dir="ltr" class="mk-num">{{ t.amount | mkAmount: currency() }}</bdi></li>
+              }
+              <li class="total"><span>{{ 'tax.simulator.etaTotal' | t }}</span><bdi dir="ltr" class="mk-num">{{ result.authorityTotal | mkAmount: currency() }}</bdi></li>
+            </ul>
+          </section>
+        }
+      }
+    </div>
+
+    <aside class="side">
+      @if (totals(); as t) {
+        <mk-document-totals [currency]="currency()" [subtotal]="t.subtotal" [discount]="t.discount" [taxes]="t.taxes" [total]="t.total" />
+      } @else {
+        <p class="hint">{{ (taxes.loading() ? 'tax.simulator.calculating' : 'tax.simulator.typeALine') | t }}</p>
+      }
+      @if (taxes.result()) {
+        <div class="actions">
+          <button type="button" mkButton="outlined" [loading]="busy() === 'readiness'" (click)="checkReadiness()"><mk-icon name="file-check" />{{ 'tax.simulator.checkReadiness' | t }}</button>
+          <button *mkCan="perm(R.setup, 'print'); module: M" type="button" mkButton="outlined" [loading]="busy() === 'print'" (click)="print()"><mk-icon name="print" />{{ 'tax.simulator.printInvoice' | t }}</button>
+        </div>
+      }
+      @if (readiness(); as r) {
+        <section class="panel readiness" [class.ok]="r.ready">
+          <h2><mk-icon [name]="r.ready ? 'check-circle' : 'exclamation-triangle'" [size]="20" />{{ (r.required ? (r.ready ? 'tax.readiness.ready' : 'tax.readiness.notReady') : 'tax.readiness.notRequired') | t: { authority: r.authority } }}</h2>
+          <ul>
+            @for (issue of r.missing; track issue.field) {
+              <li>{{ i18n.locale() === 'ar' ? issue.messageAr : issue.messageEn }}</li>
+            }
+          </ul>
+        </section>
+      }
+    </aside>
+  </div>
+</mk-page>

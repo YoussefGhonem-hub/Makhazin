@@ -510,6 +510,9 @@ public sealed class SavePostingRuleRequestValidator : AbstractValidator<SavePost
 
 public sealed record ResolvedAccountDto(string Purpose, Guid? ItemGroupId, Guid? PartnerGroupId, Guid AccountId, string AccountCode, string AccountNameAr, string AccountNameEn);
 
+/// <summary>Maps the purposes without an account to the country template's accounts (all of them when <see cref="Purposes"/> is empty).</summary>
+public sealed record ApplyPostingSuggestionsRequest(Guid CompanyId, IReadOnlyList<string>? Purposes = null);
+
 /// <summary>The groups a rule can be keyed by, from the modules that own them (P9 item groups, P6 partner groups).</summary>
 public sealed record PostingGroupsDto(IReadOnlyList<PostingGroupInfo> ItemGroups, IReadOnlyList<PostingGroupInfo> PartnerGroups);
 
@@ -520,7 +523,7 @@ public sealed record PostingGroupsDto(IReadOnlyList<PostingGroupInfo> ItemGroups
 [ApiController]
 [Route("api/accounting/posting-setup")]
 public sealed class PostingSetupController(AccountingDbContext db, AccountingCache cache, IEnumerable<PostingPurposeDefinition> purposes, IPostingSetup setup,
-    IEnumerable<IPostingGroupSource> groupSources)
+    IEnumerable<IPostingGroupSource> groupSources, ChartService chart)
     : ControllerBase
 {
     [HttpGet("purposes")]
@@ -610,6 +613,30 @@ public sealed class PostingSetupController(AccountingDbContext db, AccountingCac
         db.PostingSetupRules.Remove(rule);
         await db.SaveChangesAsync(ct);
         return NoContent();
+    }
+
+    /// <summary>
+    /// The purposes without a company default, each with the account the country's chart template uses for it. A chart created before a
+    /// later phase added its purposes lacks those accounts, and the documents that need them fail with <c>GL_POSTING_SETUP_MISSING</c>.
+    /// </summary>
+    [HttpGet("suggestions")]
+    [HasPermission(AccountingModule.PostingSetup, PermissionAction.View)]
+    public Task<IReadOnlyList<PostingSuggestionDto>> Suggestions([FromQuery] Guid companyId, CancellationToken ct) =>
+        chart.SuggestionsAsync(companyId, purposes.Select(p => p.Key), ct);
+
+    /// <summary>Creates the missing template accounts and maps their purposes; returns the purposes mapped.</summary>
+    [HttpPost("suggestions")]
+    [HasPermission(AccountingModule.PostingSetup, PermissionAction.Edit)]
+    [HasPermission(AccountingModule.Accounts, PermissionAction.Create)]
+    public Task<IReadOnlyList<string>> ApplySuggestions(ApplyPostingSuggestionsRequest request, CancellationToken ct)
+    {
+        var known = purposes.Select(p => p.Key).Distinct().ToList();
+        if (request.Purposes?.FirstOrDefault(p => !known.Contains(p)) is not null)
+        {
+            throw ApiException.Validation("purposes", AccountingErrorCodes.UnknownPurpose);
+        }
+
+        return chart.ApplySuggestionsAsync(request.CompanyId, request.Purposes is { Count: > 0 } chosen ? chosen.ToList() : known, ct);
     }
 
     /// <summary>The account a document would post to: the most specific rule, then the company default.</summary>
