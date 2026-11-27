@@ -1,6 +1,808 @@
 {
   "sales": {
     "title": "Sales",
-    "placeholder": "The screens of this section are on their way and will appear here."
+    "placeholder": "The screens of this section are on their way and will appear here.",
+    "walkIn": "Walk-in customer",
+    "quotationNew": "New quotation",
+    "orderNew": "New sales order",
+    "invoiceNew": "New sales invoice",
+    "nav": {
+      "reports": "Sales reports",
+      "settings": "Sales settings"
+    },
+    "home": {
+      "subtitle": "Quotations, orders, deliveries and invoices, and what waits for you today.",
+      "figures": "Today's figures",
+      "today": "Today's sales",
+      "invoicesCount": {
+        "one": "{count} posted invoice",
+        "other": "{count} posted invoices"
+      },
+      "toDeliver": "Orders to deliver",
+      "lateLines": {
+        "one": "{count} line late",
+        "other": "{count} lines late"
+      },
+      "toCollect": "Invoices to collect",
+      "toCollectCount": {
+        "one": "{count} open invoice",
+        "other": "{count} open invoices"
+      },
+      "overdue": {
+        "one": "{count} overdue",
+        "other": "{count} overdue"
+      },
+      "approvals": "Approvals waiting",
+      "waitingMine": {
+        "one": "for you to decide · {count} of yours waiting",
+        "other": "for you to decide · {count} of yours waiting"
+      },
+      "attention": "Needs attention",
+      "allClear": "Nothing needs your attention right now.",
+      "overdueInvoice": "Invoice {number} of {customer} is overdue",
+      "expiring": "Quotation {number} for {customer} expires soon",
+      "lateOrders": {
+        "one": "{count} order line is past its delivery date",
+        "other": "{count} order lines are past their delivery date"
+      },
+      "toDecide": {
+        "one": "{count} sales document waits for your approval",
+        "other": "{count} sales documents wait for your approval"
+      },
+      "open": "Open",
+      "sections": {
+        "documents": "Documents",
+        "prices": "Customers and prices",
+        "reps": "Reps, reports and settings"
+      },
+      "links": {
+        "quotations": "Quotations",
+        "orders": "Sales orders",
+        "pending": "To deliver",
+        "deliveries": "Delivery notes",
+        "invoices": "Sales invoices",
+        "returns": "Sales returns",
+        "creditNotes": "Credit notes",
+        "customers": "Customer sales profiles",
+        "priceLists": "Price lists",
+        "itemPrices": "Item prices",
+        "priceCheck": "Which price applies?",
+        "discounts": "Discount rules",
+        "reps": "Sales reps",
+        "commissions": "Commissions and targets",
+        "reports": "Sales reports",
+        "settings": "Sales settings"
+      },
+      "hints": {
+        "quotations": "Valid until a date, sent as a PDF or a link the customer answers",
+        "orders": "Credit-checked, reserving stock, delivered in parts",
+        "pending": "Order lines waiting to leave the warehouse",
+        "deliveries": "Goods out, batches picked by earliest expiry",
+        "invoices": "From deliveries or orders, or direct with payment",
+        "returns": "Back to stock at their cost, optionally through inspection",
+        "creditNotes": "Returns and price adjustments on invoices",
+        "customers": "Rep, price list and credit limits of each customer",
+        "priceLists": "Wholesale, retail and distributors, per currency",
+        "itemPrices": "An item's own price and minimum per currency",
+        "priceCheck": "What a line would get for a customer, quantity and date",
+        "discounts": "Percent, amount or buy X get Y, by item, group or customer",
+        "reps": "Commission on sales or collections, monthly targets",
+        "commissions": "Each rep's commission and target achievement",
+        "reports": "Sales, margins, open orders and commissions",
+        "settings": "Credit control, exceptions, reservations and defaults"
+      }
+    },
+    "lists": {
+      "emptyTitle": "Nothing here yet",
+      "inWarehouse": "In the warehouse",
+      "empty": {
+        "quotation": "Quote a customer's prices and send it as a PDF or a link.",
+        "order": "Orders come from quotations or are typed; releasing one reserves its stock.",
+        "delivery": "Deliveries are made from released orders: open one from an order or the list of what is to deliver.",
+        "invoice": "Invoice deliveries or orders, or sell and deliver at once with a direct invoice.",
+        "return": "Returns are made from posted invoices.",
+        "creditNote": "Credit notes come from returns, or adjust the price of an invoice.",
+        "priceList": "Add a price list for each kind of customer and currency.",
+        "discount": "Add a rule for a percent, an amount or free goods.",
+        "rep": "Add the reps who sell, with their commission and targets."
+      }
+    },
+    "quotations": {
+      "title": "Quotations",
+      "new": "New quotation",
+      "toOrder": "Create order",
+      "recordAnswer": "Record the customer's answer",
+      "answer": "The customer's answer",
+      "answeredBy": "Answered by",
+      "comment": "Comment",
+      "saveAnswer": "Save the answer",
+      "answerSaved": "The customer's answer is recorded.",
+      "accepted": "Accepted",
+      "rejected": "Rejected",
+      "acceptedBy": "Accepted by {name}",
+      "rejectedBy": "Rejected by {name}",
+      "byLink": "through the shared link",
+      "byUser": "recorded by a user",
+      "revise": "Revise",
+      "revised": "Revision {number} is ready to edit.",
+      "states": {
+        "draft": "Draft",
+        "open": "Open",
+        "expiring": "Expires soon",
+        "expired": "Expired",
+        "accepted": "Accepted",
+        "rejected": "Rejected",
+        "superseded": "Superseded"
+      }
+    },
+    "orders": {
+      "title": "Sales orders",
+      "new": "New sales order",
+      "deliver": "Deliver",
+      "invoice": "Invoice",
+      "closeRest": "Close the rest",
+      "closeTitle": "Close what was not delivered",
+      "closeText": "What is not delivered of the chosen lines is closed short and its reservation released. Delivered and invoiced quantities stay.",
+      "closeLines": "Lines",
+      "closeReason": "Why",
+      "close": "Close",
+      "closedDone": "The rest of the order is closed.",
+      "reopen": "Back to draft",
+      "reopened": "The order is a draft again."
+    },
+    "deliveries": {
+      "title": "Delivery notes"
+    },
+    "pending": {
+      "title": "To deliver",
+      "subtitle": "Released order lines with something left to leave the warehouse, the earliest expected first.",
+      "emptyTitle": "Nothing to deliver",
+      "empty": "Every released order is delivered.",
+      "order": "Order",
+      "ordered": "Ordered",
+      "delivered": "Delivered",
+      "reserved": "Reserved",
+      "lateCol": "Late"
+    },
+    "invoices": {
+      "title": "Sales invoices",
+      "new": "New sales invoice",
+      "newDirect": "Direct invoice",
+      "direct": "Direct invoice",
+      "number": "Invoice",
+      "settlement": "Payment of the invoice",
+      "payable": "Payable",
+      "collected": "Paid",
+      "credited": "Credited",
+      "remaining": "Remaining",
+      "collect": "Collect",
+      "settled": "Fully settled",
+      "walkInPaid": "A walk-in sale, paid in full when it was made.",
+      "return": "Return",
+      "creditNote": "Credit note"
+    },
+    "returns": {
+      "title": "Sales returns",
+      "reason": "Reason",
+      "toInspection": "Through inspection first",
+      "inspectionHint": "Returned goods go to the warehouse's inspection: received, inspected (rejects go to Damaged), then put away; the return posts when that is done.",
+      "toInspectionFlow": "Send to inspection",
+      "inInspection": "The goods are in the warehouse's inspection: the return posts when it is done.",
+      "sentToInspection": "Sent to inspection ({number}).",
+      "throughInspection": "Through inspection",
+      "returnable": "Returnable",
+      "rejected": "Rejected",
+      "creditNote": "Credit note"
+    },
+    "creditNotes": {
+      "title": "Credit notes",
+      "new": "New credit note",
+      "invoice": "Invoice",
+      "return": "Return",
+      "reason": "Reason",
+      "kind": "Kind",
+      "unitAmount": "Amount per unit",
+      "kinds": {
+        "Return": "Return",
+        "PriceAdjustment": "Price adjustment"
+      },
+      "adjustHint": "Type the amount taken off per unit on the invoice lines to adjust; lines left at zero are not credited.",
+      "needAmount": "Give an amount on at least one line."
+    },
+    "doc": {
+      "header": "Details",
+      "date": "Date",
+      "branch": "Branch",
+      "customer": "Customer",
+      "rep": "Sales rep",
+      "priceList": "Price list",
+      "priceListHint": "Empty: the customer's list, then the currency's default list",
+      "currency": "Currency",
+      "rate": "Exchange rate",
+      "warehouse": "Warehouse",
+      "validUntil": "Valid until",
+      "expectedDate": "Expected delivery",
+      "dueDate": "Due date",
+      "dueDateHint": "Empty: from the customer's payment terms",
+      "customerReference": "Customer reference",
+      "documentDiscount": "Document discount",
+      "buyerName": "Buyer's name",
+      "buyerTaxNumber": "Buyer's tax number",
+      "walkInHint": "Leave it empty for a walk-in sale, paid in full now",
+      "pricesIncludeTax": "Prices include tax",
+      "notes": "Notes",
+      "taxes": "Taxes",
+      "withholding": "Withholding",
+      "liveTotals": "Totals as typed; saving takes the server's.",
+      "taxesUnavailable": "Taxes show once the document is saved.",
+      "needLines": "Add at least one line.",
+      "needEditPrice": "Typing a price other than the list's needs the permission to edit prices.",
+      "created": "{number} is created.",
+      "saved": "Saved.",
+      "saveFirst": "Save the document to add attachments and comments.",
+      "isReversal": "Reversal",
+      "cancelledBecause": "Cancelled: {reason}"
+    },
+    "lines": {
+      "title": "Lines",
+      "deal": "Price and discount",
+      "free": "Free",
+      "ruleTip": {
+        "one": "A discount rule applies",
+        "other": "{count} discount rules apply"
+      },
+      "ruleAmountTip": "A discount rule takes this off each unit",
+      "belowMinimum": "Below minimum",
+      "belowTip": "Below the minimum price of {minimum}: it needs the permission or an approval",
+      "progress": "Delivery",
+      "reservedTip": "Reserved in the warehouse",
+      "late": "Late",
+      "cost": "Cost",
+      "margin": "Margin"
+    },
+    "priceSource": {
+      "Manual": "Typed price",
+      "PriceList": "Customer's list",
+      "DefaultPriceList": "Default list",
+      "ItemPrice": "Item price",
+      "ItemPriceConverted": "Item price, converted",
+      "Copied": "As quoted",
+      "Free": "Free goods",
+      "None": "No price"
+    },
+    "exceptions": {
+      "title": "Exceptions on this document",
+      "waiting": "Waiting for approval because of",
+      "required": "Needs approval before it can be posted, because of",
+      "credit": "The credit limit is exceeded: exposure / limit",
+      "creditOverridden": "The credit limit was exceeded and passed with the permission (recorded).",
+      "overdueDays": {
+        "one": "the oldest invoice is {count} day overdue",
+        "other": "the oldest invoice is {count} days overdue"
+      },
+      "belowMinimum": {
+        "one": "{count} line is below the minimum price",
+        "other": "{count} lines are below the minimum price"
+      },
+      "discount": "A manual discount above the role's limit:"
+    },
+    "credit": {
+      "title": "Credit",
+      "profile": "Sales profile",
+      "balance": "Open balance",
+      "openOrders": "Released orders",
+      "exposure": "Exposure",
+      "limit": "Limit",
+      "noLimit": "No limit",
+      "available": "Available",
+      "overdue": "Oldest overdue",
+      "days": {
+        "one": "{count} day",
+        "other": "{count} days"
+      },
+      "states": {
+        "off": "No control",
+        "ok": "Within limits",
+        "exceeded": "Exceeded"
+      },
+      "status": {
+        "NotChecked": "Not checked",
+        "Ok": "Credit OK",
+        "ApprovalRequired": "Credit needs approval",
+        "Overridden": "Credit overridden"
+      },
+      "effects": {
+        "block": "Submitting will be refused until the balance comes down or the limit goes up.",
+        "approval": "Submitting will send it for approval.",
+        "override": "You may pass it: the excess is recorded as an override."
+      },
+      "blockedTitle": "The credit limit blocks this document",
+      "blockedText": "The customer's credit would be exceeded, and the company blocks such documents.",
+      "blockedWhat": "Collect the overdue invoices, reduce the order, or ask the sales manager to raise the limit or to send such documents for approval."
+    },
+    "einvoice": {
+      "label": "E-invoice",
+      "missing": {
+        "one": "{count} detail missing for the authority",
+        "other": "{count} details missing for the authority"
+      },
+      "status": {
+        "NotRequired": "Not required",
+        "Pending": "Pending",
+        "Submitted": "Submitted",
+        "Accepted": "Accepted",
+        "Rejected": "Rejected",
+        "Cancelled": "Cancelled"
+      }
+    },
+    "invoiceKinds": {
+      "Standard": "Standard",
+      "Direct": "Direct",
+      "Pos": "POS"
+    },
+    "delivery": {
+      "none": "Not delivered",
+      "partial": "Partly delivered",
+      "full": "Delivered",
+      "closed": "Closed short",
+      "address": "Delivery address",
+      "carrier": "Carrier",
+      "batch": "Batch",
+      "fefo": "Earliest expiry",
+      "serials": "Serials",
+      "location": "Location",
+      "expires": "expires {date}",
+      "totalQuantity": "Total quantity",
+      "toWarehouse": "Send to the warehouse",
+      "sentToWarehouse": "Sent to the warehouse ({number}).",
+      "inWarehouse": "The warehouse is picking, packing and shipping it: the delivery posts when it ships.",
+      "openFlow": "Open the warehouse task",
+      "steps": {
+        "one": "{count}-step warehouse",
+        "other": "{count}-step warehouse"
+      },
+      "invoice": "Invoice it",
+      "scanHint": "Scan a barcode to count a line",
+      "scanned": "{item}: {quantity}",
+      "scanCapped": "{item}: no more than {quantity} remains on the order",
+      "scanUnknown": "No item has the code {code}",
+      "scanNotOnOrder": "The item of {code} is not on this delivery"
+    },
+    "copy": {
+      "take": "Take",
+      "remaining": "Remaining",
+      "toOrder": "Order from the quotation",
+      "toOrderHint": "The lines at the quoted prices; the order is credit-checked when it is submitted.",
+      "createOrder": "Create the order",
+      "toDelivery": "Deliver the order",
+      "toDeliveryHint": "One warehouse per delivery; quantities in the line's unit.",
+      "createDelivery": "Create the delivery",
+      "toInvoice": "Invoice the order",
+      "toInvoiceHint": "Services are invoiced from the order; goods once they are delivered.",
+      "createInvoice": "Create the invoice",
+      "toReturn": "Return from the invoice",
+      "toReturnHint": "Never more than was invoiced and not returned yet.",
+      "createReturn": "Create the return",
+      "created": "Draft {number} is created."
+    },
+    "payments": {
+      "title": "Paid now",
+      "add": "Add a payment",
+      "payRest": "Pay the rest",
+      "account": "Cash box or bank",
+      "method": "Method",
+      "amount": "Amount",
+      "reference": "Reference",
+      "none": "Nothing paid now: the invoice stays open on the customer's account.",
+      "walkInHint": "A walk-in sale must be paid in full.",
+      "paid": "Paid",
+      "left": "Left",
+      "methods": {
+        "Cash": "Cash",
+        "Card": "Card",
+        "BankTransfer": "Transfer",
+        "Cheque": "Cheque"
+      }
+    },
+    "masters": {
+      "code": "Code",
+      "nameAr": "Arabic name",
+      "nameEn": "English name",
+      "validFrom": "Valid from",
+      "validTo": "Valid to",
+      "saved": "Saved.",
+      "deleteTitle": "Delete?",
+      "deleteText": "{name} goes to the recycle bin.",
+      "deleted": "{name} is deleted."
+    },
+    "priceLists": {
+      "title": "Price lists",
+      "new": "New price list",
+      "identity": "The list",
+      "kind": "Kind",
+      "kinds": {
+        "Retail": "Retail",
+        "Wholesale": "Wholesale",
+        "Distributor": "Distributors",
+        "Other": "Other"
+      },
+      "scope": "Where it applies",
+      "scopeHint": "A list applies in its currency between its dates. The default list of a currency prices every customer without one.",
+      "company": "Company",
+      "allCompanies": "All companies",
+      "isDefault": "Default list of its currency",
+      "prices": "Prices",
+      "minQuantity": "From quantity",
+      "minimumPrice": "Minimum price"
+    },
+    "itemPrices": {
+      "title": "Item prices",
+      "subtitle": "An item's own price per currency and unit: what a line gets when no price list prices it.",
+      "add": "Add a price",
+      "editTitle": "Item price",
+      "pickTitle": "Pick an item",
+      "pick": "Search or scan an item to see its prices.",
+      "noneTitle": "No prices yet",
+      "none": "This item has no price of its own: lines take the price lists'.",
+      "baseUnit": "Base unit",
+      "unitHint": "Empty: the base unit (other units × their factor)",
+      "minimumHint": "Selling under it needs the permission or an approval",
+      "deleteTitle": "Delete the price?",
+      "deleteText": "The {currency} price of this item is removed."
+    },
+    "priceCheck": {
+      "title": "Which price applies?",
+      "subtitle": "What a sales line would get: the list price, the rule discounts, the minimum and free goods.",
+      "question": "The line",
+      "answer": "The price",
+      "customerHint": "Their price list and discount rules apply",
+      "customersList": "The customer's list",
+      "pickTitle": "Pick an item",
+      "pick": "Choose an item to see its price.",
+      "net": "Net unit price",
+      "noPrice": "No price: it is typed on the line",
+      "list": "List price",
+      "source": "From",
+      "taxIncluded": "Tax included",
+      "rulePercent": "Rule discount",
+      "ruleAmount": "Rule discount per unit",
+      "free": "{quantity} free",
+      "rules": {
+        "one": "{count} discount rule applies",
+        "other": "{count} discount rules apply"
+      },
+      "noRules": "No discount rule applies"
+    },
+    "discounts": {
+      "title": "Discount rules",
+      "new": "New discount rule",
+      "identity": "The rule",
+      "what": "The discount",
+      "kind": "Kind",
+      "kinds": {
+        "Percent": "Percent",
+        "Amount": "Amount",
+        "FreeGoods": "Free goods"
+      },
+      "percent": "Percent off",
+      "amount": "Amount off per unit",
+      "amountHint": "Per base unit, in the currency below",
+      "buy": "Buy",
+      "get": "Get free",
+      "freeItem": "Free item",
+      "freeItemHint": "Empty: more of the same item",
+      "dealExample": "Every {buy} bought give {get} free.",
+      "who": "What and for whom",
+      "products": "Items",
+      "productScopes": {
+        "all": "All items",
+        "group": "An item group",
+        "item": "One item"
+      },
+      "itemGroup": "Item group",
+      "customers": "Customers",
+      "customerScopes": {
+        "all": "Everyone",
+        "group": "A customer group",
+        "customer": "One customer"
+      },
+      "customerGroup": "Customer group",
+      "when": "When",
+      "whenHint": "Rules apply by priority, then the narrowest; one that does not stack applies alone.",
+      "minQuantity": "From quantity",
+      "priority": "Priority",
+      "priorityHint": "Lower applies first",
+      "stackable": "Stacks with other rules"
+    },
+    "reps": {
+      "title": "Sales reps",
+      "new": "New sales rep",
+      "identity": "The rep",
+      "user": "User",
+      "userHint": "The rep's own customers follow this user",
+      "email": "Email",
+      "phone": "Phone",
+      "commission": "Commission",
+      "commissionHint": "A percent of net sales (credit notes deducted) or of what is collected on the rep's invoices.",
+      "basisLabel": "Basis",
+      "basis": {
+        "Sales": "Sales",
+        "Collections": "Collections"
+      },
+      "percent": "Percent",
+      "rates": "Rates per item group",
+      "addRate": "Add a rate",
+      "noRates": "One rate for every item.",
+      "targets": "Monthly targets",
+      "targetsHint": "Net sales to reach each month, in {currency}.",
+      "year": "Year",
+      "yearTotal": "The year",
+      "saveTargets": "Save the targets",
+      "targetsSaved": "The targets are saved.",
+      "achievement": "Commission and achievement"
+    },
+    "customers": {
+      "title": "Customers",
+      "subtitle": "Each customer's rep, price list and credit limits.",
+      "open": "Open a customer",
+      "emptyTitle": "No customers",
+      "empty": "Customers are added in Customers and vendors."
+    },
+    "customer": {
+      "title": "Customer",
+      "record": "Customer record",
+      "statement": "Statement",
+      "selling": "Selling",
+      "repHint": "Their documents take this rep, and the rep sees them as their own",
+      "priceListHint": "Empty: the default list of the document's currency",
+      "credit": "Credit",
+      "creditHint": "The limit by amount and by days overdue; exposure counts the open balance and released orders not invoiced yet.",
+      "limit": "Credit limit",
+      "limitHint": "Empty: no limit by amount",
+      "limitCurrency": "Limit currency",
+      "baseCurrency": "Base currency",
+      "maxDays": "Most days overdue",
+      "maxDaysHint": "Empty: the company's default",
+      "control": "When it is exceeded",
+      "controls": {
+        "Inherit": "Company setting",
+        "None": "No control",
+        "Block": "Block",
+        "Approval": "Approval",
+        "InheritHint": "The company's sales settings decide.",
+        "NoneHint": "This customer is never credit-checked.",
+        "BlockHint": "Orders and invoices that exceed are refused (the permission passes them).",
+        "ApprovalHint": "Orders and invoices that exceed go for approval."
+      },
+      "overdueAmount": "Overdue",
+      "overdueItems": "Overdue items",
+      "oldestDue": "Oldest due date",
+      "unapplied": "Unapplied credit",
+      "openInvoices": "Open invoices",
+      "noOpenInvoices": "No open invoices.",
+      "overdue": "Overdue"
+    },
+    "settings": {
+      "title": "Sales settings",
+      "hint": "How the company sells: credit, exceptions, reservations and defaults.",
+      "credit": "Credit control",
+      "creditHint": "What an order or invoice that exceeds a customer's limit does, unless the customer's profile says otherwise.",
+      "creditControl": "When the limit is exceeded",
+      "creditModes": {
+        "Block": "Block",
+        "Approval": "Approval",
+        "None": "No control",
+        "BlockHint": "The document is refused; a user with the permission passes it, recorded.",
+        "ApprovalHint": "The document goes to the credit approval rule (the sales manager, then the general manager).",
+        "NoneHint": "Customers are not credit-checked."
+      },
+      "maxDays": "Most days overdue",
+      "maxDaysHint": "For customers without their own; empty: none",
+      "prices": "Prices and discounts",
+      "pricesHint": "Below the minimum price, or a manual discount above the role's limit (rule discounts never count).",
+      "belowMinimum": "Below the minimum price",
+      "belowMinimumHint": {
+        "Refuse": "Refused unless the user may sell below the minimum.",
+        "Approval": "Saved, and must be approved before it is posted."
+      },
+      "discountLimit": "Discount above the role's limit",
+      "discountLimitHint": {
+        "Refuse": "Refused unless the user may give it.",
+        "Approval": "Saved, and must be approved before it is posted."
+      },
+      "actions": {
+        "Refuse": "Refuse",
+        "Approval": "Approval"
+      },
+      "pricesIncludeTax": "Prices include tax by default",
+      "postDiscounts": "Post discounts separately",
+      "postDiscountsHint": "Gross sales and a sales discounts account, instead of net sales.",
+      "orders": "Orders and deliveries",
+      "reservation": "Reservation on release",
+      "reservations": {
+        "Strict": "All or nothing",
+        "Partial": "What is available",
+        "None": "No reservation",
+        "StrictHint": "Releasing an order reserves all of its stock lines, or is refused.",
+        "PartialHint": "Releasing reserves what is available; the rest waits as a backorder.",
+        "NoneHint": "Orders do not reserve stock."
+      },
+      "invoiceBeforeDelivery": "Invoice goods before they are delivered",
+      "grace": "Delivery grace days",
+      "graceHint": "Days after the expected date before the late-delivery alert",
+      "quotations": "Quotations",
+      "validity": "Validity days",
+      "expiryAlert": "Reminder days before expiry",
+      "expiryAlertHint": "Days before a quotation expires that its creator and rep are reminded",
+      "returns": "Returns",
+      "returnsToInspection": "Returns go through inspection by default",
+      "more": "More sales setup",
+      "links": {
+        "priceLists": "Price lists",
+        "discounts": "Discount rules",
+        "reps": "Sales reps",
+        "customers": "Customer sales profiles",
+        "approvals": "Approval rules",
+        "numbering": "Numbering"
+      },
+      "linkHints": {
+        "priceLists": "Wholesale, retail and distributors per currency",
+        "discounts": "Percent, amount and quantity deals",
+        "reps": "Commissions and monthly targets",
+        "customers": "Rep, price list and credit per customer",
+        "approvals": "Who approves credit, minimum-price and discount exceptions",
+        "numbering": "The numbers of quotations, orders, invoices…"
+      }
+    },
+    "reports": {
+      "subtitle": "Sales, margins, open orders and commissions, with Excel and PDF.",
+      "links": {
+        "byCustomer": "Sales by customer",
+        "byItem": "Sales and margin by item",
+        "byItemGroup": "Sales by item group",
+        "byRep": "Sales by rep",
+        "byRegion": "Sales by region",
+        "byBranch": "Sales by branch",
+        "margins": "Margin per invoice",
+        "openOrders": "Orders not yet delivered",
+        "commissions": "Commissions and targets",
+        "aging": "Receivables aging"
+      },
+      "hints": {
+        "byCustomer": "Net sales of each customer after credit notes",
+        "byItem": "Quantities, net sales and the margin of each item",
+        "byItemGroup": "Net sales of each item group",
+        "byRep": "Net sales of each rep's documents",
+        "byRegion": "By the region of the customer's address",
+        "byBranch": "Net sales of each branch",
+        "margins": "Each invoice's net, credited, cost and margin",
+        "openOrders": "What is left to deliver, late lines marked",
+        "commissions": "Each rep's commission and how much of the target is reached",
+        "aging": "What customers owe, by age (Customers and vendors)"
+      },
+      "groupBy": "By",
+      "groups": {
+        "customer": "Customer",
+        "item": "Item",
+        "itemGroup": "Item group",
+        "rep": "Rep",
+        "region": "Region",
+        "branch": "Branch"
+      },
+      "netSales": "Net sales",
+      "tax": "Tax",
+      "cost": "Cost",
+      "margin": "Margin",
+      "marginPercent": "Margin %",
+      "documents": "Documents",
+      "credited": "Credited",
+      "sales": {
+        "title": "Sales analysis"
+      },
+      "margins": {
+        "title": "Margin per invoice"
+      },
+      "openOrders": {
+        "title": "Orders not yet delivered",
+        "lateOnly": "Late only",
+        "summary": "{orders} orders · {late} late lines",
+        "closed": "Closed",
+        "value": "Remaining value",
+        "days": {
+          "one": "{count} day",
+          "other": "{count} days"
+        }
+      },
+      "commissions": {
+        "title": "Commissions and targets",
+        "total": "Total commission",
+        "collected": "Collected",
+        "commission": "Commission",
+        "target": "Target",
+        "achievement": "Achievement"
+      }
+    },
+    "share": {
+      "expired": "This quotation expired on {date}: it can no longer be accepted. You may still reject it, or ask for a new quotation."
+    },
+    "alerts": {
+      "sa": {
+        "quotationExpiring": "Quotation {quotation} expires on {validUntil}",
+        "lateDelivery": "Order {order}: {lines} lines were expected by {expected} and are not delivered",
+        "invoiceOverdue": "Invoice {invoice} was due on {dueDate} and is not paid",
+        "quotationAnswered": "{by} {decision} quotation {quotation}"
+      }
+    },
+    "audit": {
+      "actions": {
+        "CreditLimitOverridden": "Credit limit overridden"
+      }
+    },
+    "errors": {
+      "SA_CUSTOMER_NOT_FOUND": "The customer was not found.",
+      "SA_NOT_A_CUSTOMER": "This partner is not a customer.",
+      "SA_CUSTOMER_INACTIVE": "The customer is inactive.",
+      "SA_CUSTOMER_REQUIRED": "Choose the customer (a walk-in sale must be paid in full).",
+      "SA_ITEM_NOT_FOUND": "The item was not found.",
+      "SA_ITEM_BLOCKED": "The item is blocked for sale.",
+      "SA_UNIT_NOT_ALLOWED": "The item has no such unit.",
+      "SA_LINES_REQUIRED": "Add at least one line.",
+      "SA_LINE_NOT_FOUND": "A line was not found on the source document.",
+      "SA_WAREHOUSE_REQUIRED": "Choose the warehouse of the stock lines.",
+      "SA_WAREHOUSE_NOT_FOUND": "The warehouse was not found, or the line is in another warehouse.",
+      "SA_COMPANY_MISMATCH": "The documents belong to different companies.",
+      "SA_CUSTOMER_MISMATCH": "The documents belong to different customers.",
+      "SA_CURRENCY_MISMATCH": "The documents are in different currencies.",
+      "SA_REP_NOT_FOUND": "The sales rep was not found.",
+      "SA_DUPLICATE_CODE": "Another record already uses this code.",
+      "SA_PRICE_REQUIRED": "No price list prices this item: type its price.",
+      "SA_INVALID_PRICE": "The price is not valid.",
+      "SA_PRICE_LIST_NOT_FOUND": "The price list was not found.",
+      "SA_DUPLICATE_PRICE": "The list already prices this item in this unit from this quantity.",
+      "SA_INVALID_DISCOUNT": "A discount is between 0 and 100%.",
+      "SA_INVALID_DISCOUNT_RULE": "The rule is not complete: check its kind, value and quantities.",
+      "SA_DISCOUNT_ABOVE_LIMIT": "A discount is above your role's limit: you may not give it.",
+      "SA_BELOW_MINIMUM_PRICE": "A line is below the item's minimum price: selling under it needs the permission.",
+      "SA_CREDIT_LIMIT_EXCEEDED": "The customer's credit limit is exceeded, and the company blocks such documents. Collect overdue invoices, or ask for a higher limit.",
+      "SA_SOURCE_NOT_RELEASED": "The source document is not released.",
+      "SA_NOTHING_REMAINING": "Nothing is left to copy.",
+      "SA_QUANTITY_EXCEEDS_REMAINING": "A quantity is more than what remains of its line.",
+      "SA_ORDER_CLOSED": "The order is closed.",
+      "SA_ORDER_HAS_DOCUMENTS": "The order has deliveries or invoices: cancel them first.",
+      "SA_INSUFFICIENT_AVAILABLE": "Not enough stock is available in the warehouse (others' reservations count).",
+      "SA_QUOTATION_EXPIRED": "The quotation expired: it can no longer be accepted or ordered.",
+      "SA_QUOTATION_ANSWERED": "The customer already answered this quotation.",
+      "SA_QUOTATION_REJECTED": "The customer rejected this quotation.",
+      "SA_QUOTATION_CONVERTED": "The quotation is already ordered.",
+      "SA_QUOTATION_SUPERSEDED": "This quotation was replaced by a newer revision.",
+      "SA_REVISION_PENDING": "A revision of this quotation is already in progress.",
+      "SA_DELIVERY_IN_WAREHOUSE_FLOW": "This warehouse ships in steps: send the delivery to the warehouse instead.",
+      "SA_FLOW_STARTED": "The warehouse already has it.",
+      "SA_NOT_MULTI_STEP": "This warehouse ships in one step: post the delivery.",
+      "SA_DELIVERY_INVOICED": "The delivery is invoiced: cancel the invoice first.",
+      "SA_RETURN_EXCEEDS_INVOICED": "A return is more than was invoiced and not returned yet.",
+      "SA_NOT_RETURNABLE": "This line cannot be delivered or returned (a service).",
+      "SA_INVOICE_HAS_RETURNS": "The invoice has returns or credit notes: cancel them first.",
+      "SA_CREDIT_NOTE_EXCEEDS_INVOICE": "The credit note is more than what remains of the invoice.",
+      "SA_PAYMENTS_EXCEED_TOTAL": "The payments are more than the invoice total.",
+      "SA_WALK_IN_MUST_PAY": "A walk-in sale must be paid in full.",
+      "SA_REFUND_WALK_IN_ONLY": "Only a walk-in sale's credit note is refunded; a customer's credit settles their invoices.",
+      "SA_STOCK_NEEDS_DELIVERY": "Goods leave with a delivery: invoice the delivery, or make a direct invoice.",
+      "SA_NOTHING_TO_COLLECT": "Nothing is left to collect.",
+      "SA_EINVOICE_NOT_READY": "The e-invoice is missing details the authority needs.",
+      "SA_EINVOICE_ACCEPTED": "The authority accepted this document: correct it with a credit note.",
+      "SA_CLIENT_ID_CONFLICT": "The till sent a sale that differs from the one already posted.",
+      "SA_NUMBER_TAKEN": "The number is already used.",
+      "SA_POS_SUMMARIZED": "The shift's sales are already posted as a summary.",
+      "SA_INVALID_TARGET": "A target needs a company, a month and an amount of zero or more.",
+      "SA_INVALID_COMMISSION": "A commission is between 0 and 100%."
+    },
+    "journal": {
+      "title": "Journal entries",
+      "reversal": "reversal",
+      "account": "Account",
+      "debit": "Debit",
+      "credit": "Credit"
+    }
   }
 }

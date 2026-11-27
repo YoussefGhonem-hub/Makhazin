@@ -1,0 +1,350 @@
+<mk-state-switcher [state]="state()" [errorMessage]="loadError()" (retry)="load()">
+  <ng-template mkState="loading">
+    <div class="skeleton" aria-hidden="true">
+      <mk-skeleton width="240px" height="28px" />
+      <mk-skeleton height="180px" radius="18px" />
+      <mk-skeleton height="240px" radius="18px" />
+    </div>
+  </ng-template>
+  <ng-template mkState="content">
+    <mk-document-page [number]="number()" [status]="status()" [approval]="typeInfo()?.supportsApproval ?? true">
+      <ng-container mkDocActions>
+        @if (doc(); as d) {
+          @if (canOrder()) {
+            <button type="button" mkButton="tonal" (click)="copying.set('order')"><mk-icon name="copy-plus" />{{ 'sales.quotations.toOrder' | t }}</button>
+          }
+          @if (canAnswer()) {
+            <button type="button" mkButton="outlined" (click)="answering.set(true)"><mk-icon name="phone" />{{ 'sales.quotations.recordAnswer' | t }}</button>
+          }
+          @if (canRevise()) {
+            <button type="button" mkButton="text" [loading]="busy() === 'revise'" (click)="revise()"><mk-icon name="file-edit" />{{ 'sales.quotations.revise' | t }}</button>
+          }
+          @if (canDeliver()) {
+            <button type="button" mkButton="tonal" (click)="copying.set('delivery')"><mk-icon name="truck" />{{ 'sales.orders.deliver' | t }}</button>
+          }
+          @if (canInvoiceOrder()) {
+            <button type="button" mkButton="outlined" (click)="copying.set('invoice')"><mk-icon name="receipt" />{{ 'sales.orders.invoice' | t }}</button>
+          }
+          @if (canClose()) {
+            <button type="button" mkButton="danger-text" (click)="closing.set(true)"><mk-icon name="ban" />{{ 'sales.orders.closeRest' | t }}</button>
+          }
+          @if (canReopen()) {
+            <button type="button" mkButton="outlined" [loading]="busy() === 'reopen'" (click)="reopen()"><mk-icon name="undo" />{{ 'sales.orders.reopen' | t }}</button>
+          }
+          @if (canReturn()) {
+            <button type="button" mkButton="outlined" (click)="copying.set('return')"><mk-icon name="rotate-ccw" />{{ 'sales.invoices.return' | t }}</button>
+          }
+          @if (canCredit()) {
+            <button type="button" mkButton="text" (click)="creditNote()"><mk-icon name="receipt-text" />{{ 'sales.invoices.creditNote' | t }}</button>
+          }
+          <mk-document-actions
+            [typeKey]="typeKey()"
+            [documentId]="d.id"
+            [status]="d.status"
+            [number]="number()"
+            [resource]="resource()"
+            [module]="MODULE"
+            [supportsApproval]="typeInfo()?.supportsApproval ?? true"
+            [supportsPosting]="typeInfo()?.supportsPosting ?? true"
+            [supportsCancellation]="typeInfo()?.supportsCancellation ?? true"
+            [canDecide]="canDecide()"
+            [beforeAction]="beforeAction"
+            (changed)="afterLifecycle()"
+            (deleted)="leave()"
+            (activity)="chatter()?.reload()"
+          />
+        }
+      </ng-container>
+
+      <ng-container mkSmartButtons>
+        @if (doc()?.reversalOfId) {
+          <span class="note"><mk-icon name="undo" [size]="16" />{{ 'sales.doc.isReversal' | t }}</span>
+        }
+        @if (isDirect()) {
+          <mk-badge tone="info"><mk-icon name="shop" [size]="14" />{{ 'sales.invoices.direct' | t }}</mk-badge>
+        }
+        @if (quotationState(); as s) {
+          @if (s !== 'draft') {
+            <mk-badge [tone]="quotationTone()">{{ 'sales.quotations.states.' + s | t }}</mk-badge>
+          }
+        }
+        @if (deliveryState(); as s) {
+          <mk-badge [tone]="deliveryTone()"><mk-icon name="truck" [size]="14" />{{ 'sales.delivery.' + s | t }}</mk-badge>
+        }
+        @if (creditTone(); as tone) {
+          <mk-badge [tone]="tone"><mk-icon name="shield" [size]="14" />{{ 'sales.credit.status.' + doc()!.creditStatus | t }}</mk-badge>
+        }
+        @if (kind() === 'invoice' && doc()?.status === 'Posted') {
+          <mk-einvoice-chip [status]="doc()?.eInvoiceStatus" [details]="einvoice()" />
+        }
+        <mk-document-links [groups]="links()" />
+      </ng-container>
+
+      <form mkDocHeader class="header-form" [formGroup]="form" (ngSubmit)="save()" novalidate>
+        @if (conflict()) {
+          <div class="banner" role="alert">
+            <mk-icon name="exclamation-triangle" [size]="18" />
+            <span>{{ 'errors.CONCURRENCY_CONFLICT' | t }}</span>
+            <button type="button" mkButton="text" size="sm" (click)="load()">{{ 'common.reload' | t }}</button>
+          </div>
+        }
+        @if (doc()?.cancellationReason; as reason) {
+          <div class="banner info"><mk-icon name="info-circle" [size]="18" /><span>{{ 'sales.doc.cancelledBecause' | t: { reason } }}</span></div>
+        }
+        <mk-sales-exceptions [exceptions]="exceptions()" [waiting]="status() === 'PendingApproval'" [required]="status() === 'Draft' && !!doc()?.approvalRequired" [baseCurrency]="baseCurrency()" />
+        @if (kind() === 'quotation') {
+          <mk-quotation-answer [response]="doc()?.response" />
+        }
+        @if (kind() === 'invoice') {
+          <mk-invoice-settlement [doc]="doc()" [collect]="collect()" />
+        }
+
+        @if (editable()) {
+          <mk-form-section [title]="'sales.doc.header' | t">
+            <mk-field for="documentDate" [label]="'sales.doc.date' | t" [control]="form.controls.documentDate" required>
+              <mk-date-picker inputId="documentDate" formControlName="documentDate" [readonly]="!editable()" [clearable]="false" />
+            </mk-field>
+            <mk-field for="branchId" [label]="'sales.doc.branch' | t" [control]="form.controls.branchId" required>
+              <mk-select inputId="branchId" formControlName="branchId" [options]="branchOptions()" />
+            </mk-field>
+            <mk-field for="customerId" [label]="'sales.doc.customer' | t" [control]="form.controls.customerId" [required]="!isDirect()" [hint]="walkIn() ? ('sales.doc.walkInHint' | t) : null">
+              <mk-partner-picker inputId="customerId" formControlName="customerId" role="Customer" [readonly]="!editable()" [clearable]="isDirect()" />
+            </mk-field>
+            <mk-field for="salesRepId" [label]="'sales.doc.rep' | t" [control]="form.controls.salesRepId">
+              <mk-sales-rep-picker inputId="salesRepId" formControlName="salesRepId" [branchId]="branchId()" [readonly]="!editable()" clearable />
+            </mk-field>
+            @if (priceListOptions().length) {
+              <mk-field for="priceListId" [label]="'sales.doc.priceList' | t" [control]="form.controls.priceListId" [hint]="'sales.doc.priceListHint' | t">
+                <mk-select inputId="priceListId" formControlName="priceListId" [options]="priceListOptions()" clearable />
+              </mk-field>
+            }
+            <mk-field for="currencyCode" [label]="'sales.doc.currency' | t" [control]="form.controls.currencyCode">
+              <mk-currency-picker inputId="currencyCode" formControlName="currencyCode" [readonly]="!editable()" />
+            </mk-field>
+            @if (currency() !== baseCurrency()) {
+              <mk-field for="exchangeRate" [label]="'sales.doc.rate' | t" [control]="form.controls.exchangeRate">
+                <mk-exchange-rate inputId="exchangeRate" formControlName="exchangeRate" [currency]="currency()" [date]="value().documentDate" [companyId]="companyId()" [baseCurrency]="baseCurrency()" [readonly]="!editable()" />
+              </mk-field>
+            }
+            @if (kind() === 'order' || isDirect()) {
+              <mk-field for="warehouseId" [label]="'sales.doc.warehouse' | t" [control]="form.controls.warehouseId">
+                <mk-warehouse-picker inputId="warehouseId" formControlName="warehouseId" [companyId]="companyId()" [branchId]="branchId()" [readonly]="!editable()" />
+              </mk-field>
+            }
+            @switch (kind()) {
+              @case ('quotation') {
+                <mk-field for="validUntil" [label]="'sales.doc.validUntil' | t" [control]="form.controls.validUntil">
+                  <mk-date-picker inputId="validUntil" formControlName="validUntil" [readonly]="!editable()" [min]="value().documentDate" />
+                </mk-field>
+              }
+              @case ('order') {
+                <mk-field for="expectedDate" [label]="'sales.doc.expectedDate' | t" [control]="form.controls.expectedDate">
+                  <mk-date-picker inputId="expectedDate" formControlName="expectedDate" [readonly]="!editable()" [min]="value().documentDate" />
+                </mk-field>
+              }
+              @case ('invoice') {
+                <mk-field for="dueDate" [label]="'sales.doc.dueDate' | t" [control]="form.controls.dueDate" [hint]="'sales.doc.dueDateHint' | t">
+                  <mk-date-picker inputId="dueDate" formControlName="dueDate" [readonly]="!editable()" [min]="value().documentDate" />
+                </mk-field>
+              }
+            }
+            <mk-field for="customerReference" [label]="'sales.doc.customerReference' | t" [control]="form.controls.customerReference">
+              <input mkInput id="customerReference" formControlName="customerReference" [readonly]="!editable()" dir="auto" />
+            </mk-field>
+            <mk-field for="documentDiscountPercent" [label]="'sales.doc.documentDiscount' | t" [control]="form.controls.documentDiscountPercent">
+              <mk-number-input inputId="documentDiscountPercent" formControlName="documentDiscountPercent" [min]="0" [max]="100" [fractionDigits]="2" suffix="%" [readonly]="!editable()" />
+            </mk-field>
+            @if (walkIn()) {
+              <mk-field for="buyerName" [label]="'sales.doc.buyerName' | t" [control]="form.controls.buyerName">
+                <input mkInput id="buyerName" formControlName="buyerName" [readonly]="!editable()" dir="auto" />
+              </mk-field>
+              <mk-field for="buyerTaxNumber" [label]="'sales.doc.buyerTaxNumber' | t" [control]="form.controls.buyerTaxNumber">
+                <input mkInput id="buyerTaxNumber" formControlName="buyerTaxNumber" [readonly]="!editable()" dir="ltr" />
+              </mk-field>
+            }
+            <div class="switch-cell">
+              <mk-switch formControlName="pricesIncludeTax" [label]="'sales.doc.pricesIncludeTax' | t" />
+            </div>
+            <mk-field for="notes" class="wide" [label]="'sales.doc.notes' | t" [control]="form.controls.notes">
+              <textarea mkInput autosize id="notes" formControlName="notes" rows="2" [readonly]="!editable()" dir="auto"></textarea>
+            </mk-field>
+          </mk-form-section>
+        } @else if (doc(); as d) {
+          <section class="summary mk-panel" [attr.aria-label]="'sales.doc.header' | t">
+            <dl>
+              <div><dt>{{ 'sales.doc.date' | t }}</dt><dd><bdi>{{ d.documentDate | mkDate }}</bdi></dd></div>
+              <div><dt>{{ 'sales.doc.customer' | t }}</dt><dd>{{ names.customer(d.customerId) }}</dd></div>
+              @if (d.buyerName) {
+                <div><dt>{{ 'sales.doc.buyerName' | t }}</dt><dd>{{ d.buyerName }}</dd></div>
+              }
+              @if (d.salesRepId) {
+                <div><dt>{{ 'sales.doc.rep' | t }}</dt><dd>{{ names.rep(d.salesRepId) }}</dd></div>
+              }
+              <div><dt>{{ 'sales.doc.branch' | t }}</dt><dd>{{ names.branch(d.branchId) }}</dd></div>
+              @if (d.warehouseId && (kind() === 'order' || isDirect())) {
+                <div><dt>{{ 'sales.doc.warehouse' | t }}</dt><dd>{{ names.warehouse(d.warehouseId) }}</dd></div>
+              }
+              @if (d.priceListId) {
+                <div><dt>{{ 'sales.doc.priceList' | t }}</dt><dd>{{ names.priceList(d.priceListId) }}</dd></div>
+              }
+              <div>
+                <dt>{{ 'sales.doc.currency' | t }}</dt>
+                <dd><bdi dir="ltr">{{ d.currencyCode }}</bdi>@if (d.currencyCode !== baseCurrency()) { · <bdi dir="ltr">{{ d.exchangeRate | mkRate }}</bdi> }</dd>
+              </div>
+              @if (d.validUntil) {
+                <div><dt>{{ 'sales.doc.validUntil' | t }}</dt><dd><bdi>{{ d.validUntil | mkDate }}</bdi></dd></div>
+              }
+              @if (d.expectedDate) {
+                <div><dt>{{ 'sales.doc.expectedDate' | t }}</dt><dd><bdi>{{ d.expectedDate | mkDate }}</bdi></dd></div>
+              }
+              @if (d.dueDate) {
+                <div><dt>{{ 'sales.doc.dueDate' | t }}</dt><dd><bdi>{{ d.dueDate | mkDate }}</bdi></dd></div>
+              }
+              @if (d.customerReference) {
+                <div><dt>{{ 'sales.doc.customerReference' | t }}</dt><dd><bdi dir="auto">{{ d.customerReference }}</bdi></dd></div>
+              }
+              @if (d.documentDiscountPercent) {
+                <div><dt>{{ 'sales.doc.documentDiscount' | t }}</dt><dd><bdi dir="ltr">{{ d.documentDiscountPercent | mkNumber: { maximumFractionDigits: 2 } }}%</bdi></dd></div>
+              }
+              @if (d.pricesIncludeTax) {
+                <div><dt>{{ 'sales.doc.pricesIncludeTax' | t }}</dt><dd>{{ 'common.yes' | t }}</dd></div>
+              }
+              @if (d.notes) {
+                <div class="wide"><dt>{{ 'sales.doc.notes' | t }}</dt><dd dir="auto">{{ d.notes }}</dd></div>
+              }
+            </dl>
+          </section>
+        }
+
+        @if (creditChecked() && credit()) {
+          <mk-sales-credit-panel [credit]="credit()" [customerId]="value().customerId" />
+        }
+      </form>
+
+      <div mkDocLines class="lines">
+        <mk-sales-lines
+          [lines]="form.controls.lines"
+          [columns]="columns()"
+          [context]="lineContext()"
+          [currency]="currency()"
+          [readonly]="!editable()"
+          [records]="doc()?.lines ?? null"
+          [serverErrors]="lineErrors()"
+          [documentDiscount]="value().documentDiscountPercent"
+          [onItem]="fillItem"
+          (changed)="cellChanged($event)"
+        />
+        @if (isDirect()) {
+          <mk-sales-payments
+            [payments]="form.controls.payments"
+            [total]="totals().total"
+            [currency]="currency()"
+            [companyId]="companyId()"
+            [branchId]="branchId()"
+            [walkIn]="walkIn()"
+            [readonly]="!editable()"
+          />
+        }
+      </div>
+
+      <div mkDocTotals class="totals">
+        <mk-document-totals
+          [currency]="currency()"
+          [baseCurrency]="baseCurrency()"
+          [exchangeRate]="value().exchangeRate"
+          [subtotal]="totals().subtotal"
+          [discount]="totals().discount"
+          [taxes]="totals().taxes"
+          [total]="totals().total"
+        />
+        @if (totals().live && editable()) {
+          <p class="live">
+            @if (taxes.loading()) {
+              <mk-icon name="refresh" [size]="14" />
+            }
+            {{ (taxes.error() ? 'sales.doc.taxesUnavailable' : 'sales.doc.liveTotals') | t }}
+          </p>
+        }
+      </div>
+
+      <div mkDocBelow class="below">
+        @if (kind() === 'invoice' && doc(); as d) {
+          <mk-sales-journal [typeKey]="d.typeKey" [documentId]="d.id" [status]="d.status" [currency]="baseCurrency()" />
+        }
+        @if (approvals().length) {
+          <mk-approval-history [requests]="approvals()" [currency]="currency()" />
+        }
+        <mk-custom-fields #customFields [entityType]="typeKey()" [entityId]="doc()?.id ?? null" [readonly]="!editable()" />
+      </div>
+
+      <div mkChatter class="aside">
+        @if (doc(); as d) {
+          <mk-attachments [entityType]="typeKey()" [entityId]="d.id" [readonly]="d.status === 'Cancelled'" (changed)="chatter()?.reload()" />
+          <mk-chatter #timeline [entityType]="typeKey()" [entityId]="d.id" />
+        } @else {
+          <p class="aside-hint">{{ 'sales.doc.saveFirst' | t }}</p>
+        }
+      </div>
+    </mk-document-page>
+
+    <mk-save-bar
+      [visible]="editable() && (isNew() || dirty.count() > 0 || linesDirty() || saveStatus() !== 'idle')"
+      [dirty]="dirty.count() + (linesDirty() ? 1 : 0)"
+      [status]="saveStatus()"
+      [error]="saveError()"
+      [failures]="failures()"
+      [label]="isNew() ? ('sales.' + kind() + 'New' | t) : null"
+      [saveLabel]="isNew() ? ('common.create' | t) : null"
+      (save)="save()"
+      (discard)="discard()"
+    />
+
+    @if (copy(); as c) {
+      <mk-sales-copy-dialog
+        [visible]="!!copying()"
+        (visibleChange)="!$event && copying.set(null)"
+        [title]="c.title"
+        [action]="c.action"
+        [hint]="c.hint"
+        [fields]="c.fields"
+        [lines]="c.lines"
+        [defaults]="c.defaults"
+        [companyId]="companyId()"
+        [branchId]="branchId()"
+        [run]="runCopy"
+      />
+    }
+    @if (doc(); as d) {
+      @if (kind() === 'quotation') {
+        <mk-quotation-response-dialog [(visible)]="answering" [quotationId]="d.id" (saved)="answered($event)" />
+      }
+      @if (kind() === 'order') {
+        <mk-close-order-dialog [(visible)]="closing" [orderId]="d.id" [lines]="closable()" (closed)="closed($event)" />
+      }
+    }
+
+    <mk-dialog [visible]="!!blocked()" (visibleChange)="!$event && blocked.set(null)" [header]="'sales.credit.blockedTitle' | t" width="32rem" role="alertdialog">
+      @if (blocked(); as b) {
+        <div class="blocked">
+          <p>{{ 'sales.credit.blockedText' | t }}</p>
+          <dl>
+            <div><dt>{{ 'sales.credit.exposure' | t }}</dt><dd><bdi dir="ltr" class="mk-num">{{ b.check.exposureBase | mkMoney: b.exposure.baseCurrency }}</bdi></dd></div>
+            @if (b.policy.limitBase !== null) {
+              <div><dt>{{ 'sales.credit.limit' | t }}</dt><dd><bdi dir="ltr" class="mk-num">{{ b.policy.limitBase | mkMoney: b.exposure.baseCurrency }}</bdi></dd></div>
+            }
+            @if (b.check.exceedsAmount && b.check.availableBase !== null) {
+              <div class="over"><dt>{{ 'sales.credit.available' | t }}</dt><dd><bdi dir="ltr" class="mk-num">{{ b.check.availableBase | mkMoney: b.exposure.baseCurrency }}</bdi></dd></div>
+            }
+            @if (b.check.exceedsDays) {
+              <div class="over"><dt>{{ 'sales.credit.overdue' | t }}</dt><dd>{{ 'sales.credit.days' | t: { count: b.exposure.oldestOverdueDays } }} / {{ 'sales.credit.days' | t: { count: b.policy.maxOverdueDays ?? 0 } }}</dd></div>
+            }
+          </dl>
+          <p class="what">{{ 'sales.credit.blockedWhat' | t }}</p>
+        </div>
+      }
+      <ng-container mkDialogFooter>
+        <button type="button" mkButton="filled" (click)="blocked.set(null)">{{ 'common.close' | t }}</button>
+      </ng-container>
+    </mk-dialog>
+  </ng-template>
+</mk-state-switcher>

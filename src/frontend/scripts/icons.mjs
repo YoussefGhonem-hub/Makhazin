@@ -201,6 +201,12 @@ const ICONS = {
   // purchasing: start
   // purchasing: end
   // sales: start
+  target: ['target'],
+  'shield-alert': ['shield-alert'],
+  'file-clock': ['file-clock'],
+  'file-signature': ['file-signature'],
+  gauge: ['gauge'],
+  'badge-dollar-sign': ['badge-dollar-sign'],
   // sales: end
   // pos: start
   // pos: end

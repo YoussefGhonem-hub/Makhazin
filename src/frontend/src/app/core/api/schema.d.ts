@@ -17586,6 +17586,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/collections/due": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    companyId?: string;
+                    take?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DueInvoicesDto"];
+                        "application/json": components["schemas"]["DueInvoicesDto"];
+                        "text/json": components["schemas"]["DueInvoicesDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/collections/open-invoices": {
         parameters: {
             query?: never;
@@ -26712,6 +26752,38 @@ export interface components {
             /** Format: double */
             amount: number;
         };
+        DueInvoiceDto: {
+            /** Format: uuid */
+            invoiceId: string;
+            typeKey: string;
+            number: string;
+            /** Format: date */
+            date: string;
+            /** Format: date */
+            dueDate: string;
+            /** Format: uuid */
+            customerId: string;
+            currencyCode: string;
+            /** Format: double */
+            total: number;
+            /** Format: double */
+            remaining: number;
+            /** Format: double */
+            remainingBase: number;
+            overdue: boolean;
+        };
+        DueInvoicesDto: {
+            /** Format: int32 */
+            count: number;
+            /** Format: int32 */
+            overdueCount: number;
+            /** Format: double */
+            remainingBase: number;
+            /** Format: double */
+            overdueBase: number;
+            truncated: boolean;
+            rows: components["schemas"]["DueInvoiceDto"][];
+        };
         DuplicateWarning: {
             field: string;
             /** Format: uuid */
@@ -31424,6 +31496,12 @@ export interface components {
             paidAmount?: null | number;
             payments?: null | components["schemas"]["PaymentDto"][];
             eInvoiceStatus?: null | components["schemas"]["EInvoiceStatus"];
+            /** Format: double */
+            remainingAmount?: null | number;
+            /** Format: double */
+            creditedAmount?: null | number;
+            /** Format: double */
+            collectedAmount?: null | number;
             /** Format: double */
             costTotalBase?: null | number;
             /** Format: double */

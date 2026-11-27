@@ -1,0 +1,28 @@
+:host { display: block; }
+.skeleton { display: grid; gap: 16px; padding: 24px; }
+.header-form { display: grid; gap: 12px; }
+.banner { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--mk-field-radius); background: var(--mk-danger); color: var(--mk-on-danger); font: var(--mk-body-m); }
+.banner.info { background: var(--mk-info); color: var(--mk-on-info); }
+.banner span { flex: 1; }
+.switch-cell { display: flex; align-items: center; min-block-size: 40px; }
+.lines { display: grid; gap: 16px; min-inline-size: 0; }
+.totals { display: grid; gap: 6px; justify-items: end; }
+.live { display: inline-flex; align-items: center; gap: 6px; margin: 0; font: var(--mk-body-s); color: var(--mk-on-surface-variant); }
+.below { display: grid; gap: 16px; }
+.aside { display: grid; gap: 24px; align-content: start; }
+.aside-hint { margin: 0; color: var(--mk-on-surface-variant); font: var(--mk-body-m); }
+.note { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: var(--mk-tertiary-container); color: var(--mk-on-tertiary-container); font: var(--mk-label-l); }
+.blocked { display: grid; gap: 12px; }
+.blocked p { margin: 0; font: var(--mk-body); }
+.blocked .what { color: var(--mk-on-surface-variant); font: var(--mk-body-m); }
+.blocked dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px 16px; margin: 0; }
+.blocked dl div { display: grid; gap: 2px; }
+.blocked dt { font: var(--mk-body-s); color: var(--mk-on-surface-variant); }
+.blocked dd { margin: 0; font: var(--mk-title-s); }
+.blocked .over dd { color: var(--mk-error); }
+.summary { padding: 16px 20px; border-radius: var(--mk-panel-radius, var(--mk-card-radius)); }
+.summary dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: 12px 24px; margin: 0; }
+.summary dl div { display: grid; gap: 2px; min-inline-size: 0; }
+.summary dl .wide { grid-column: 1 / -1; }
+.summary dt { font: var(--mk-label-m); color: var(--mk-on-surface-variant); }
+.summary dd { margin: 0; font: var(--mk-body-l); overflow-wrap: anywhere; }
