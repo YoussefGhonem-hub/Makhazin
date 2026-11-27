@@ -149,7 +149,7 @@ public sealed class ReportsController(ReportService reports, ITableExporter expo
         var arabic = (lang ?? "ar") == "ar";
         var table = report switch
         {
-            "journal" => ReportTables.Journal(await reports.JournalAsync(query with { Page = 1, PageSize = 500 }, ct), arabic),
+            "journal" => ReportTables.Journal(await reports.JournalAllAsync(query, ct), arabic),
             "general-ledger" => ReportTables.GeneralLedger(await reports.GeneralLedgerAsync(query, ct), arabic),
             "trial-balance" => ReportTables.TrialBalance(await reports.TrialBalanceAsync(query, ct), arabic),
             "income-statement" => ReportTables.Statement(await reports.IncomeStatementAsync(query, ct), "قائمة الدخل", "Income statement", arabic),

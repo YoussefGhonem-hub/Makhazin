@@ -880,6 +880,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/accounting/posting-setup/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    companyId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PostingSuggestionDto"][];
+                        "application/json": components["schemas"]["PostingSuggestionDto"][];
+                        "text/json": components["schemas"]["PostingSuggestionDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ApplyPostingSuggestionsRequest"];
+                    "text/json": components["schemas"]["ApplyPostingSuggestionsRequest"];
+                    "application/*+json": components["schemas"]["ApplyPostingSuggestionsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string[];
+                        "application/json": string[];
+                        "text/json": string[];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/accounting/posting-setup/resolve": {
         parameters: {
             query?: never;
@@ -19646,6 +19712,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tax/partners/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PartnerTaxProfileRow"][];
+                        "application/json": components["schemas"]["PartnerTaxProfileRow"][];
+                        "text/json": components["schemas"]["PartnerTaxProfileRow"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tax/partners/{partnerId}/profile": {
         parameters: {
             query?: never;
@@ -20352,6 +20455,90 @@ export interface paths {
                     to?: string;
                     branchId?: string;
                     registration?: string;
+                    format?: string;
+                    lang?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tax/reports/withholding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    companyId?: string;
+                    from?: string;
+                    to?: string;
+                    branchId?: string;
+                    direction?: components["schemas"]["TaxDirection"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["WithholdingReport"];
+                        "application/json": components["schemas"]["WithholdingReport"];
+                        "text/json": components["schemas"]["WithholdingReport"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tax/reports/withholding/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    companyId?: string;
+                    from?: string;
+                    to?: string;
+                    branchId?: string;
+                    direction?: components["schemas"]["TaxDirection"];
                     format?: string;
                     lang?: string;
                 };
@@ -24767,6 +24954,11 @@ export interface components {
             date: string;
             /** Format: double */
             amount?: null | number;
+        };
+        ApplyPostingSuggestionsRequest: {
+            /** Format: uuid */
+            companyId: string;
+            purposes?: null | string[];
         };
         ApplyTemplateRequest: {
             /** Format: uuid */
@@ -29332,6 +29524,31 @@ export interface components {
             notes: null | string;
             rowVersion: null | string;
         };
+        PartnerTaxProfileRow: {
+            /** Format: uuid */
+            partnerId: string;
+            partnerCode: string;
+            partnerNameAr: string;
+            partnerNameEn: string;
+            isCustomer: boolean;
+            isVendor: boolean;
+            taxNumber: null | string;
+            salesTreatment: components["schemas"]["TaxTreatment"];
+            /** Format: uuid */
+            salesTaxCodeId: null | string;
+            salesTaxCode: null | string;
+            purchaseTreatment: components["schemas"]["TaxTreatment"];
+            /** Format: uuid */
+            purchaseTaxCodeId: null | string;
+            purchaseTaxCode: null | string;
+            /** Format: uuid */
+            purchaseWithholdingCodeId: null | string;
+            purchaseWithholdingCode: null | string;
+            /** Format: uuid */
+            salesWithholdingCodeId: null | string;
+            salesWithholdingCode: null | string;
+            notes: null | string;
+        };
         /** @enum {unknown} */
         PartnerType: "Business" | "Person" | "Foreign";
         PasswordRequest: {
@@ -29726,6 +29943,22 @@ export interface components {
             accountCode: string;
             accountNameAr: string;
             accountNameEn: string;
+        };
+        PostingSuggestionDto: {
+            purpose: string;
+            code: string;
+            nameAr: string;
+            nameEn: string;
+            type: components["schemas"]["AccountType"];
+            category: components["schemas"]["AccountCategory"];
+            isControl: boolean;
+            /** Format: uuid */
+            accountId: null | string;
+            /** Format: uuid */
+            parentId: null | string;
+            parentCode: null | string;
+            parentNameAr: null | string;
+            parentNameEn: null | string;
         };
         PreferenceDto: {
             alertKey: string;
@@ -35822,6 +36055,43 @@ export interface components {
             issuePolicy: null | components["schemas"]["IssuePolicy"];
             locations: components["schemas"]["LocationInfo"][];
             rowVersion: string;
+        };
+        WithholdingReport: {
+            /** Format: uuid */
+            companyId: string;
+            baseCurrency: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: uuid */
+            branchId: null | string;
+            rows: components["schemas"]["WithholdingRow"][];
+            /** Format: double */
+            deducted: number;
+            /** Format: double */
+            suffered: number;
+        };
+        WithholdingRow: {
+            direction: components["schemas"]["TaxDirection"];
+            /** Format: uuid */
+            partnerId: null | string;
+            partyName: null | string;
+            partyTaxNumber: null | string;
+            /** Format: uuid */
+            taxCodeId: string;
+            code: string;
+            nameAr: string;
+            nameEn: string;
+            authoritySubtype: null | string;
+            /** Format: double */
+            rate: number;
+            /** Format: double */
+            baseAmount: number;
+            /** Format: double */
+            taxAmount: number;
+            /** Format: int32 */
+            count: number;
         };
     };
     responses: never;

@@ -20,10 +20,19 @@ export const ACCOUNTING = {
   reports: 'gl.reports',
 } as const;
 
+/** The document and entity types of the module (custom fields, attachments, timeline, recycle bin). */
+export const ACCOUNTING_ENTITIES = {
+  journal: 'gl.journal',
+  account: 'gl.account',
+} as const;
+
 /** The module's sensitive permissions (SPEC §4.1) that its screens check. */
 export const ACCOUNTING_SENSITIVE = {
   postClosedPeriod: 'sensitive.postClosedPeriod',
 } as const;
 
 /** Who may open the module's home: any of these. */
-export const ACCOUNTING_HOME: readonly string[] = ['gl.accounts.view', 'gl.journals.view', 'gl.reports.view'];
+export const ACCOUNTING_HOME: readonly string[] = ['gl.accounts.view', 'gl.journals.view', 'gl.reports.view', 'gl.periods.view', 'gl.currencies.view', 'gl.postingSetup.view', 'gl.dimensions.view'];
+
+/** Who may open the module's settings: any of these. */
+export const ACCOUNTING_SETTINGS: readonly string[] = ['gl.postingSetup.view', 'gl.periods.view', 'gl.currencies.view', 'gl.dimensions.view'];

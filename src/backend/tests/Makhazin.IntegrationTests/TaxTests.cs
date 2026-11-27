@@ -342,6 +342,72 @@ public sealed class TaxTests(ApiHostFixture host)
     }
 
     [Fact]
+    public async Task Withholding_is_reported_per_party_and_code_and_the_partners_with_a_profile_are_listed()
+    {
+        var tr = await Tr.SetupAsync(Factory);
+        var owner = tr.Owner;
+        var codes = await CodesAsync(owner, "EG");
+        var vendor = await tr.Bp.PartnerAsync("مقاول الدلتا", "Vendor");
+        Assert.Empty((await owner.GetAsync("/api/tax/partners/profiles").OkJson()).EnumerateArray());
+        await owner.PutJson($"/api/tax/partners/{vendor}/profile", new { purchaseWithholdingCodeId = Id(codes["WHT-W004"]), notes = "خدمات" }).OkJson();
+        var profile = Assert.Single((await owner.GetAsync("/api/tax/partners/profiles").OkJson()).EnumerateArray());
+        Assert.Equal((vendor, "WHT-W004", "Standard", "مقاول الدلتا"), (profile.GetProperty("partnerId").GetGuid(), profile.GetProperty("purchaseWithholdingCode").GetString(),
+            profile.GetProperty("purchaseTreatment").GetString(), profile.GetProperty("partnerNameAr").GetString()));
+
+        // Two bills of the vendor and a credit note that takes half of the first back, recorded the way P11 does.
+        await using (var scope = await tr.Gl.ScopeAsync())
+        {
+            var sp = scope.ServiceProvider;
+            var wht = (await sp.GetRequiredService<ITaxCodes>().FindByCodeAsync("EG", "WHT-W004"))!;
+            foreach (var (number, kind, amount) in new[] { ("B-1", TaxDocumentKind.Invoice, 10_000m), ("B-2", TaxDocumentKind.Invoice, 2_000m), ("DN-1", TaxDocumentKind.CreditNote, 5_000m) })
+            {
+                var id = Guid.NewGuid();
+                await sp.GetRequiredService<TenantDatabase>().InTransactionAsync(async () =>
+                {
+                    var prepared = await sp.GetRequiredService<ITaxLedger>().PrepareAsync(new TaxPostingRequest
+                    {
+                        CompanyId = tr.CompanyId, BranchId = tr.BranchId, Direction = TaxDirection.Input, Kind = kind, SourceType = "purchasing.bill", SourceId = id, SourceNumber = number,
+                        Date = TodayDate, CurrencyCode = "EGP", ExchangeRate = 1m, PartnerId = vendor,
+                        Lines = [new TaxPostingLine { Code = wht.Snapshot, Rate = 3m, BaseAmount = amount, TaxAmount = amount * 0.03m }],
+                    });
+                    var tax = amount * 0.03m;
+                    await sp.GetRequiredService<IJournalPoster>().PostAsync(new JournalRequest
+                    {
+                        CompanyId = tr.CompanyId, Date = TodayDate, SourceType = "purchasing.bill", SourceId = id, SourceNumber = number, CurrencyCode = "EGP", ExchangeRate = 1m,
+                        Lines = [kind == TaxDocumentKind.CreditNote ? tr.Gl.Line(MainCash, 0, tax) : tr.Gl.Line(MainCash, tax, 0), .. prepared.JournalLines],
+                    });
+                    await sp.GetRequiredService<ITaxLedger>().RecordAsync(prepared);
+                });
+            }
+        }
+
+        var (from, to) = (TodayDate.AddDays(-5).ToString("yyyy-MM-dd"), TodayDate.AddDays(5).ToString("yyyy-MM-dd"));
+        var url = $"/api/tax/reports/withholding?companyId={tr.CompanyId}&from={from}&to={to}";
+        var report = await owner.GetAsync(url).OkJson();
+        var row = Assert.Single(report.GetProperty("rows").EnumerateArray());
+        Assert.Equal(("Input", "WHT-W004", 7_000m, 210m, 3), (row.GetProperty("direction").GetString(), row.GetProperty("code").GetString(), row.GetProperty("baseAmount").GetDecimal(),
+            row.GetProperty("taxAmount").GetDecimal(), row.GetProperty("count").GetInt32()));
+        Assert.Equal("مقاول الدلتا", row.GetProperty("partyName").GetString());
+        Assert.Equal((210m, 0m), (report.GetProperty("deducted").GetDecimal(), report.GetProperty("suffered").GetDecimal()));
+        Assert.Empty((await owner.GetAsync(url + "&direction=Output").OkJson()).GetProperty("rows").EnumerateArray());
+        Assert.Single((await owner.GetAsync(url + $"&branchId={tr.BranchId}").OkJson()).GetProperty("rows").EnumerateArray());
+        await owner.GetAsync($"/api/tax/reports/withholding?companyId={tr.CompanyId}&from={to}&to={from}").ExpectError(400, "VALIDATION_FAILED");
+        foreach (var format in new[] { "xlsx", "pdf" })
+        {
+            await (await owner.GetAsync(url.Replace("withholding?", "withholding/export?") + $"&format={format}&lang=en")).EnsureOk();
+        }
+
+        // A sales rep sees neither; another tenant finds nothing of this one.
+        var repRole = (await owner.GetAsync("/api/roles").OkJson()).EnumerateArray().Single(r => r.TryGetProperty("key", out var k) && k.GetString() == "sales-rep").GetProperty("id").GetGuid();
+        using var rep = await InviteAsync(tr.Bp.Tenant, repRole);
+        await rep.GetAsync(url).ExpectError(403, "PERMISSION_DENIED");
+        await rep.GetAsync("/api/tax/partners/profiles").ExpectError(403, "PERMISSION_DENIED");
+        var other = await Tr.SetupAsync(Factory);
+        await other.Owner.GetAsync(url).ExpectError(404, OrganizationErrorCodes.CompanyNotFound);
+        Assert.Empty((await other.Owner.GetAsync("/api/tax/partners/profiles").OkJson()).EnumerateArray());
+    }
+
+    [Fact]
     public async Task The_register_refuses_rows_that_do_not_match_the_documents_entry()
     {
         var tr = await Tr.SetupAsync(Factory);

@@ -1,0 +1,143 @@
+<mk-page [title]="'accounting.periods.title' | t" [subtitle]="'accounting.periods.hint' | t">
+  <ng-container mkActions>
+    <mk-company-select />
+    @if (canOpen()) {
+      <button type="button" mkButton="filled" (click)="startOpen()"><mk-icon name="calendar" />{{ 'accounting.periods.openYear' | t }}</button>
+    }
+  </ng-container>
+
+  <mk-state-switcher [state]="data.state()" [errorMessage]="data.error()" (retry)="data.load()">
+    <ng-template mkState="loading">
+      <div class="years" aria-hidden="true"><mk-skeleton height="280px" radius="18px" /><mk-skeleton height="280px" radius="18px" /></div>
+    </ng-template>
+    <ng-template mkState="empty">
+      <mk-empty-state [title]="'accounting.periods.emptyTitle' | t" [message]="'accounting.periods.emptyText' | t" [actionLabel]="canOpen() ? ('accounting.periods.openYear' | t) : null" (action)="startOpen()" />
+    </ng-template>
+    <ng-template mkState="content">
+      <div class="years">
+        @for (year of years(); track year.id; let i = $index) {
+          <section class="year mk-enter-item" [style.--mk-i]="i">
+            <header>
+              <h2><bdi dir="ltr">{{ year.name | mkDigits }}</bdi></h2>
+              <mk-status-chip [tone]="year.status === 'Open' ? 'primary' : 'outline'">{{ 'accounting.periods.status.' + year.status | t }}</mk-status-chip>
+              <span class="range">{{ year.startDate | mkDate }} – {{ year.endDate | mkDate }}</span>
+              <span class="spacer"></span>
+              @if (canReport()) {
+                <a mkButton="text" size="sm" routerLink="/accounting/reports/income-statement" [queryParams]="{ from: year.startDate, to: year.endDate }"><mk-icon name="chart-line" />{{ 'accounting.reports.incomeStatement' | t }}</a>
+              }
+              @if (canClose()) {
+                @if (year.status === 'Open') {
+                  <button type="button" mkButton="tonal" size="sm" [disabled]="!!earlier(year)" (click)="startClose(year)"><mk-icon name="lock" />{{ 'accounting.periods.closeYear' | t }}</button>
+                } @else {
+                  <button type="button" mkButton="text" size="sm" (click)="startClose(year)">{{ 'accounting.periods.closeAgain' | t }}</button>
+                  <button type="button" mkButton="text" size="sm" [disabled]="!!later(year)" [loading]="busy() === year.id" (click)="reopenYear(year)"><mk-icon name="lock-open" />{{ 'accounting.periods.reopen' | t }}</button>
+                }
+              }
+            </header>
+            <p class="sub">
+              @if (year.status === 'Open') {
+                @if (earlier(year); as e) {
+                  {{ 'accounting.periods.earlierOpen' | t: { name: e.name } }}
+                } @else {
+                  {{ 'accounting.periods.openCount' | t: { count: openCount(year) } }}
+                }
+              } @else if (year.closedAt) {
+                {{ 'accounting.periods.closedOn' | t: { date: (year.closedAt | mkDate: 'datetime') } }}@if (closedBy(year.closedBy); as name) { · {{ name }}}
+              }
+            </p>
+            <ul class="months">
+              @for (period of year.periods; track period.id) {
+                <li class="month" [class.closed]="period.status === 'Closed'" [class.current]="isCurrent(period)">
+                  <div class="m-text">
+                    <span class="m-name">{{ monthName(period) | mkDate: 'month' }}</span>
+                    <span class="m-range">
+                      @if (period.status === 'Closed' && period.closedAt) {
+                        {{ 'accounting.periods.closedOn' | t: { date: (period.closedAt | mkDate) } }}@if (closedBy(period.closedBy); as name) { · {{ name }}}
+                      } @else {
+                        {{ (isCurrent(period) ? 'accounting.periods.current' : 'accounting.periods.status.Open') | t }}
+                      }
+                    </span>
+                  </div>
+                  @if (canClose()) {
+                    @if (period.status === 'Open') {
+                      <button type="button" mkButton="text" size="sm" [loading]="busy() === period.id" (click)="closePeriod(period)"><mk-icon name="lock" [size]="16" />{{ 'accounting.periods.close' | t }}</button>
+                    } @else {
+                      <button type="button" mkButton="text" size="sm" [disabled]="year.status === 'Closed'" [loading]="busy() === period.id" (click)="reopenPeriod(period)"><mk-icon name="lock-open" [size]="16" />{{ 'accounting.periods.reopen' | t }}</button>
+                    }
+                  } @else {
+                    <mk-icon class="m-lock" [name]="period.status === 'Closed' ? 'lock' : 'lock-open'" [size]="18" />
+                  }
+                </li>
+              }
+            </ul>
+          </section>
+        }
+      </div>
+      <p class="help"><mk-icon name="info-circle" [size]="16" />{{ 'accounting.periods.help' | t }}</p>
+    </ng-template>
+  </mk-state-switcher>
+</mk-page>
+
+<mk-dialog [(visible)]="opening" [header]="'accounting.periods.openYear' | t" width="28rem">
+  <form id="open-year" class="dialog" (submit)="$event.preventDefault(); openYear()">
+    <mk-field for="open-date" [label]="'accounting.periods.openDate' | t" [hint]="'accounting.periods.openDateHint' | t">
+      <mk-date-picker inputId="open-date" [value]="openDate()" (valueChange)="openDate.set($event)" [clearable]="false" />
+    </mk-field>
+    @if (openError(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+  </form>
+  <ng-container mkDialogFooter>
+    <button type="button" mkButton="text" (click)="opening.set(false)">{{ 'common.cancel' | t }}</button>
+    <button type="submit" form="open-year" mkButton="filled" [loading]="busy() === 'open'" [disabled]="!openDate()">{{ 'accounting.periods.openYear' | t }}</button>
+  </ng-container>
+</mk-dialog>
+
+<mk-dialog [visible]="closing() !== null" (visibleChange)="!$event && closing.set(null)" [header]="'accounting.periods.closeYearTitle' | t: { name: closing()?.name ?? '' }" width="52rem">
+  <div class="dialog">
+    <p class="text">{{ 'accounting.periods.closeYearText' | t }}</p>
+    @if (preview(); as p) {
+      <dl class="result" [class.loss]="p.netProfit < 0">
+        <dt>{{ (p.netProfit < 0 ? 'accounting.periods.netLoss' : 'accounting.periods.netProfit') | t }}</dt>
+        <dd><bdi dir="ltr" class="mk-num">{{ p.netProfit | mkMoney: scope.baseCurrency() }}</bdi></dd>
+      </dl>
+      @if (p.lines.length) {
+        <div class="scroll" tabindex="0" role="region" [attr.aria-label]="'accounting.periods.closingEntry' | t">
+          <table>
+            <thead>
+              <tr><th scope="col">{{ 'lines.account' | t }}</th><th scope="col">{{ 'accounting.journals.branch' | t }}</th><th scope="col" class="num">{{ 'lines.debit' | t }}</th><th scope="col" class="num">{{ 'lines.credit' | t }}</th></tr>
+            </thead>
+            <tbody>
+              @for (line of p.lines; track $index) {
+                <tr [class.retained]="line.accountId === p.retainedEarningsAccountId">
+                  <td><bdi dir="ltr" class="code">{{ line.accountCode | mkDigits }}</bdi> {{ accountName(line) }}</td>
+                  <td>{{ branchName(line.branchId) }}</td>
+                  <td class="num">@if (line.debit) {<bdi dir="ltr" class="mk-num">{{ line.debit | mkAmount: scope.baseCurrency() }}</bdi>}</td>
+                  <td class="num">@if (line.credit) {<bdi dir="ltr" class="mk-num">{{ line.credit | mkAmount: scope.baseCurrency() }}</bdi>}</td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="2">{{ 'lines.totals' | t }}</td>
+                <td class="num"><bdi dir="ltr" class="mk-num">{{ previewTotals().debit | mkAmount: scope.baseCurrency() }}</bdi></td>
+                <td class="num"><bdi dir="ltr" class="mk-num">{{ previewTotals().credit | mkAmount: scope.baseCurrency() }}</bdi></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      } @else {
+        <p class="text">{{ 'accounting.periods.nothingToClose' | t }}</p>
+      }
+    } @else if (!previewError()) {
+      <mk-skeleton height="180px" radius="12px" />
+    }
+    @if (previewError(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+  </div>
+  <ng-container mkDialogFooter>
+    <button type="button" mkButton="text" (click)="closing.set(null)">{{ 'common.cancel' | t }}</button>
+    <button type="button" mkButton="filled" [loading]="busy() === 'close'" [disabled]="!preview()" (click)="closeYear()"><mk-icon name="lock" />{{ 'accounting.periods.closeYear' | t }}</button>
+  </ng-container>
+</mk-dialog>

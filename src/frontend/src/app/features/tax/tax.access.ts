@@ -18,10 +18,19 @@ export const TAX = {
   reports: 'tax.reports',
 } as const;
 
+/** The entity types of the module (custom fields, timeline, recycle bin). */
+export const TAX_ENTITIES = {
+  code: 'tax.code',
+  category: 'tax.category',
+} as const;
+
 /** The module's sensitive permissions (SPEC §4.1) that its screens check. */
 export const TAX_SENSITIVE = {
-
+  overrideLineTax: 'sensitive.overrideLineTax',
 } as const;
 
 /** Who may open the module's home: any of these. */
-export const TAX_HOME: readonly string[] = ['tax.codes.view', 'tax.register.view', 'tax.reports.view'];
+export const TAX_HOME: readonly string[] = ['tax.codes.view', 'tax.categories.view', 'tax.setup.view', 'tax.register.view', 'tax.reports.view'];
+
+/** Who may open the module's settings: any of these. */
+export const TAX_SETTINGS: readonly string[] = ['tax.setup.view'];

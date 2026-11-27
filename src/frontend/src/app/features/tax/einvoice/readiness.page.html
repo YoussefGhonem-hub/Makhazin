@@ -1,0 +1,151 @@
+<mk-page [title]="'tax.readiness.title' | t" [subtitle]="'tax.readiness.hint' | t" width="wide">
+  <ng-container mkActions>
+    <mk-company-select />
+    <button type="button" mkButton="outlined" [loading]="data.loading()" (click)="data.load()"><mk-icon name="refresh" />{{ 'tax.readiness.recheck' | t }}</button>
+  </ng-container>
+  <mk-state-switcher [state]="data.state()" [errorMessage]="data.error()" (retry)="data.load()">
+    <ng-template mkState="loading">
+      <div class="grid" aria-hidden="true"><mk-skeleton height="140px" radius="18px" /><mk-skeleton height="140px" radius="18px" /><mk-skeleton height="140px" radius="18px" /></div>
+    </ng-template>
+    <ng-template mkState="content">
+      @if (data.value(); as d) {
+        <p class="status" [class.off]="problems() > 0" role="status">
+          <mk-icon [name]="problems() ? 'exclamation-triangle' : 'check-circle'" [size]="22" />
+          {{ (problems() ? 'tax.readiness.problems' : 'tax.readiness.allReady') | t: { count: problems(), country: ('countries.' + d.country | t) } }}
+        </p>
+        <p class="note">{{ 'tax.readiness.nothingSent' | t }}</p>
+
+        <div class="grid">
+          <!-- Company settings -->
+          <section class="check" [class.off]="d.missingSettings.length" [class.unknown]="!d.settings">
+            <header>
+              <mk-icon [name]="!d.settings ? 'lock' : d.missingSettings.length ? 'exclamation-triangle' : 'check-circle'" [size]="20" />
+              <h2>{{ 'tax.readiness.settings' | t }}</h2>
+            </header>
+            @if (!d.settings) {
+              <p class="muted">{{ 'tax.readiness.noAccess' | t }}</p>
+            } @else if (d.missingSettings.length) {
+              <ul>
+                @for (key of d.missingSettings; track key) {
+                  <li>{{ 'tax.readiness.missing.' + key | t }}</li>
+                }
+              </ul>
+              <a mkButton="tonal" size="sm" routerLink="/tax/settings">{{ 'tax.readiness.fix' | t }}</a>
+            } @else {
+              <p class="muted">{{ 'tax.readiness.settingsOk' | t }}</p>
+            }
+          </section>
+
+          <!-- Tax codes -->
+          <section class="check" [class.off]="d.codes?.length" [class.unknown]="d.codes === null">
+            <header>
+              <mk-icon [name]="d.codes === null ? 'lock' : d.codes.length ? 'exclamation-triangle' : 'check-circle'" [size]="20" />
+              <h2>{{ 'tax.readiness.codes' | t }}</h2>
+            </header>
+            @if (d.codes === null) {
+              <p class="muted">{{ 'tax.readiness.noAccess' | t }}</p>
+            } @else if (d.codes.length) {
+              <p class="muted">{{ (d.country === 'SA' ? 'tax.readiness.codesSa' : 'tax.readiness.codesEg') | t }}</p>
+              <ul>
+                @for (code of d.codes; track code.id) {
+                  <li><a [routerLink]="['/tax/codes', code.id]"><bdi dir="ltr">{{ code.code }}</bdi> {{ code | mkName }}</a></li>
+                }
+              </ul>
+            } @else {
+              <p class="muted">{{ 'tax.readiness.codesOk' | t }}</p>
+            }
+          </section>
+
+          <!-- Units -->
+          <section class="check" [class.off]="d.units?.length" [class.unknown]="d.units === null">
+            <header>
+              <mk-icon [name]="d.units === null ? 'lock' : d.units.length ? 'exclamation-triangle' : 'check-circle'" [size]="20" />
+              <h2>{{ 'tax.readiness.units' | t }}</h2>
+            </header>
+            @if (d.units === null) {
+              <p class="muted">{{ 'tax.readiness.noInventory' | t }}</p>
+            } @else if (d.units.length) {
+              <p class="muted">{{ 'tax.readiness.unitsMissing' | t: { count: d.units.length } }}</p>
+              <p class="codes"><bdi dir="ltr">{{ unitCodes(d.units) }}</bdi></p>
+              <a mkButton="tonal" size="sm" routerLink="/tax/unit-codes">{{ 'tax.readiness.fix' | t }}</a>
+            } @else {
+              <p class="muted">{{ 'tax.readiness.unitsOk' | t }}</p>
+            }
+          </section>
+
+          @if (d.country === 'EG') {
+            <!-- Items -->
+            <section class="check" [class.off]="d.items" [class.unknown]="d.items === null">
+              <header>
+                <mk-icon [name]="d.items === null ? 'lock' : d.items ? 'exclamation-triangle' : 'check-circle'" [size]="20" />
+                <h2>{{ 'tax.readiness.items' | t }}</h2>
+              </header>
+              @if (d.items === null) {
+                <p class="muted">{{ 'tax.readiness.noInventory' | t }}</p>
+              } @else if (d.items) {
+                <p class="muted">{{ 'tax.readiness.itemsMissing' | t: { count: d.items } }}</p>
+                <a mkButton="tonal" size="sm" routerLink="/tax/item-codes">{{ 'tax.readiness.fix' | t }}</a>
+              } @else {
+                <p class="muted">{{ 'tax.readiness.itemsOk' | t }}</p>
+              }
+            </section>
+
+            <!-- E-receipts -->
+            <section class="check" [class.off]="d.eReceipts && d.eReceipts.enabled && !d.eReceipts.hasCredentials">
+              <header>
+                <mk-icon name="receipt" [size]="20" />
+                <h2>{{ 'tax.readiness.eReceipts' | t }}</h2>
+              </header>
+              @if (d.eReceipts; as e) {
+                <p class="muted">{{ (e.enabled ? (e.hasCredentials ? 'tax.readiness.eReceiptsOn' : 'tax.readiness.eReceiptsNoCredentials') : 'tax.readiness.eReceiptsOff') | t }}</p>
+                <a mkButton="tonal" size="sm" routerLink="/tax/settings/e-receipts">{{ 'tax.readiness.open' | t }}</a>
+              } @else {
+                <p class="muted">{{ 'tax.readiness.noAccess' | t }}</p>
+              }
+            </section>
+          }
+        </div>
+
+        <h2 class="branches-title">{{ 'tax.readiness.branches' | t }}</h2>
+        <ul class="branches">
+          @for (branch of d.branches; track branch.id) {
+            <li class="branch" [class.off]="branch.issues.length">
+              <header>
+                <mk-icon [name]="branch.issues.length ? 'exclamation-triangle' : 'check-circle'" [size]="20" />
+                <h3>{{ branch | mkName }} <bdi dir="ltr" class="code">{{ branch.code | mkDigits }}</bdi></h3>
+                @if (branch.issues.length) {
+                  <mk-badge tone="danger">{{ 'tax.readiness.issueCount' | t: { count: branch.issues.length } }}</mk-badge>
+                } @else {
+                  <mk-badge tone="success">{{ 'tax.readiness.branchReady' | t }}</mk-badge>
+                }
+                <span class="spacer"></span>
+                @if (branch.issues.length && canBranch()) {
+                  <button type="button" mkButton="tonal" size="sm" (click)="editingBranch.set(branch.id)">{{ 'tax.readiness.fixBranch' | t }}</button>
+                }
+              </header>
+              @if (branch.issues.length) {
+                <ul class="issues">
+                  @for (issue of branch.issues; track issue.field) {
+                    <li>
+                      {{ issueText(issue) }}
+                      @if (companyFix(issue.field) && canCompany()) {
+                        <a [routerLink]="['/settings/companies', scope.companyId()]">{{ 'tax.readiness.fixCompany' | t }}</a>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
+            </li>
+          } @empty {
+            <li class="muted">{{ 'tax.readiness.noBranches' | t }}</li>
+          }
+        </ul>
+        @if (!canBranch() && problems()) {
+          <p class="note">{{ 'tax.readiness.branchPermission' | t }}</p>
+        }
+      }
+    </ng-template>
+  </mk-state-switcher>
+</mk-page>
+
+<mk-branch-tax-dialog [visible]="editingBranch() !== null" (visibleChange)="!$event && editingBranch.set(null)" [branchId]="editingBranch()" (saved)="afterBranch()" />

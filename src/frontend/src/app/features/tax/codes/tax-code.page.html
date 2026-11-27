@@ -1,0 +1,147 @@
+<mk-page [title]="isNew() ? ('tax.codes.new' | t) : (code() | mkName)" [subtitle]="code()?.code ?? null" width="wide">
+  @if (code()) {
+    <button mkActions *mkCan="perm(R.codes, 'edit'); module: M" type="button" mkButton="danger-text" (click)="remove()"><mk-icon name="trash" />{{ 'common.delete' | t }}</button>
+  }
+  <mk-state-switcher [state]="state()" [errorMessage]="loadError()" (retry)="load()">
+    <ng-template mkState="loading">
+      <div class="skeleton" aria-hidden="true"><mk-skeleton height="220px" radius="18px" /><mk-skeleton height="200px" radius="18px" /></div>
+    </ng-template>
+    <ng-template mkState="content">
+      <div class="columns">
+        <form [formGroup]="form" (ngSubmit)="save()" mkEnterNext novalidate>
+          <mk-form-layout>
+            @if (conflict()) {
+              <div class="banner" role="alert">
+                <mk-icon name="exclamation-triangle" [size]="18" /><span>{{ 'errors.CONCURRENCY_CONFLICT' | t }}</span>
+                <button type="button" mkButton="text" size="sm" (click)="load()">{{ 'common.reload' | t }}</button>
+              </div>
+            }
+            @if (locked()) {
+              <p class="note" role="status"><mk-icon name="lock" [size]="16" />{{ 'tax.codes.inUse' | t }}</p>
+            }
+            <mk-form-section [title]="'tax.codes.identity' | t">
+              <mk-field for="country" [label]="'tax.codes.country' | t" [control]="form.controls.country" required><mk-select inputId="country" formControlName="country" [options]="countryOptions()" /></mk-field>
+              <mk-field for="code" [label]="'tax.codes.code' | t" [control]="form.controls.code" patternKey="validation.INVALID_CODE" required>
+                <input mkInput id="code" formControlName="code" dir="ltr" autocapitalize="characters" autocomplete="off" />
+              </mk-field>
+              <mk-field for="nameAr" [label]="'org.nameAr' | t" [control]="form.controls.nameAr" required><input mkInput id="nameAr" formControlName="nameAr" dir="rtl" lang="ar" /></mk-field>
+              <mk-field for="nameEn" [label]="'org.nameEn' | t" [control]="form.controls.nameEn"><input mkInput id="nameEn" formControlName="nameEn" dir="ltr" lang="en" /></mk-field>
+              <mk-field for="kind" [label]="'tax.codes.kind' | t" [hint]="'tax.kindHint.' + form.controls.kind.value | t" [control]="form.controls.kind" required><mk-select inputId="kind" formControlName="kind" [options]="kindOptions()" /></mk-field>
+              <mk-field for="isActive" [label]="'common.status' | t">
+                <label class="mk-check-row"><mk-switch inputId="isActive" formControlName="isActive" />{{ (form.controls.isActive.value ? 'common.active' : 'common.inactive') | t }}</label>
+              </mk-field>
+              @if (isNew()) {
+                @if (!zero()) {
+                  <mk-field for="rateKind" [label]="'tax.codes.rateKind' | t" [control]="form.controls.rateKind"><mk-select inputId="rateKind" formControlName="rateKind" [options]="rateKindOptions()" /></mk-field>
+                  <mk-field for="rate" [label]="'tax.codes.firstRate' | t" [control]="form.controls.rate" required>
+                    <mk-number-input inputId="rate" formControlName="rate" [fractionDigits]="4" [min]="0" [suffix]="form.controls.rateKind.value === 'Percent' ? '%' : null" />
+                  </mk-field>
+                }
+                <mk-field for="validFrom" [label]="'tax.codes.validFrom' | t" [control]="form.controls.validFrom" required><mk-date-picker inputId="validFrom" formControlName="validFrom" [clearable]="false" /></mk-field>
+              }
+            </mk-form-section>
+
+            <mk-form-section [title]="'tax.codes.calculation' | t" [description]="'tax.codes.calculationHint' | t">
+              <mk-field for="calculationOrder" [label]="'tax.codes.order' | t" [hint]="'tax.codes.orderHint' | t" [control]="form.controls.calculationOrder"><mk-number-input inputId="calculationOrder" formControlName="calculationOrder" [min]="0" [max]="1000" /></mk-field>
+              <mk-field for="compoundBase" [label]="'tax.codes.compound' | t" [hint]="'tax.codes.compoundHint' | t">
+                <label class="mk-check-row"><mk-switch inputId="compoundBase" formControlName="compoundBase" />{{ (form.controls.compoundBase.value ? 'common.yes' : 'common.no') | t }}</label>
+              </mk-field>
+              <mk-field for="includedInLaterBases" [label]="'tax.codes.included' | t" [hint]="'tax.codes.includedHint' | t">
+                <label class="mk-check-row"><mk-switch inputId="includedInLaterBases" formControlName="includedInLaterBases" />{{ (form.controls.includedInLaterBases.value ? 'common.yes' : 'common.no') | t }}</label>
+              </mk-field>
+              <mk-field for="outputPurpose" [label]="'tax.codes.outputPurpose' | t" [hint]="'tax.codes.purposeHint' | t" [control]="form.controls.outputPurpose"><mk-select inputId="outputPurpose" formControlName="outputPurpose" [options]="purposeOptions()" /></mk-field>
+              <mk-field for="inputPurpose" [label]="'tax.codes.inputPurpose' | t" [hint]="form.controls.inputPurpose.value ? null : ('tax.codes.notRecoverable' | t)" [control]="form.controls.inputPurpose"><mk-select inputId="inputPurpose" formControlName="inputPurpose" [options]="purposeOptions()" /></mk-field>
+            </mk-form-section>
+
+            <mk-form-section [title]="'tax.codes.authority' | t" [description]="(saudi() ? 'tax.codes.authoritySa' : 'tax.codes.authorityEg') | t">
+              @if (!saudi()) {
+                <mk-field for="authorityTaxType" [label]="'tax.codes.etaType' | t" [hint]="'tax.codes.etaTypeHint' | t" [control]="form.controls.authorityTaxType"><input mkInput id="authorityTaxType" formControlName="authorityTaxType" dir="ltr" autocapitalize="characters" /></mk-field>
+                <mk-field for="authoritySubtype" [label]="'tax.codes.etaSubtype' | t" [hint]="'tax.codes.etaSubtypeHint' | t" [control]="form.controls.authoritySubtype"><input mkInput id="authoritySubtype" formControlName="authoritySubtype" dir="ltr" /></mk-field>
+              }
+              <mk-field for="category" [label]="'tax.codes.vatCategory' | t" [control]="form.controls.category"><mk-select inputId="category" formControlName="category" [options]="categoryOptions()" /></mk-field>
+              <mk-field for="isExport" [label]="'tax.codes.isExport' | t" [hint]="'tax.codes.isExportHint' | t">
+                <label class="mk-check-row"><mk-switch inputId="isExport" formControlName="isExport" />{{ (form.controls.isExport.value ? 'common.yes' : 'common.no') | t }}</label>
+              </mk-field>
+              @if (zero() || saudi()) {
+                <mk-field for="exemptionReasonCode" [label]="'tax.codes.reasonCode' | t" [hint]="'tax.codes.reasonCodeHint' | t" [control]="form.controls.exemptionReasonCode"><input mkInput id="exemptionReasonCode" formControlName="exemptionReasonCode" dir="ltr" /></mk-field>
+                <mk-field for="exemptionReasonAr" [label]="'tax.codes.reasonAr' | t" [control]="form.controls.exemptionReasonAr"><input mkInput id="exemptionReasonAr" formControlName="exemptionReasonAr" dir="rtl" lang="ar" /></mk-field>
+                <mk-field for="exemptionReasonEn" [label]="'tax.codes.reasonEn' | t" [control]="form.controls.exemptionReasonEn"><input mkInput id="exemptionReasonEn" formControlName="exemptionReasonEn" dir="ltr" lang="en" /></mk-field>
+              }
+              <mk-field class="wide" for="notes" [label]="'tax.common.notes' | t" [control]="form.controls.notes"><textarea mkInput autosize id="notes" formControlName="notes" rows="2" dir="auto"></textarea></mk-field>
+            </mk-form-section>
+
+            <mk-custom-fields #customFields [entityType]="entityType" [entityId]="code()?.id ?? null" [readonly]="!canEdit()" />
+          </mk-form-layout>
+
+          <mk-save-bar
+            [visible]="canEdit() && (isNew() || dirty.count() > 0 || status() !== 'idle')"
+            [dirty]="dirty.count()"
+            [status]="status()"
+            [error]="saveError()"
+            [failures]="failures()"
+            [label]="isNew() ? ('tax.codes.newLabel' | t) : null"
+            [saveLabel]="isNew() ? ('common.create' | t) : null"
+            (save)="save()"
+            (discard)="discard()"
+          />
+        </form>
+
+        @if (code(); as c) {
+          <aside class="side">
+            <section class="mk-card card">
+              <header class="card-head">
+                <h2>{{ 'tax.codes.rates' | t }}</h2>
+                @if (!zero()) {
+                  <button *mkCan="perm(R.codes, 'edit'); module: M" type="button" mkButton="text" size="sm" (click)="editRate('new')"><mk-icon name="plus" />{{ 'tax.codes.newRate' | t }}</button>
+                }
+              </header>
+              <p class="hint">{{ 'tax.codes.ratesHint' | t }}</p>
+              <ol class="rates">
+                @for (rate of timeline(); track rate.id ?? rate.validFrom) {
+                  <li [class]="rate.state">
+                    <div class="rate-main">
+                      <bdi dir="ltr" class="value">{{ rate.rate | mkNumber: { maximumFractionDigits: 4 } }}{{ c.rateKind === 'Percent' ? '%' : '' }}</bdi>
+                      @if (rate.state !== 'past') {
+                        <mk-badge [tone]="rate.state === 'current' ? 'success' : 'info'">{{ 'tax.codes.rateState.' + rate.state | t }}</mk-badge>
+                      }
+                    </div>
+                    <span class="range">{{ rate.validFrom | mkDate }} – {{ rate.validTo ? (rate.validTo | mkDate) : ('tax.codes.openEnded' | t) }}</span>
+                    @if (!zero() && rate.id) {
+                      <span class="rate-actions" *mkCan="perm(R.codes, 'edit'); module: M">
+                        <button type="button" mkIconButton [label]="'common.edit' | t" (click)="editRate(rate)"><mk-icon name="pencil" /></button>
+                        @if (c.rates.length > 1) {
+                          <button type="button" mkIconButton [label]="'common.delete' | t" (click)="removeRate(rate)"><mk-icon name="trash" /></button>
+                        }
+                      </span>
+                    }
+                  </li>
+                }
+              </ol>
+            </section>
+            <section class="mk-card card">
+              <mk-chatter #chatterRef [entityType]="entityType" [entityId]="c.id" />
+            </section>
+          </aside>
+        }
+      </div>
+    </ng-template>
+  </mk-state-switcher>
+</mk-page>
+
+<mk-dialog [visible]="rateEditing() !== null" (visibleChange)="!$event && rateEditing.set(null)" [header]="(rateEditing() === 'new' ? 'tax.codes.newRate' : 'tax.codes.editRate') | t" width="30rem">
+  <form id="tax-rate" class="dialog" [formGroup]="rateForm" (ngSubmit)="saveRate()" novalidate>
+    <p class="hint">{{ (rateEditing() === 'new' ? 'tax.codes.newRateText' : 'tax.codes.editRateText') | t }}</p>
+    <mk-field for="r-from" [label]="'tax.codes.validFrom' | t" [control]="rateForm.controls.validFrom" required><mk-date-picker inputId="r-from" formControlName="validFrom" [clearable]="false" /></mk-field>
+    <mk-field for="r-to" [label]="'tax.codes.validTo' | t" [hint]="'tax.codes.validToHint' | t" [control]="rateForm.controls.validTo"><mk-date-picker inputId="r-to" formControlName="validTo" [min]="rateForm.controls.validFrom.value" /></mk-field>
+    <mk-field for="r-rate" [label]="'tax.codes.rate' | t" [control]="rateForm.controls.rate" required>
+      <mk-number-input inputId="r-rate" formControlName="rate" [fractionDigits]="4" [min]="0" [suffix]="code()?.rateKind === 'Percent' ? '%' : null" />
+    </mk-field>
+    @if (rateError(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+  </form>
+  <ng-container mkDialogFooter>
+    <button type="button" mkButton="text" (click)="rateEditing.set(null)">{{ 'common.cancel' | t }}</button>
+    <button type="submit" form="tax-rate" mkButton="filled" [loading]="rateBusy()">{{ 'common.save' | t }}</button>
+  </ng-container>
+</mk-dialog>

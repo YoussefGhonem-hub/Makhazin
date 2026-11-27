@@ -132,6 +132,11 @@ public sealed record TaxSettingsDto(Guid CompanyId, Guid? DefaultCategoryId, Gui
 public sealed record PartnerTaxProfileDto(Guid PartnerId, TaxTreatment SalesTreatment, Guid? SalesTaxCodeId, TaxTreatment PurchaseTreatment, Guid? PurchaseTaxCodeId,
     Guid? PurchaseWithholdingCodeId, Guid? SalesWithholdingCodeId, string? Notes, string? RowVersion);
 
+/// <summary>A partner whose documents do not simply take the items' taxes: its treatment, its own codes or its withholding.</summary>
+public sealed record PartnerTaxProfileRow(Guid PartnerId, string PartnerCode, string PartnerNameAr, string PartnerNameEn, bool IsCustomer, bool IsVendor, string? TaxNumber,
+    TaxTreatment SalesTreatment, Guid? SalesTaxCodeId, string? SalesTaxCode, TaxTreatment PurchaseTreatment, Guid? PurchaseTaxCodeId, string? PurchaseTaxCode,
+    Guid? PurchaseWithholdingCodeId, string? PurchaseWithholdingCode, Guid? SalesWithholdingCodeId, string? SalesWithholdingCode, string? Notes);
+
 public sealed record UnitCodeDto(Guid Id, string Country, string UnitCode, string AuthorityCode, string NameAr, string NameEn);
 
 public sealed record TaxAdapterDto(string Key, string? Country, bool Submits);
@@ -329,6 +334,25 @@ public sealed class TaxSetupController(
         return ToDto(await setup.SaveSettingsAsync(companyId, request, ct), company.Country);
     }
 
+    /// <summary>The partners with a tax profile, by partner code.</summary>
+    [HttpGet("partners/profiles")]
+    [HasPermission(TaxModule.Setup, PermissionAction.View)]
+    public async Task<IReadOnlyList<PartnerTaxProfileRow>> Profiles(CancellationToken ct)
+    {
+        var profiles = await db.PartnerProfiles.AsNoTracking().ToListAsync(ct);
+        var found = await partners.FindManyAsync(profiles.Select(p => p.PartnerId), ct);
+        var codes = await db.Codes.IgnoreQueryFilters().AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.Code, ct);
+        string? Code(Guid? id) => id is { } c ? codes.GetValueOrDefault(c) : null;
+        return profiles.Where(p => found.ContainsKey(p.PartnerId)).Select(p =>
+            {
+                var partner = found[p.PartnerId];
+                return new PartnerTaxProfileRow(p.PartnerId, partner.Code, partner.NameAr, partner.NameEn, partner.IsCustomer, partner.IsVendor, partner.TaxNumber, p.SalesTreatment,
+                    p.SalesTaxCodeId, Code(p.SalesTaxCodeId), p.PurchaseTreatment, p.PurchaseTaxCodeId, Code(p.PurchaseTaxCodeId), p.PurchaseWithholdingCodeId,
+                    Code(p.PurchaseWithholdingCodeId), p.SalesWithholdingCodeId, Code(p.SalesWithholdingCodeId), p.Notes);
+            })
+            .OrderBy(p => p.PartnerCode, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
     [HttpGet("partners/{partnerId:guid}/profile")]
     [HasPermission(TaxModule.Setup, PermissionAction.View)]
     public async Task<PartnerTaxProfileDto> Profile(Guid partnerId, CancellationToken ct)
@@ -492,7 +516,7 @@ public sealed class TaxEngineController(ITaxEngine engine, IEInvoiceReadiness re
     }
 }
 
-/// <summary>The VAT return (a draft for the accountant) as JSON, Excel or PDF.</summary>
+/// <summary>The VAT return and the withholding report (drafts for the accountant) as JSON, Excel or PDF.</summary>
 [ApiController]
 [Route("api/tax/reports")]
 public sealed class TaxReportsController(TaxReports reports, ITableExporter exporter) : ControllerBase
@@ -514,6 +538,28 @@ public sealed class TaxReportsController(TaxReports reports, ITableExporter expo
 
         var arabic = (lang ?? "ar") == "ar";
         var file = await exporter.ExportAsync(TaxReportTables.VatReturn(await reports.VatReturnAsync(companyId, from, to, branchId, registration, ct), arabic), format,
+            arabic ? "ar" : "en", ct);
+        return File(file.Content, file.ContentType, file.FileName);
+    }
+
+    /// <summary>Withholding by party and code: deducted from vendors (Input) and by customers (Output).</summary>
+    [HttpGet("withholding")]
+    [HasPermission(TaxModule.Reports, PermissionAction.View)]
+    public Task<WithholdingReport> Withholding([FromQuery] Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] Guid? branchId,
+        [FromQuery] TaxDirection? direction, CancellationToken ct) => reports.WithholdingAsync(companyId, from, to, branchId, direction, ct);
+
+    [HttpGet("withholding/export")]
+    [HasPermission(TaxModule.Reports, PermissionAction.Export)]
+    public async Task<IActionResult> WithholdingExport([FromQuery] Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] Guid? branchId,
+        [FromQuery] TaxDirection? direction, [FromQuery] string format, [FromQuery] string? lang, CancellationToken ct)
+    {
+        if (format is not ("xlsx" or "pdf"))
+        {
+            throw ApiException.Validation("format", "UNSUPPORTED_FORMAT");
+        }
+
+        var arabic = (lang ?? "ar") == "ar";
+        var file = await exporter.ExportAsync(TaxReportTables.Withholding(await reports.WithholdingAsync(companyId, from, to, branchId, direction, ct), arabic), format,
             arabic ? "ar" : "en", ct);
         return File(file.Content, file.ContentType, file.FileName);
     }

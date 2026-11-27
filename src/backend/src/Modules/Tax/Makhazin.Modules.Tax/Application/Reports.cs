@@ -39,10 +39,65 @@ public sealed record VatReturnReport(
     IReadOnlyList<string> NotSupported,
     bool IsDraft = true);
 
+/// <summary>The withholding of one party under one code in the period: what we deducted from a vendor (Form 41), or what a customer deducted from us.</summary>
+public sealed record WithholdingRow(TaxDirection Direction, Guid? PartnerId, string? PartyName, string? PartyTaxNumber, Guid TaxCodeId, string Code, string NameAr, string NameEn,
+    string? AuthoritySubtype, decimal Rate, decimal BaseAmount, decimal TaxAmount, int Count);
+
+/// <summary>Withholding tax by party and code (SPEC §10.5), a draft for the accountant, in base currency.</summary>
+public sealed record WithholdingReport(Guid CompanyId, string BaseCurrency, DateOnly From, DateOnly To, Guid? BranchId, IReadOnlyList<WithholdingRow> Rows, decimal Deducted,
+    decimal Suffered);
+
 public sealed class TaxReports(TaxDbContext db, IOrganizationDirectory organization, IGeneralLedger ledger, IPostingSetup setup, IExchangeRates rates,
     IDataScopeProvider scopes)
 {
     private static readonly string[] TaxPurposes = [P.OutputVat, P.InputVat, P.TableTax, P.WithholdingTaxPayable, P.WithholdingTaxReceivable];
+
+    /// <summary>
+    /// Withholding by party and code: <see cref="TaxDirection.Input"/> is what the company deducted from its vendors (Egypt, Form 41),
+    /// <see cref="TaxDirection.Output"/> what its customers deducted from it. Only the user's branches.
+    /// </summary>
+    public async Task<WithholdingReport> WithholdingAsync(Guid companyId, DateOnly from, DateOnly to, Guid? branchId, TaxDirection? direction, CancellationToken ct)
+    {
+        _ = await organization.FindCompanyAsync(companyId, ct) ?? throw ApiException.NotFound(OrganizationErrorCodes.CompanyNotFound);
+        if (to < from || to.DayNumber - from.DayNumber > 400)
+        {
+            throw ApiException.Validation("to", TaxErrorCodes.InvalidPeriod);
+        }
+
+        var scope = await scopes.GetAsync(ct);
+        var entries = db.Entries.AsNoTracking().Where(e => e.CompanyId == companyId && e.TaxKind == TaxKind.Withholding && e.Date >= from && e.Date <= to);
+        if (branchId is { } id)
+        {
+            if (!scope.Allows(id))
+            {
+                throw ApiException.NotFound(OrganizationErrorCodes.BranchNotFound);
+            }
+
+            entries = entries.Where(e => e.BranchId == id);
+        }
+        else if (!scope.AllBranches)
+        {
+            var allowed = scope.BranchIds.ToList();
+            entries = entries.Where(e => allowed.Contains(e.BranchId));
+        }
+
+        if (direction is { } d)
+        {
+            entries = entries.Where(e => e.Direction == d);
+        }
+
+        var groups = await entries.GroupBy(e => new { e.Direction, e.PartnerId, e.PartyName, e.PartyTaxNumber, e.TaxCodeId, e.Code, e.AuthoritySubtype, e.Rate })
+            .Select(g => new { g.Key, Base = g.Sum(x => x.BaseAmountBase), Tax = g.Sum(x => x.TaxAmountBase), Count = g.Select(x => x.SourceId).Distinct().Count() })
+            .ToListAsync(ct);
+        var codeIds = groups.Select(g => g.Key.TaxCodeId).Distinct().ToList();
+        var codes = await db.Codes.IgnoreQueryFilters().AsNoTracking().Where(c => codeIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, ct);
+        var rows = groups.Select(g => new WithholdingRow(g.Key.Direction, g.Key.PartnerId, g.Key.PartyName, g.Key.PartyTaxNumber, g.Key.TaxCodeId, g.Key.Code,
+                codes.GetValueOrDefault(g.Key.TaxCodeId)?.NameAr ?? g.Key.Code, codes.GetValueOrDefault(g.Key.TaxCodeId)?.NameEn ?? g.Key.Code, g.Key.AuthoritySubtype, g.Key.Rate,
+                g.Base, g.Tax, g.Count))
+            .OrderBy(r => r.Direction).ThenBy(r => r.PartyName, StringComparer.Ordinal).ThenBy(r => r.Code, StringComparer.Ordinal).ToList();
+        return new WithholdingReport(companyId, await rates.BaseCurrencyAsync(companyId, ct), from, to, branchId, rows,
+            rows.Where(r => r.Direction == TaxDirection.Input).Sum(r => r.TaxAmount), rows.Where(r => r.Direction == TaxDirection.Output).Sum(r => r.TaxAmount));
+    }
 
     public async Task<VatReturnReport> VatReturnAsync(Guid companyId, DateOnly from, DateOnly to, Guid? branchId, string? registration, CancellationToken ct)
     {
@@ -157,6 +212,20 @@ public sealed class TaxReports(TaxDbContext db, IOrganizationDirectory organizat
 
 public static class TaxReportTables
 {
+    public static ExportTable Withholding(WithholdingReport r, bool arabic) => new("tax.withholding", "ضريبة الخصم تحت حساب الضريبة (مسودة)", "Withholding tax (draft)",
+    [
+        new("direction", "النوع", "Kind"), new("party", "الطرف", "Party"), new("taxNumber", "الرقم الضريبي", "Tax number"), new("code", "كود الضريبة", "Tax code"),
+        new("name", "نوع التعامل", "Transaction type"), new("rate", "النسبة", "Rate", ListFieldType.Number), new("base", "الوعاء", "Base", ListFieldType.Money),
+        new("tax", "المخصوم", "Withheld", ListFieldType.Money), new("count", "عدد المستندات", "Documents", ListFieldType.Number),
+    ],
+    r.Rows.Select(x => (IReadOnlyDictionary<string, object?>)new Dictionary<string, object?>
+    {
+        ["direction"] = x.Direction == TaxDirection.Input ? (arabic ? "خصمناه من الموردين" : "Deducted from vendors") : arabic ? "خصمه العملاء" : "Deducted by customers",
+        ["party"] = x.PartyName, ["taxNumber"] = x.PartyTaxNumber, ["code"] = x.Code, ["name"] = arabic ? x.NameAr : x.NameEn, ["rate"] = x.Rate, ["base"] = x.BaseAmount,
+        ["tax"] = x.TaxAmount, ["count"] = x.Count,
+    }).ToList(),
+    $"{r.From:yyyy-MM-dd} → {r.To:yyyy-MM-dd} · {r.BaseCurrency}", $"{r.From:yyyy-MM-dd} → {r.To:yyyy-MM-dd} · {r.BaseCurrency}");
+
     public static ExportTable VatReturn(VatReturnReport r, bool arabic) => new("tax.vatReturn", "إقرار ضريبة القيمة المضافة (مسودة)", "VAT return (draft)",
     [
         new("box", "البند", "Box"),
