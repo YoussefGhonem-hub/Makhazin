@@ -112,7 +112,10 @@ function receiptLineForm(l: ReceiptLineDto): ReceiptLineForm {
 
       <ng-container puBanners>
         @if (doc()?.flowId && status() === 'Draft') {
-          <div class="banner"><mk-icon name="warehouse" [size]="18" /><span>{{ 'purchasing.receipt.flowStarted' | t }}</span></div>
+          <div class="banner">
+            <mk-icon name="warehouse" [size]="18" /><span>{{ 'purchasing.receipt.flowStarted' | t }}</span>
+            <a *mkCan="'inv.flows.view'; module: 'inventory'" mkButton="text" [routerLink]="['/inventory/flows', doc()!.flowId]">{{ 'purchasing.receipt.openFlow' | t }}</a>
+          </div>
         } @else if (editable()) {
           <p class="help"><mk-icon name="info-circle" [size]="16" />{{ (multiStep() ? 'purchasing.receipt.helpFlow' : 'purchasing.receipt.help') | t }}</p>
         }
@@ -204,7 +207,8 @@ function receiptLineForm(l: ReceiptLineDto): ReceiptLineForm {
   styles: `
     :host { display: block; }
     .help { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--mk-on-surface-variant); font: var(--mk-body-s); }
-    .banner { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--mk-field-radius); background: var(--mk-attention-container, var(--mk-tertiary-container)); color: var(--mk-on-attention-container, var(--mk-on-tertiary-container)); font: var(--mk-body-m); }
+    .banner span { flex: 1; }
+    .banner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--mk-field-radius); background: var(--mk-attention-container, var(--mk-tertiary-container)); color: var(--mk-on-attention-container, var(--mk-on-tertiary-container)); font: var(--mk-body-m); }
     .chip { display: inline-flex; align-items: center; gap: 6px; min-block-size: 32px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--mk-outline-variant); color: var(--mk-on-surface); font: var(--mk-label-l); text-decoration: none; }
     .chip:hover { background: var(--mk-hover-layer); }
     .chip:focus-visible { outline: 2px solid var(--mk-primary); outline-offset: 2px; }

@@ -353,6 +353,7 @@
       "inWarehouse": "In the warehouse",
       "toWarehouse": "Send to the warehouse",
       "flowStarted": "The receipt is in the warehouse: its flow posts it when the goods are put away.",
+      "openFlow": "Open the warehouse step",
       "flowCreated": "Warehouse flow {number} was started.",
       "bill": "Bill",
       "return": "Return to vendor",

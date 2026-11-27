@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import type { EntryDto, LedgerEntryInfo } from '../../../core/api/api-inventory.types';
 import { AmountPipe, DatePipe, DigitsPipe, QuantityPipe, TranslatePipe } from '../../../core/i18n/pipes';
 import { SENSITIVE } from '../../../core/session/permission-keys';
+import { SessionService } from '../../../core/session/session.service';
 import { Attachments } from '../../../shared/document/attachments';
 import { Chatter } from '../../../shared/document/chatter';
 import { SensitiveDirective } from '../../../shared/security/sensitive';
@@ -124,7 +125,11 @@ export class InvDocAside {
         <ul class="journal">
           @for (j of ledger(); track j.entryId) {
             <li>
-              <bdi dir="ltr" class="strong">{{ j.entryNumber | mkDigits }}</bdi>
+              @if (canEntries()) {
+                <a class="strong" [routerLink]="['/accounting/entries', j.entryId]"><bdi dir="ltr">{{ j.entryNumber | mkDigits }}</bdi></a>
+              } @else {
+                <bdi dir="ltr" class="strong">{{ j.entryNumber | mkDigits }}</bdi>
+              }
               <span>{{ j.date | mkDate }}</span>
               @if (j.reversalOfEntryId) {
                 <span class="tag">{{ 'inventory.document.reversalEntry' | t }}</span>
@@ -161,6 +166,9 @@ export class InvDocAside {
 export class InvPostings {
   protected readonly names = inject(InvNames);
   protected readonly SENSITIVE = SENSITIVE;
+  private readonly session = inject(SessionService);
+  /** The accounting module's entry page: the lines, and a way back to the source. */
+  protected readonly canEntries = computed(() => this.session.can('gl.reports.view', 'accounting'));
 
   readonly entries = input<readonly EntryDto[]>([]);
   readonly ledger = input<readonly LedgerEntryInfo[]>([]);

@@ -23,7 +23,11 @@ import { Icon } from '../../shared/ui/icon/icon';
         @for (e of entries(); track e.entryId) {
           <li>
             <mk-icon [name]="e.reversalOfEntryId ? 'undo' : 'book-open'" [size]="16" />
-            <span>{{ 'treasury.journal.entry' | t: { number: (e.entryNumber | mkDigits) } }}</span>
+            @if (canEntries()) {
+              <a [routerLink]="['/accounting/entries', e.entryId]">{{ 'treasury.journal.entry' | t: { number: (e.entryNumber | mkDigits) } }}</a>
+            } @else {
+              <span>{{ 'treasury.journal.entry' | t: { number: (e.entryNumber | mkDigits) } }}</span>
+            }
             @if (e.step) {
               <span class="muted">{{ step(e.step) }}</span>
             }
@@ -73,6 +77,8 @@ export class JournalEntries {
 
   protected readonly base = computed(() => this.branches.company()?.baseCurrency ?? this.currency());
   protected readonly canPartners = computed(() => this.session.can('bp.ledger.view', 'partners'));
+  /** The accounting module's entry page: the lines, and a way back to the source. */
+  protected readonly canEntries = computed(() => this.session.can('gl.reports.view', 'accounting'));
 
   protected step(step: string): string {
     const key = `treasury.journal.steps.${step}`;

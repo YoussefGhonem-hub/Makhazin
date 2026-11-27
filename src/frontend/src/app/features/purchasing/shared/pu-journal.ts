@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { PuLedgerEntry } from '../../../core/api/api-purchasing.types';
 import { AmountPipe, DatePipe, DigitsPipe, TranslatePipe } from '../../../core/i18n/pipes';
+import { SessionService } from '../../../core/session/session.service';
 import { Icon } from '../../../shared/ui/icon/icon';
 
 /**
@@ -10,7 +12,7 @@ import { Icon } from '../../../shared/ui/icon/icon';
  */
 @Component({
   selector: 'mk-pu-journal',
-  imports: [TranslatePipe, AmountPipe, DatePipe, DigitsPipe, Icon],
+  imports: [RouterLink, TranslatePipe, AmountPipe, DatePipe, DigitsPipe, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (entries().length) {
@@ -19,7 +21,11 @@ import { Icon } from '../../../shared/ui/icon/icon';
         <ul>
           @for (e of entries(); track e.entryId) {
             <li>
-              <bdi dir="ltr" class="number">{{ e.entryNumber | mkDigits }}</bdi>
+              @if (canEntries()) {
+                <a class="number" [routerLink]="['/accounting/entries', e.entryId]"><bdi dir="ltr">{{ e.entryNumber | mkDigits }}</bdi></a>
+              } @else {
+                <bdi dir="ltr" class="number">{{ e.entryNumber | mkDigits }}</bdi>
+              }
               <span>{{ e.date | mkDate }}</span>
               <span class="step">{{ e.reversalOfEntryId ? ('purchasing.journal.reversal' | t) : '' }}</span>
               <bdi dir="ltr" class="mk-num amount">{{ e.totalDebitBase | mkAmount: currency() }}</bdi>
@@ -34,11 +40,15 @@ import { Icon } from '../../../shared/ui/icon/icon';
     h2 { display: flex; align-items: center; gap: 8px; margin: 0; font: var(--mk-title-m); }
     ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
     li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; font: var(--mk-body-m); }
-    .number { color: var(--mk-primary); font-weight: 700; }
+    .number { color: var(--mk-primary); font-weight: 700; text-decoration: none; }
+    a.number:hover { text-decoration: underline; }
     .step { flex: 1; color: var(--mk-on-surface-variant); }
   `,
 })
 export class PuJournal {
+  private readonly session = inject(SessionService);
+  /** The accounting module's entry page: the lines, and a way back to the source. */
+  protected readonly canEntries = computed(() => this.session.can('gl.reports.view', 'accounting'));
   readonly entries = input<readonly PuLedgerEntry[]>([]);
   readonly currency = input('EGP');
 }
