@@ -133,8 +133,9 @@ public sealed class Settlement : Entity, IHasTimestamps
 }
 
 /// <summary>
-/// A payment hold on a document's items (P11 three-way match). While <see cref="ReleasedAt"/> is null the items cannot be settled.
-/// Released holds stay as the history (who released, when and why).
+/// A payment hold on a document's items: placed by the document's own module (P11 three-way match), or by a user on the open item
+/// (<see cref="IsManual"/>). While <see cref="ReleasedAt"/> is null the items cannot be settled; a source may have one active hold of each
+/// kind, and each is released on its own. Released holds stay as the history (who released, when and why).
 /// </summary>
 public sealed class PaymentHold : Entity, IHasTimestamps
 {
@@ -143,6 +144,10 @@ public sealed class PaymentHold : Entity, IHasTimestamps
     public string SourceType { get; set; } = "";
     public Guid SourceId { get; set; }
     public string? SourceNumber { get; set; }
+
+    /// <summary>Placed by a user on the open item. Only those are released there; a document's own hold is released by its module.</summary>
+    public bool IsManual { get; set; }
+
     public string Reason { get; set; } = "";
     public DateTimeOffset PlacedAt { get; set; }
     public Guid? PlacedBy { get; set; }
@@ -155,7 +160,8 @@ public sealed class PaymentHold : Entity, IHasTimestamps
     public DateTimeOffset? UpdatedAt { get; set; }
     public Guid? UpdatedBy { get; set; }
 
-    public PaymentHoldInfo ToInfo() => new(Id, SourceType, SourceId, SourceNumber, PartnerId, Reason, PlacedAt, PlacedBy, ReleasedAt, ReleasedBy, ReleaseReason);
+    public PaymentHoldInfo ToInfo() =>
+        new(Id, SourceType, SourceId, SourceNumber, PartnerId, Reason, PlacedAt, PlacedBy, ReleasedAt, ReleasedBy, ReleaseReason) { IsManual = IsManual };
 }
 
 /// <summary>What a settlement took from one item, with the item's sign, in its currency and in base currency. Never changes.</summary>

@@ -1,0 +1,262 @@
+:host {
+  display: block;
+}
+
+.skeleton {
+  display: grid;
+  gap: 16px;
+}
+
+.card {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  padding: 18px 20px;
+  border-radius: var(--mk-card-radius);
+  background: var(--mk-card);
+}
+
+:host-context([data-density='desktop']) .card {
+  background: var(--mk-desktop-card);
+  border: 1px solid var(--mk-outline-variant);
+}
+
+.top {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  margin-block-end: 16px;
+
+  @media (max-width: 840px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font: var(--mk-title-m);
+}
+
+.figures {
+  display: grid;
+  gap: 10px 24px;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  margin: 0;
+
+  dt {
+    color: var(--mk-on-surface-variant);
+    font: var(--mk-label-m);
+  }
+
+  dd {
+    margin: 2px 0 0;
+    font: var(--mk-title-s);
+  }
+}
+
+mk-ticket-card {
+  .label {
+    display: block;
+    font: var(--mk-label-l);
+  }
+
+  .big {
+    display: block;
+    margin-block: 6px 2px;
+    font: var(--mk-headline-m);
+  }
+
+  .stub {
+    font: var(--mk-body-s);
+  }
+}
+
+h3 {
+  margin: 0;
+  font: var(--mk-title-s);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+
+  mk-field {
+    inline-size: 160px;
+  }
+}
+
+.suggestions {
+  margin-block-end: 16px;
+}
+
+.wrap {
+  overflow-x: auto;
+}
+
+table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font: var(--mk-body-m);
+}
+
+th {
+  padding: 8px;
+  border-block-end: 1px solid var(--mk-outline-variant);
+  color: var(--mk-on-surface-variant);
+  font: var(--mk-label-m);
+  text-align: start;
+  white-space: nowrap;
+}
+
+td {
+  padding: 6px 8px;
+  border-block-end: 1px solid var(--mk-outline-variant);
+}
+
+.num {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.sides {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block-end: 16px;
+
+  @media (max-width: 960px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.lines,
+.matches {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 6px 4px;
+    border-block-end: 1px solid var(--mk-outline-variant);
+    border-radius: 6px;
+    font: var(--mk-body-m);
+
+    &:last-child {
+      border-block-end: 0;
+    }
+
+    &.picked {
+      background: var(--mk-primary-container);
+      color: var(--mk-on-primary-container);
+    }
+  }
+
+  a {
+    color: var(--mk-primary);
+  }
+}
+
+.date {
+  inline-size: 92px;
+  color: var(--mk-on-surface-variant);
+  font: var(--mk-body-s);
+}
+
+.grow {
+  display: inline-flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-inline-size: 0;
+}
+
+.piece {
+  font: var(--mk-body-s);
+}
+
+.in {
+  color: var(--mk-success-text, var(--mk-primary));
+}
+
+.out {
+  color: var(--mk-error);
+}
+
+.match-bar {
+  position: sticky;
+  inset-block-end: 12px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-block-end: 16px;
+  padding: 12px 16px;
+  border-radius: var(--mk-card-radius);
+  background: var(--mk-inverse-surface, var(--mk-surface-container-highest));
+  color: var(--mk-inverse-on-surface, var(--mk-on-surface));
+  box-shadow: var(--mk-elevation-3, 0 4px 16px rgb(0 0 0 / 18%));
+  font: var(--mk-body-m);
+
+  .spacer {
+    flex: 1;
+  }
+}
+
+.muted {
+  margin: 0;
+  color: var(--mk-on-surface-variant);
+  font: var(--mk-body-s);
+}
+
+.bad,
+.error {
+  color: var(--mk-error);
+}
+
+.error {
+  margin: 0;
+  font: var(--mk-body-s);
+}
+
+.dialog-form {
+  display: grid;
+  gap: 14px;
+}
+
+.sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

@@ -1,0 +1,41 @@
+.sums {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.sum {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font: var(--mk-body-m);
+
+  &.minor {
+    opacity: 0.8;
+    font: var(--mk-body-s);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.grand {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font: var(--mk-title-s);
+
+  .value {
+    font: var(--mk-headline-s);
+  }
+}
+
+.others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 8px 0 0;
+  font: var(--mk-body-s);
+}

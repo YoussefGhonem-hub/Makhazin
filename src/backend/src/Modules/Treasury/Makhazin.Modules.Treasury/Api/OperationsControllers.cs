@@ -35,7 +35,7 @@ public sealed class SaveTransferRequestValidator : AbstractValidator<SaveTransfe
 public sealed record TransferDto(Guid Id, string? Number, string DraftReference, DocumentStatus Status, DateOnly DocumentDate, Guid CompanyId, Guid BranchId,
     Guid FromAccountId, Guid ToAccountId, string CurrencyCode, decimal ExchangeRate, decimal Amount, decimal AmountBase, string ToCurrencyCode, decimal ToAmount,
     decimal ToRate, decimal ToAmountBase, decimal FxDifference, bool UseInTransit, DateOnly? ReceivedOn, string? Description, string? Reference, string? Notes,
-    Guid? ReversalOfId, IReadOnlyList<LedgerEntryInfo> LedgerEntries, string RowVersion);
+    Guid? ReversalOfId, IReadOnlyList<LedgerEntryInfo> LedgerEntries, string RowVersion, string? CancellationReason = null);
 
 public sealed record ReceiveTransferRequest(DateOnly Date, string? Notes = null);
 
@@ -70,7 +70,7 @@ public sealed class TransfersController(TreasuryDbContext db, TransferService tr
         var entries = t.Status is DocumentStatus.Posted or DocumentStatus.Cancelled ? await ledger.EntriesForSourceAsync(t.TypeKey, t.Id, ct) : [];
         return new TransferDto(t.Id, t.Number, t.DraftReference, t.Status, t.DocumentDate, t.CompanyId, t.BranchId, t.FromAccountId, t.ToAccountId, t.CurrencyCode,
             t.ExchangeRate, t.Amount, t.AmountBase, t.ToCurrencyCode, t.ToAmount, t.ToRate, t.ToAmountBase, t.FxDifference, t.UseInTransit, receipt?.Date, t.Description,
-            t.Reference, t.Notes, t.ReversalOfId, entries, Convert.ToBase64String(t.RowVersion));
+            t.Reference, t.Notes, t.ReversalOfId, entries, Convert.ToBase64String(t.RowVersion), t.CancellationReason);
     }
 
     [HttpPut("{id:guid}")]
@@ -133,7 +133,7 @@ public sealed record CustodyLineDto(Guid Id, int LineNo, Guid? ExpenseCategoryId
 public sealed record CustodySettlementDto(Guid Id, string? Number, string DraftReference, DocumentStatus Status, DateOnly DocumentDate, Guid CompanyId, Guid BranchId,
     Guid CustodianId, Guid? TreasuryAccountId, string CurrencyCode, decimal ExchangeRate, decimal ExpensesTotal, decimal ReturnedAmount, decimal ReimbursedAmount,
     decimal CustodyAmount, decimal OpenBefore, string? Description, Guid? ReversalOfId, IReadOnlyList<CustodyLineDto> Lines, IReadOnlyList<LedgerEntryInfo> LedgerEntries,
-    string RowVersion);
+    string RowVersion, string? Reference = null, string? Notes = null, string? CancellationReason = null);
 
 /// <summary>Custody settlements (SPEC §8.4): expenses spent from an employee's custody and the unused cash given back.</summary>
 [ApiController]
@@ -167,7 +167,7 @@ public sealed class CustodySettlementsController(TreasuryDbContext db, CustodySe
             s.CurrencyCode, s.ExchangeRate, s.ExpensesTotal, s.ReturnedAmount, s.ReimbursedAmount, s.CustodyAmount, s.OpenBefore, s.Description, s.ReversalOfId,
             s.Lines.OrderBy(l => l.LineNo).Select(l => new CustodyLineDto(l.Id, l.LineNo, l.ExpenseCategoryId, l.AccountId, l.Amount, l.TaxAmount, l.CostCenterId,
                 l.Description, l.SupplierName, l.InvoiceNumber, l.TaxCodeId)).ToList(),
-            entries, Convert.ToBase64String(s.RowVersion));
+            entries, Convert.ToBase64String(s.RowVersion), s.Reference, s.Notes, s.CancellationReason);
     }
 
     [HttpPut("{id:guid}")]

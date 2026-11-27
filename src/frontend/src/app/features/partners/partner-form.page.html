@@ -1,0 +1,273 @@
+<mk-page [title]="isNew() ? ('partners.form.newTitle' | t) : ('partners.form.editTitle' | t)" [subtitle]="partner()?.code ?? null">
+  <mk-state-switcher [state]="state()" [errorMessage]="loadError()" (retry)="load()">
+    <ng-template mkState="loading">
+      <div class="skeleton" aria-hidden="true">
+        <mk-skeleton height="240px" radius="18px" />
+        <mk-skeleton height="180px" radius="18px" />
+      </div>
+    </ng-template>
+
+    <ng-template mkState="content">
+      <form [formGroup]="form" (ngSubmit)="save()" mkEnterNext novalidate>
+        <mk-form-layout>
+          @if (conflict()) {
+            <div class="banner" role="alert">
+              <mk-icon name="exclamation-triangle" [size]="18" />
+              <span>{{ 'errors.CONCURRENCY_CONFLICT' | t }}</span>
+              <button type="button" mkButton="text" size="sm" (click)="load()">{{ 'common.reload' | t }}</button>
+            </div>
+          }
+          @if (duplicates().length) {
+            <div class="warning" role="status">
+              <mk-icon name="exclamation-triangle" [size]="18" />
+              <div>
+                <p>{{ 'partners.form.duplicates' | t }}</p>
+                <ul>
+                  @for (d of duplicates(); track d.field + d.partnerId) {
+                    <li>
+                      <span>{{ 'partners.form.duplicateField.' + d.field | t }}:</span>
+                      <a [routerLink]="['/partners', d.partnerId]" target="_blank"><bdi dir="ltr">{{ d.code | mkDigits }}</bdi> · <span dir="auto">{{ d.nameAr }}</span></a>
+                    </li>
+                  }
+                </ul>
+              </div>
+            </div>
+          }
+
+          <mk-form-section [title]="'partners.form.identity' | t">
+            <mk-field for="nameAr" [label]="'partners.fields.nameAr' | t" [control]="form.controls.nameAr" required>
+              <input mkInput id="nameAr" formControlName="nameAr" dir="rtl" lang="ar" autocomplete="off" />
+            </mk-field>
+            <mk-field for="nameEn" [label]="'partners.fields.nameEn' | t" [hint]="'partners.hints.nameEn' | t" [control]="form.controls.nameEn">
+              <input mkInput id="nameEn" formControlName="nameEn" dir="ltr" lang="en" autocomplete="off" />
+            </mk-field>
+            <mk-field for="code" [label]="'partners.fields.code' | t" [hint]="'partners.hints.code' | t" [control]="form.controls.code" patternKey="validation.INVALID_CODE">
+              <input mkInput id="code" formControlName="code" dir="ltr" autocomplete="off" />
+            </mk-field>
+            <mk-field for="type" [label]="'partners.fields.type' | t" [control]="form.controls.type">
+              <mk-radio-group inputId="type" formControlName="type" appearance="segmented" [options]="types()" />
+            </mk-field>
+            <mk-field for="role-customer" [label]="'partners.fields.roles' | t" [control]="form.controls.roles" required>
+              <div class="checks" formGroupName="roles">
+                <mk-checkbox inputId="role-customer" formControlName="isCustomer" [label]="'partners.roles.Customer' | t" />
+                <mk-checkbox inputId="role-vendor" formControlName="isVendor" [label]="'partners.roles.Vendor' | t" />
+              </div>
+            </mk-field>
+            <mk-field for="isActive" [label]="'common.status' | t">
+              <label class="mk-check-row">
+                <mk-switch inputId="isActive" formControlName="isActive" />
+                {{ (form.controls.isActive.value ? 'common.active' : 'common.inactive') | t }}
+              </label>
+            </mk-field>
+          </mk-form-section>
+
+          <mk-form-section [title]="'partners.form.tax' | t" [description]="'partners.form.taxHint' | t">
+            <mk-field for="country" [label]="'partners.fields.country' | t" [control]="form.controls.country" required>
+              <mk-select inputId="country" formControlName="country" [options]="countries()" filter />
+            </mk-field>
+            <mk-field for="region" [label]="'partners.fields.region' | t" [control]="form.controls.region">
+              <input mkInput id="region" formControlName="region" dir="auto" />
+            </mk-field>
+            <mk-field for="taxNumber" [label]="taxLabel() | t" [hint]="taxHint()" [control]="form.controls.taxNumber">
+              <input mkInput id="taxNumber" formControlName="taxNumber" dir="ltr" inputmode="numeric" autocomplete="off" />
+            </mk-field>
+            <mk-field for="nationalId" [label]="'partners.fields.nationalId' | t" [hint]="idHintText()" [control]="form.controls.nationalId">
+              <input mkInput id="nationalId" formControlName="nationalId" dir="ltr" inputmode="numeric" autocomplete="off" />
+            </mk-field>
+            <mk-field for="commercialRegistration" [label]="'partners.fields.commercialRegistration' | t" [hint]="registrationHint()" [control]="form.controls.commercialRegistration">
+              <input mkInput id="commercialRegistration" formControlName="commercialRegistration" dir="ltr" autocomplete="off" />
+            </mk-field>
+          </mk-form-section>
+
+          <mk-form-section [title]="'partners.form.finance' | t" [description]="'partners.form.financeHint' | t">
+            <mk-field for="currencyCode" [label]="'partners.fields.currency' | t" [hint]="'partners.hints.currency' | t" [control]="form.controls.currencyCode">
+              <mk-currency-picker inputId="currencyCode" formControlName="currencyCode" [placeholder]="'partners.form.baseCurrency' | t" />
+            </mk-field>
+            @if (canSetup()) {
+              <mk-field for="partnerGroupId" [label]="'partners.fields.group' | t" [hint]="'partners.hints.group' | t" [control]="form.controls.partnerGroupId">
+                <mk-select inputId="partnerGroupId" formControlName="partnerGroupId" [options]="groupOptions()" clearable filter />
+              </mk-field>
+              <mk-field for="paymentTermId" [label]="'partners.fields.paymentTerms' | t" [hint]="'partners.hints.paymentTerms' | t" [control]="form.controls.paymentTermId">
+                <mk-select inputId="paymentTermId" formControlName="paymentTermId" [options]="termOptions()" clearable filter />
+              </mk-field>
+              @if (isCustomer()) {
+                <mk-field for="customerTermId" [label]="'partners.fields.customerTerms' | t" [control]="form.controls.customerTermId">
+                  <mk-select inputId="customerTermId" formControlName="customerTermId" [options]="termOptions()" clearable filter [placeholder]="'partners.form.sameTerms' | t" />
+                </mk-field>
+              }
+              @if (isVendor()) {
+                <mk-field for="vendorTermId" [label]="'partners.fields.vendorTerms' | t" [control]="form.controls.vendorTermId">
+                  <mk-select inputId="vendorTermId" formControlName="vendorTermId" [options]="termOptions()" clearable filter [placeholder]="'partners.form.sameTerms' | t" />
+                </mk-field>
+              }
+            }
+          </mk-form-section>
+
+          <mk-form-section [title]="'partners.form.contact' | t">
+            <mk-field for="mobile" [label]="'partners.fields.mobile' | t" [control]="form.controls.mobile">
+              <input mkInput id="mobile" type="tel" formControlName="mobile" dir="ltr" autocomplete="off" />
+            </mk-field>
+            <mk-field for="phone" [label]="'partners.fields.phone' | t" [control]="form.controls.phone">
+              <input mkInput id="phone" type="tel" formControlName="phone" dir="ltr" autocomplete="off" />
+            </mk-field>
+            <mk-field for="email" [label]="'partners.fields.email' | t" [hint]="'partners.hints.email' | t" [control]="form.controls.email">
+              <input mkInput id="email" type="email" formControlName="email" dir="ltr" autocomplete="off" />
+            </mk-field>
+            <mk-field for="website" [label]="'partners.fields.website' | t" [control]="form.controls.website">
+              <input mkInput id="website" formControlName="website" dir="ltr" autocomplete="off" />
+            </mk-field>
+            <mk-field class="wide" for="notes" [label]="'partners.fields.notes' | t" [control]="form.controls.notes">
+              <textarea mkInput autosize id="notes" formControlName="notes" rows="2" dir="auto"></textarea>
+            </mk-field>
+          </mk-form-section>
+
+          <!-- Addresses -->
+          <section class="rows" aria-labelledby="addresses-title" formArrayName="addresses">
+            <header>
+              <h2 id="addresses-title">{{ 'partners.form.addresses' | t }}</h2>
+              @if (canEdit()) {
+                <button type="button" mkButton="tonal" size="sm" (click)="addAddress()"><mk-icon name="plus" />{{ 'partners.form.addAddress' | t }}</button>
+              }
+            </header>
+            @for (row of form.controls.addresses.controls; track row; let i = $index) {
+              <div class="row" [formGroupName]="i">
+                <div class="row-head">
+                  <mk-checkbox formControlName="isDefault" [label]="'partners.form.defaultAddress' | t" (valueChange)="oneDefault(form.controls.addresses, i, 'isDefault', $event)" />
+                  @if (canEdit()) {
+                    <button type="button" mkIconButton [label]="'partners.form.removeAddress' | t: { n: i + 1 }" (click)="removeRow(form.controls.addresses, i)"><mk-icon name="trash" /></button>
+                  }
+                </div>
+                <div class="grid">
+                  <mk-field [for]="'address-' + i + '-first'" [label]="'partners.fields.addressKind' | t" [control]="row.controls.kind">
+                    <mk-select [inputId]="'address-' + i + '-first'" formControlName="kind" [options]="addressKinds()" />
+                  </mk-field>
+                  <mk-field [for]="'address-' + i + '-country'" [label]="'partners.fields.country' | t" [control]="row.controls.country">
+                    <mk-select [inputId]="'address-' + i + '-country'" formControlName="country" [options]="countries()" filter />
+                  </mk-field>
+                  <mk-field [for]="'address-' + i + '-governorate'" [label]="'partners.fields.governorate' | t" [control]="row.controls.governorate">
+                    <input mkInput [id]="'address-' + i + '-governorate'" formControlName="governorate" dir="auto" />
+                  </mk-field>
+                  <mk-field [for]="'address-' + i + '-city'" [label]="'partners.fields.city' | t" [control]="row.controls.city">
+                    <input mkInput [id]="'address-' + i + '-city'" formControlName="city" dir="auto" />
+                  </mk-field>
+                  <mk-field [for]="'address-' + i + '-district'" [label]="'partners.fields.district' | t" [control]="row.controls.district">
+                    <input mkInput [id]="'address-' + i + '-district'" formControlName="district" dir="auto" />
+                  </mk-field>
+                  <mk-field class="wide" [for]="'address-' + i + '-street'" [label]="'partners.fields.street' | t" [control]="row.controls.street">
+                    <input mkInput [id]="'address-' + i + '-street'" formControlName="street" dir="auto" />
+                  </mk-field>
+                  <mk-field [for]="'address-' + i + '-building'" [label]="'partners.fields.buildingNumber' | t" [control]="row.controls.buildingNumber">
+                    <input mkInput [id]="'address-' + i + '-building'" formControlName="buildingNumber" dir="ltr" />
+                  </mk-field>
+                  <mk-field [for]="'address-' + i + '-postal'" [label]="'partners.fields.postalCode' | t" [control]="row.controls.postalCode">
+                    <input mkInput [id]="'address-' + i + '-postal'" formControlName="postalCode" dir="ltr" />
+                  </mk-field>
+                  <mk-field [for]="'address-' + i + '-additional'" [label]="'partners.fields.additionalNumber' | t" [control]="row.controls.additionalNumber">
+                    <input mkInput [id]="'address-' + i + '-additional'" formControlName="additionalNumber" dir="ltr" />
+                  </mk-field>
+                </div>
+              </div>
+            } @empty {
+              <p class="none">{{ 'partners.form.noAddresses' | t }}</p>
+            }
+          </section>
+
+          <!-- Contacts -->
+          <section class="rows" aria-labelledby="contacts-title" formArrayName="contacts">
+            <header>
+              <h2 id="contacts-title">{{ 'partners.form.contacts' | t }}</h2>
+              @if (canEdit()) {
+                <button type="button" mkButton="tonal" size="sm" (click)="addContact()"><mk-icon name="plus" />{{ 'partners.form.addContact' | t }}</button>
+              }
+            </header>
+            @for (row of form.controls.contacts.controls; track row; let i = $index) {
+              <div class="row" [formGroupName]="i">
+                <div class="row-head">
+                  <mk-checkbox formControlName="isPrimary" [label]="'partners.form.primaryContact' | t" (valueChange)="oneDefault(form.controls.contacts, i, 'isPrimary', $event)" />
+                  @if (canEdit()) {
+                    <button type="button" mkIconButton [label]="'partners.form.removeContact' | t: { n: i + 1 }" (click)="removeRow(form.controls.contacts, i)"><mk-icon name="trash" /></button>
+                  }
+                </div>
+                <div class="grid">
+                  <mk-field [for]="'contact-' + i + '-first'" [label]="'partners.fields.contactName' | t" [control]="row.controls.name" required>
+                    <input mkInput [id]="'contact-' + i + '-first'" formControlName="name" dir="auto" autocomplete="off" />
+                  </mk-field>
+                  <mk-field [for]="'contact-' + i + '-job'" [label]="'partners.fields.jobTitle' | t" [control]="row.controls.jobTitle">
+                    <input mkInput [id]="'contact-' + i + '-job'" formControlName="jobTitle" dir="auto" />
+                  </mk-field>
+                  <mk-field [for]="'contact-' + i + '-mobile'" [label]="'partners.fields.mobile' | t" [control]="row.controls.mobile">
+                    <input mkInput [id]="'contact-' + i + '-mobile'" type="tel" formControlName="mobile" dir="ltr" autocomplete="off" />
+                  </mk-field>
+                  <mk-field [for]="'contact-' + i + '-phone'" [label]="'partners.fields.phone' | t" [control]="row.controls.phone">
+                    <input mkInput [id]="'contact-' + i + '-phone'" type="tel" formControlName="phone" dir="ltr" autocomplete="off" />
+                  </mk-field>
+                  <mk-field [for]="'contact-' + i + '-email'" [label]="'partners.fields.email' | t" [control]="row.controls.email">
+                    <input mkInput [id]="'contact-' + i + '-email'" type="email" formControlName="email" dir="ltr" autocomplete="off" />
+                  </mk-field>
+                </div>
+              </div>
+            } @empty {
+              <p class="none">{{ 'partners.form.noContacts' | t }}</p>
+            }
+          </section>
+
+          <!-- Bank accounts -->
+          <section class="rows" aria-labelledby="banks-title" formArrayName="bankAccounts">
+            <header>
+              <h2 id="banks-title">{{ 'partners.form.banks' | t }}</h2>
+              @if (canEdit()) {
+                <button type="button" mkButton="tonal" size="sm" (click)="addBank()"><mk-icon name="plus" />{{ 'partners.form.addBank' | t }}</button>
+              }
+            </header>
+            @for (row of form.controls.bankAccounts.controls; track row; let i = $index) {
+              <div class="row" [formGroupName]="i">
+                <div class="row-head">
+                  <mk-checkbox formControlName="isDefault" [label]="'partners.form.defaultBank' | t" (valueChange)="oneDefault(form.controls.bankAccounts, i, 'isDefault', $event)" />
+                  @if (canEdit()) {
+                    <button type="button" mkIconButton [label]="'partners.form.removeBank' | t: { n: i + 1 }" (click)="removeRow(form.controls.bankAccounts, i)"><mk-icon name="trash" /></button>
+                  }
+                </div>
+                <div class="grid">
+                  <mk-field [for]="'bank-' + i + '-first'" [label]="'partners.fields.bankName' | t" [control]="row.controls.bankName" required>
+                    <input mkInput [id]="'bank-' + i + '-first'" formControlName="bankName" dir="auto" />
+                  </mk-field>
+                  <mk-field [for]="'bank-' + i + '-accountName'" [label]="'partners.fields.accountName' | t" [control]="row.controls.accountName">
+                    <input mkInput [id]="'bank-' + i + '-accountName'" formControlName="accountName" dir="auto" />
+                  </mk-field>
+                  <mk-field [for]="'bank-' + i + '-number'" [label]="'partners.fields.accountNumber' | t" [control]="row.controls.accountNumber">
+                    <input mkInput [id]="'bank-' + i + '-number'" formControlName="accountNumber" dir="ltr" autocomplete="off" />
+                  </mk-field>
+                  <mk-field [for]="'bank-' + i + '-iban'" [label]="'partners.fields.iban' | t" [control]="row.controls.iban">
+                    <input mkInput [id]="'bank-' + i + '-iban'" formControlName="iban" dir="ltr" autocomplete="off" />
+                  </mk-field>
+                  <mk-field [for]="'bank-' + i + '-swift'" [label]="'partners.fields.swift' | t" [control]="row.controls.swiftCode">
+                    <input mkInput [id]="'bank-' + i + '-swift'" formControlName="swiftCode" dir="ltr" autocomplete="off" />
+                  </mk-field>
+                  <mk-field [for]="'bank-' + i + '-currency'" [label]="'partners.fields.currency' | t" [control]="row.controls.currencyCode">
+                    <mk-currency-picker [inputId]="'bank-' + i + '-currency'" formControlName="currencyCode" />
+                  </mk-field>
+                </div>
+              </div>
+            } @empty {
+              <p class="none">{{ 'partners.form.noBanks' | t }}</p>
+            }
+          </section>
+
+          <mk-custom-fields #customFields [entityType]="entity" [entityId]="partner()?.id ?? null" [readonly]="!canEdit()" />
+        </mk-form-layout>
+
+        <mk-save-bar
+          [visible]="canEdit() && (isNew() || dirty.count() > 0 || status() !== 'idle')"
+          [dirty]="dirty.count()"
+          [status]="status()"
+          [error]="saveError()"
+          [failures]="failures()"
+          [label]="isNew() ? ('partners.form.newLabel' | t) : null"
+          [saveLabel]="isNew() ? ('common.create' | t) : null"
+          (save)="save()"
+          (discard)="discard()"
+        />
+      </form>
+    </ng-template>
+  </mk-state-switcher>
+</mk-page>

@@ -1,0 +1,238 @@
+<mk-page [title]="title()" width="wide">
+  <ng-container ngProjectAs="[mkActions]">
+  @if (rec(); as r) {
+    <a mkActions mkButton="text" [routerLink]="['/treasury/accounts', r.bankAccountId]" [queryParams]="{ tab: 'bank' }"><mk-icon name="landmark" />{{ 'treasury.statements.backToBank' | t }}</a>
+    @if (canMatch()) {
+      <button mkActions type="button" mkButton="danger-text" (click)="remove()"><mk-icon name="trash" />{{ 'common.delete' | t }}</button>
+    }
+    @if (canClose()) {
+      <button mkActions type="button" mkButton="filled" [disabled]="r.difference !== 0 || busy()" (click)="close()"><mk-icon name="lock" />{{ 'treasury.reconciliation.close' | t }}</button>
+    }
+  }
+  </ng-container>
+
+  <mk-state-switcher [state]="state()" [errorMessage]="loadError()" (retry)="load()">
+    <ng-template mkState="loading">
+      <div class="skeleton" aria-hidden="true"><mk-skeleton height="140px" radius="18px" /><mk-skeleton height="320px" radius="18px" /></div>
+    </ng-template>
+    <ng-template mkState="content">
+      @if (rec(); as r) {
+        <div class="top">
+          <section class="card" aria-labelledby="rec-figures">
+            <h2 id="rec-figures" class="title">
+              {{ 'treasury.reconciliation.at' | t: { date: (r.date | mkDate) } }}
+              <mk-status-chip [tone]="r.status === 'Open' ? 'tertiary' : 'primary'">{{ 'treasury.reconciliation.status.' + r.status | t }}</mk-status-chip>
+            </h2>
+            @if (r.startDate) {
+              <p class="muted">{{ 'treasury.reconciliation.from' | t: { date: (r.startDate | mkDate) } }}</p>
+            }
+            <dl class="figures">
+              <div><dt>{{ 'treasury.reconciliation.statementBalance' | t }}</dt><dd><bdi dir="ltr" class="mk-num">{{ r.statementBalance | mkMoney: r.currencyCode }}</bdi></dd></div>
+              <div><dt>{{ 'treasury.reconciliation.bookLinesOpen' | t }}</dt><dd><bdi dir="ltr" class="mk-num">{{ r.unmatchedBookTotal | mkMoney: r.currencyCode }}</bdi> <span class="muted">({{ r.unmatchedBookCount | mkDigits }})</span></dd></div>
+              <div><dt>{{ 'treasury.reconciliation.bookBalance' | t }}</dt><dd><bdi dir="ltr" class="mk-num">{{ r.bookBalance | mkMoney: r.currencyCode }}</bdi></dd></div>
+              <div><dt>{{ 'treasury.reconciliation.statementLinesOpen' | t }}</dt><dd><bdi dir="ltr" class="mk-num">{{ r.unmatchedStatementTotal | mkMoney: r.currencyCode }}</bdi> <span class="muted">({{ r.unmatchedStatementCount | mkDigits }})</span></dd></div>
+              <div><dt>{{ 'treasury.reconciliation.reconciledBalance' | t }}</dt><dd><bdi dir="ltr" class="mk-num">{{ r.reconciledBalance | mkMoney: r.currencyCode }}</bdi></dd></div>
+              <div><dt>{{ 'treasury.reconciliation.matchedCount' | t }}</dt><dd>{{ r.matchedCount | mkDigits }}</dd></div>
+            </dl>
+            <p class="muted">{{ 'treasury.reconciliation.formula' | t }}</p>
+          </section>
+          <mk-ticket-card [pine]="r.difference === 0">
+            <span class="label">{{ 'treasury.reconciliation.difference' | t }}</span>
+            <bdi dir="ltr" class="mk-num big" [class.bad]="r.difference !== 0">{{ r.difference | mkMoney: r.currencyCode }}</bdi>
+            <div mkStub class="stub">
+              @if (r.status === 'Closed') {
+                {{ 'treasury.reconciliation.closedOn' | t: { date: (r.closedAt | mkDate) } }}
+              } @else if (r.difference === 0) {
+                {{ 'treasury.reconciliation.readyToClose' | t }}
+              } @else {
+                {{ 'treasury.reconciliation.notYet' | t }}
+              }
+            </div>
+          </mk-ticket-card>
+        </div>
+
+        @if (canMatch()) {
+          <section class="card suggestions" aria-labelledby="sug-title">
+            <div class="head">
+              <h3 id="sug-title">{{ 'treasury.reconciliation.suggestions' | t }}</h3>
+              <div class="tools">
+                <mk-field for="sug-window" [label]="'treasury.reconciliation.windowDays' | t">
+                  <mk-number-input inputId="sug-window" [value]="windowDays()" (valueChange)="windowDays.set($event)" [min]="0" [max]="31" [fractionDigits]="0" [placeholder]="'treasury.reconciliation.windowDefault' | t" />
+                </mk-field>
+                <button type="button" mkButton="tonal" [loading]="suggesting()" (click)="suggest()"><mk-icon name="sparkles" />{{ 'treasury.reconciliation.findMatches' | t }}</button>
+              </div>
+            </div>
+            @if (suggestions(); as list) {
+              @if (list.length) {
+                <div class="wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col"><span class="sr-only">{{ 'treasury.reconciliation.choose' | t }}</span></th>
+                        <th scope="col">{{ 'treasury.reconciliation.bankSide' | t }}</th>
+                        <th scope="col">{{ 'treasury.reconciliation.bookSide' | t }}</th>
+                        <th scope="col">{{ 'treasury.reconciliation.rule' | t }}</th>
+                        <th scope="col" class="num">{{ 'treasury.voucher.amount' | t }}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (s of list; track $index; let i = $index) {
+                        <tr>
+                          <td><mk-checkbox [value]="pickedSuggestions().has(i)" (valueChange)="toggleSuggestion(i, $event)" [ariaLabel]="('treasury.reconciliation.choose' | t) + ' ' + (i + 1)" /></td>
+                          <td>{{ s.statementDate | mkDate }} @if (s.statementReference) { · <bdi dir="ltr">{{ s.statementReference }}</bdi> }</td>
+                          <td>{{ s.ledgerDate | mkDate }} @if (s.ledgerReference) { · <bdi dir="ltr">{{ s.ledgerReference }}</bdi> }</td>
+                          <td>
+                            {{ 'treasury.reconciliation.rules.' + s.rule | t }}
+                            @if (s.dayGap) { <span class="muted">{{ 'treasury.reconciliation.daysApart' | t: { count: s.dayGap } }}</span> }
+                          </td>
+                          <td class="num"><bdi dir="ltr" class="mk-num">{{ s.amount | mkMoney: r.currencyCode }}</bdi></td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                <div class="actions">
+                  <button type="button" mkButton="text" [disabled]="busy()" (click)="acceptSuggestions(true)">{{ 'treasury.reconciliation.acceptAll' | t: { count: list.length } }}</button>
+                  <button type="button" mkButton="filled" [disabled]="busy() || !pickedSuggestions().size" (click)="acceptSuggestions(false)">{{ pickedSuggestions().size ? ('treasury.reconciliation.acceptChosen' | t: { count: pickedSuggestions().size }) : ('treasury.reconciliation.acceptNone' | t) }}</button>
+                </div>
+              } @else {
+                <p class="muted">{{ 'treasury.reconciliation.noSuggestions' | t }}</p>
+              }
+            }
+          </section>
+        }
+
+        <div class="sides">
+          <section class="card" aria-labelledby="bank-title">
+            <h3 id="bank-title">{{ 'treasury.reconciliation.bankLines' | t: { count: statementOpen().length } }}</h3>
+            @if (statementOpen().length) {
+              <ul class="lines">
+                @for (l of statementOpen(); track l.id) {
+                  <li [class.picked]="pickedStatement().has(l.id)">
+                    @if (canMatch()) {
+                      <mk-checkbox [value]="pickedStatement().has(l.id)" (valueChange)="toggle('statement', l.id, $event)" [ariaLabel]="('treasury.reconciliation.choose' | t) + ' ' + (l.description ?? '')" />
+                    }
+                    <span class="date">{{ l.date | mkDate }}</span>
+                    <span class="grow">
+                      <span dir="auto">{{ l.description ?? '—' }}</span>
+                      @if (l.reference) { <bdi dir="ltr" class="muted">{{ l.reference }}</bdi> }
+                    </span>
+                    <bdi dir="ltr" class="mk-num" [class.in]="l.amount > 0" [class.out]="l.amount < 0">{{ l.amount | mkMoney: r.currencyCode }}</bdi>
+                    @if (canBook() && !l.hasEntry) {
+                      <button type="button" mkButton="text" size="sm" (click)="startEntry(l)">{{ 'treasury.reconciliation.bookIt' | t }}</button>
+                    }
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="muted">{{ 'treasury.reconciliation.allBankMatched' | t }}</p>
+            }
+          </section>
+          <section class="card" aria-labelledby="book-title">
+            <h3 id="book-title">{{ 'treasury.reconciliation.bookLines' | t: { count: bookOpen().length } }}</h3>
+            @if (bookOpen().length) {
+              <ul class="lines">
+                @for (l of bookOpen(); track l.id) {
+                  <li [class.picked]="pickedBook().has(l.id)">
+                    @if (canMatch()) {
+                      <mk-checkbox [value]="pickedBook().has(l.id)" (valueChange)="toggle('book', l.id, $event)" [ariaLabel]="('treasury.reconciliation.choose' | t) + ' ' + (l.sourceNumber ?? '')" />
+                    }
+                    <span class="date">{{ l.date | mkDate }}</span>
+                    <span class="grow">
+                      @if (bookRoute(l); as route) {
+                        <a [routerLink]="route"><bdi dir="ltr">{{ l.sourceNumber ?? '' | mkDigits }}</bdi></a>
+                      } @else {
+                        <bdi dir="ltr">{{ l.sourceNumber ?? '' | mkDigits }}</bdi>
+                      }
+                      <span class="muted" dir="auto">{{ l.description }}</span>
+                    </span>
+                    <bdi dir="ltr" class="mk-num" [class.in]="l.amount > 0" [class.out]="l.amount < 0">{{ l.amount | mkMoney: r.currencyCode }}</bdi>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="muted">{{ 'treasury.reconciliation.allBookMatched' | t }}</p>
+            }
+          </section>
+        </div>
+
+        @if (canMatch() && choice().count) {
+          <div class="match-bar" role="status">
+            <span>{{ 'treasury.reconciliation.chosenBank' | t }} <bdi dir="ltr" class="mk-num">{{ choice().statement | mkMoney: r.currencyCode }}</bdi></span>
+            <span>{{ 'treasury.reconciliation.chosenBook' | t }} <bdi dir="ltr" class="mk-num">{{ choice().book | mkMoney: r.currencyCode }}</bdi></span>
+            @if (!choice().balanced && choice().difference !== 0) {
+              <span class="bad">{{ 'treasury.reconciliation.differenceOf' | t: { amount: (choice().difference | mkMoney: r.currencyCode) } }}</span>
+            }
+            <span class="spacer"></span>
+            <button type="button" mkButton="text" (click)="clearPicks()">{{ 'treasury.reconciliation.clearChoice' | t }}</button>
+            <button type="button" mkButton="filled" [disabled]="!choice().balanced || busy()" (click)="match()"><mk-icon name="link" />{{ 'treasury.reconciliation.match' | t }}</button>
+          </div>
+        }
+
+        <section class="card" aria-labelledby="matched-title">
+          <h3 id="matched-title">{{ 'treasury.reconciliation.matchedTitle' | t: { count: matches().length } }}</h3>
+          @if (matches().length) {
+            <ul class="matches">
+              @for (m of matches(); track m.id) {
+                <li>
+                  <span class="kind">
+                    <mk-badge [tone]="m.kind === 'CreatedEntry' ? 'info' : m.kind === 'Suggested' ? 'success' : 'neutral'">{{ 'treasury.reconciliation.kinds.' + m.kind | t }}</mk-badge>
+                  </span>
+                  <span class="grow">
+                    @for (id of m.statementLineIds; track id) {
+                      @if (statementLine(id); as l) { <span class="piece">{{ l.date | mkDate }} · <span dir="auto">{{ l.description ?? l.reference ?? '' }}</span></span> }
+                    }
+                    <mk-icon name="arrow-left-right" [size]="14" />
+                    @for (id of m.ledgerLineIds; track id) {
+                      @if (bookLine(id); as l) { <span class="piece"><bdi dir="ltr">{{ l.sourceNumber ?? '' | mkDigits }}</bdi></span> }
+                    }
+                  </span>
+                  <bdi dir="ltr" class="mk-num">{{ m.amount | mkMoney: r.currencyCode }}</bdi>
+                  @if (canMatch()) {
+                    <button type="button" mkButton="text" size="sm" [disabled]="busy()" (click)="unmatch(m)">{{ 'treasury.reconciliation.unmatch' | t }}</button>
+                  }
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="muted">{{ 'treasury.reconciliation.noMatches' | t }}</p>
+          }
+        </section>
+
+        <mk-dialog [(visible)]="booking" [header]="'treasury.reconciliation.bookTitle' | t" width="32rem">
+          <form id="entry-form" class="dialog-form" [formGroup]="entryForm" (ngSubmit)="book()" novalidate>
+            @if (bookingLine(); as l) {
+              <p class="muted">
+                {{ l.date | mkDate }} · <span dir="auto">{{ l.description ?? '' }}</span> ·
+                <bdi dir="ltr" class="mk-num">{{ l.amount | mkMoney: r.currencyCode }}</bdi>
+              </p>
+            }
+            <mk-field for="e-kind" [label]="'treasury.reconciliation.entryKind' | t">
+              <mk-radio-group inputId="e-kind" formControlName="kind" [options]="entryKinds()" orientation="vertical" />
+            </mk-field>
+            @if (entryKind() === 'Account') {
+              <mk-field for="e-account" [label]="'treasury.custody.account' | t" [control]="entryForm.controls.accountId" required>
+                <mk-account-picker inputId="e-account" formControlName="accountId" [companyId]="companyId()" noControl />
+              </mk-field>
+            } @else {
+              <p class="muted">{{ 'treasury.reconciliation.entryHelp.' + entryKind() | t }}</p>
+            }
+            <mk-field for="e-cc" [label]="'lines.costCenter' | t" [control]="entryForm.controls.costCenterId">
+              <mk-dimension-picker inputId="e-cc" formControlName="costCenterId" [companyId]="companyId()" clearable />
+            </mk-field>
+            <mk-field for="e-desc" [label]="'treasury.documents.description' | t" [control]="entryForm.controls.description">
+              <input mkInput id="e-desc" formControlName="description" dir="auto" />
+            </mk-field>
+            @if (entryError(); as message) {
+              <p class="error" role="alert">{{ message }}</p>
+            }
+          </form>
+          <ng-container mkDialogFooter>
+            <button type="button" mkButton="text" (click)="booking.set(false)">{{ 'common.cancel' | t }}</button>
+            <button type="submit" form="entry-form" mkButton="filled" [loading]="busy()">{{ 'treasury.reconciliation.bookIt' | t }}</button>
+          </ng-container>
+        </mk-dialog>
+      }
+    </ng-template>
+  </mk-state-switcher>
+</mk-page>

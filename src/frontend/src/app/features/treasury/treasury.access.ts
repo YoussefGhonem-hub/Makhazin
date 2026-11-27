@@ -29,5 +29,14 @@ export const TREASURY_SENSITIVE = {
   allAccounts: 'sensitive.allTreasuryAccounts',
 } as const;
 
-/** Who may open the module's home: any of these. */
-export const TREASURY_HOME: readonly string[] = ['tr.accounts.view', 'tr.receipts.view', 'tr.payments.view', 'tr.cheques.view'];
+/** Who may open the module's home (the cash position): the accounts are what it shows. */
+export const TREASURY_HOME: readonly string[] = ['tr.accounts.view'];
+
+/** The document types of the module and the permission resource of each. */
+export const TREASURY_DOCUMENTS = {
+  receipts: { type: 'tr.receipt', resource: TREASURY.receipts, list: 'tr.receipts', url: '/treasury/receipts', direction: 'receipt' },
+  payments: { type: 'tr.payment', resource: TREASURY.payments, list: 'tr.payments', url: '/treasury/payments', direction: 'payment' },
+  expenses: { type: 'tr.expense', resource: TREASURY.expenses, list: 'tr.expenses', url: '/treasury/expenses', direction: 'payment' },
+  transfers: { type: 'tr.transfer', resource: TREASURY.transfers, list: 'tr.transfers', url: '/treasury/transfers', direction: 'payment' },
+  custodySettlements: { type: 'tr.custodySettlement', resource: TREASURY.custody, list: 'tr.custodySettlements', url: '/treasury/custody-settlements', direction: 'payment' },
+} as const;

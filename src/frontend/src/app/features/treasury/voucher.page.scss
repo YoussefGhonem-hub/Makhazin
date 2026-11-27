@@ -1,0 +1,145 @@
+:host {
+  display: block;
+}
+
+.skeleton {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+}
+
+.header-form,
+.lines,
+.below {
+  display: grid;
+  gap: 12px;
+}
+
+.below {
+  gap: 16px;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--mk-field-radius);
+  background: var(--mk-danger);
+  color: var(--mk-on-danger);
+  font: var(--mk-body-m);
+
+  span {
+    flex: 1;
+  }
+
+  &.info {
+    background: var(--mk-info);
+    color: var(--mk-on-info);
+  }
+
+  &.warn {
+    background: var(--mk-tertiary-container);
+    color: var(--mk-on-tertiary-container);
+  }
+}
+
+.note,
+.smart {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font: var(--mk-label-l);
+}
+
+.note {
+  background: var(--mk-tertiary-container);
+  color: var(--mk-on-tertiary-container);
+}
+
+.smart {
+  min-block-size: 32px;
+  border: 1px solid var(--mk-outline-variant);
+  color: var(--mk-on-surface);
+  text-decoration: none;
+}
+
+a.smart:hover {
+  background: var(--mk-hover-layer);
+}
+
+.text {
+  font: var(--mk-body);
+}
+
+.none {
+  color: var(--mk-on-surface-variant);
+}
+
+.settle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-inline-size: 100%;
+  min-block-size: 36px;
+  padding: 4px 10px;
+  border: 1px dashed var(--mk-outline);
+  border-radius: var(--mk-field-radius);
+  background: transparent;
+  color: var(--mk-primary);
+  font: var(--mk-label-l);
+  cursor: pointer;
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &:hover {
+    background: var(--mk-hover-layer);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mk-primary);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  &.bad {
+    border-color: var(--mk-error);
+    color: var(--mk-error);
+  }
+}
+
+.cheques {
+  margin-block-start: 8px;
+}
+
+.cheque-sum {
+  margin: 0;
+  font: var(--mk-body-m);
+  color: var(--mk-on-surface-variant);
+
+  &.bad {
+    color: var(--mk-error);
+  }
+}
+
+.aside {
+  display: grid;
+  gap: 24px;
+  align-content: start;
+}
+
+.aside-hint {
+  margin: 0;
+  color: var(--mk-on-surface-variant);
+  font: var(--mk-body-m);
+}

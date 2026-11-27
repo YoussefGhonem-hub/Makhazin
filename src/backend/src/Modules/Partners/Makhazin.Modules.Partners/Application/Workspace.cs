@@ -116,6 +116,8 @@ public sealed class OpenItemRow
     public decimal RemainingBase { get; set; }
     public bool IsOpen { get; set; }
     public bool IsReversal { get; set; }
+    public bool OnHold { get; set; }
+    public Guid SourceId { get; set; }
     public Guid AccountId { get; set; }
 }
 
@@ -152,6 +154,8 @@ internal sealed class OpenItemsList : ListSource<OpenItemRow>
         new("remainingBase", "المتبقي بالعملة الأساسية", "Remaining (base)", ListFieldType.Money),
         new("isOpen", "مفتوح", "Open", ListFieldType.Boolean, Groupable: true),
         new("isReversal", "إلغاء", "Cancellation", ListFieldType.Boolean, Hidden: true),
+        new("onHold", "موقوف عن السداد", "On hold", ListFieldType.Boolean, Groupable: true),
+        new("sourceId", "المستند", "Document", ListFieldType.Id, Hidden: true),
         new("accountId", "الحساب", "Account", ListFieldType.Id, Groupable: true, Hidden: true),
     ];
 
@@ -166,7 +170,8 @@ internal sealed class OpenItemsList : ListSource<OpenItemRow>
                    Id = e.Id, EntryNumber = e.EntryNumber, CompanyId = e.CompanyId, BranchId = e.BranchId, PartnerId = e.PartnerId, PartnerCode = p.Code, PartnerName = p.NameAr,
                    Role = e.Role, Kind = e.Kind, SourceType = e.SourceType, SourceNumber = e.SourceNumber, Date = e.Date, DueDate = e.DueDate, CurrencyCode = e.CurrencyCode,
                    ExchangeRate = e.ExchangeRate, Amount = e.Amount, AmountBase = e.AmountBase, Remaining = e.Remaining, RemainingBase = e.RemainingBase, IsOpen = e.IsOpen,
-                   IsReversal = e.ReversalOfEntryId != null, AccountId = e.AccountId,
+                   IsReversal = e.ReversalOfEntryId != null, SourceId = e.SourceId, AccountId = e.AccountId,
+                   OnHold = e.IsOpen && db.PaymentHolds.Any(h => h.ReleasedAt == null && h.SourceType == e.SourceType && h.SourceId == e.SourceId),
                };
     }
 }

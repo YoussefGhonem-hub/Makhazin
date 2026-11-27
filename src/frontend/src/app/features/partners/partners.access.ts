@@ -25,3 +25,14 @@ export const PARTNERS_SENSITIVE = {
 
 /** Who may open the module's home: any of these. */
 export const PARTNERS_HOME: readonly string[] = ['bp.partners.view', 'bp.reports.view'];
+
+/**
+ * The partner page links to the sales and purchasing sides of the same partner (built by those modules): each is
+ * shown with its module on and one of the permissions its page needs.
+ */
+export const PARTNER_LINKS = {
+  sales: { module: 'sales', anyOf: ['sa.setup.view', 'sa.orders.view'], url: (id: string) => `/sales/customers/${id}` },
+  purchasing: { module: 'purchasing', anyOf: ['pu.priceLists.view', 'pu.reports.view'], url: (id: string) => `/purchasing/vendors/${id}` },
+  receipt: { module: 'treasury', anyOf: ['tr.receipts.create'], url: '/treasury/receipts/new' },
+  payment: { module: 'treasury', anyOf: ['tr.payments.create'], url: '/treasury/payments/new' },
+} as const;

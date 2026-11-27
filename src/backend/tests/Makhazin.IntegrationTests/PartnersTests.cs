@@ -746,6 +746,83 @@ public sealed class PartnersTests(ApiHostFixture host)
     }
 
     [Fact]
+    public async Task A_user_holds_an_open_item_from_payment_with_a_reason_and_releases_it_apart_from_the_documents_own_hold()
+    {
+        var bp = await Bp.SetupAsync(Factory);
+        var owner = bp.Owner;
+        var vendor = await bp.PartnerAsync("مورد", "Vendor");
+        var bill = await bp.PostAsync(vendor, PartnerRole.Vendor, PartnerEntryKind.Invoice, 1000m, "2026-11-01", number: "BILL-1");
+        var payment = await bp.PostAsync(vendor, PartnerRole.Vendor, PartnerEntryKind.Payment, 400m, "2026-11-05", number: "PV-1");
+
+        // A hold needs a reason; it marks the item everywhere, with who placed it.
+        await owner.PostJson($"/api/partners/ledger-entries/{bill.Id}/hold", new { reason = " " }).ExpectError(400, "VALIDATION_FAILED");
+        var held = await owner.PostJson($"/api/partners/ledger-entries/{bill.Id}/hold", new { reason = "خلاف على السعر" }).OkJson();
+        var hold = Assert.Single(held.EnumerateArray());
+        Assert.True(hold.GetProperty("isManual").GetBoolean());
+        Assert.Equal("خلاف على السعر", hold.GetProperty("reason").GetString());
+        Assert.False(string.IsNullOrEmpty(hold.GetProperty("placedByName").GetString()));
+        Assert.Single((await owner.PostJson($"/api/partners/ledger-entries/{bill.Id}/hold", new { reason = "مرة تانية" }).OkJson()).EnumerateArray());
+        Assert.True((await bp.OpenItemsAsync(vendor, "Vendor")).Single(i => i.GetProperty("id").GetGuid() == bill.Id).GetProperty("onHold").GetBoolean());
+        var rows = (await owner.PostJson("/api/lists/bp.openItems/query", new { filters = new[] { new { field = "onHold", op = "eq", value = true } } }).OkJson())
+            .GetProperty("items").EnumerateArray().ToList();
+        Assert.Equal(bill.Id, Assert.Single(rows).GetProperty("id").GetGuid());
+        var detail = await owner.GetAsync($"/api/partners/ledger-entries/{bill.Id}").OkJson();
+        Assert.True(detail.GetProperty("item").GetProperty("onHold").GetBoolean());
+        Assert.Single(detail.GetProperty("holds").EnumerateArray());
+
+        // Held: neither matched nor suggested.
+        var match = new { date = "2026-11-06", allocations = new object[] { new { entryId = bill.Id, amount = 400m }, new { entryId = payment.Id, amount = 400m } } };
+        await owner.PostJson(Settlements, match).ExpectError(409, "BP_ITEM_ON_HOLD");
+        Assert.Equal(0m, (await owner.PostJson($"{Settlements}/suggest", new { companyId = bp.CompanyId, partnerId = vendor, role = "Vendor", currencyCode = "EGP" }).OkJson())
+            .GetProperty("amount").GetDecimal());
+
+        // The document's own hold (three-way match) is another one: neither release touches the other.
+        await using (var scope = await bp.Gl.ScopeAsync())
+        {
+            var contract = scope.ServiceProvider.GetRequiredService<IPaymentHolds>();
+            await contract.PlaceAsync(bill.SourceType, bill.SourceId, "three-way match");
+            Assert.Equal(2, (await contract.ForSourceAsync(bill.SourceType, bill.SourceId)).Count(h => h.IsActive));
+        }
+
+        await owner.PostJson($"/api/partners/ledger-entries/{bill.Id}/release-hold", new { reason = "اتفقنا" }).OkJson();
+        await owner.PostJson(Settlements, match).ExpectError(409, "BP_ITEM_ON_HOLD");
+        await owner.PostJson($"/api/partners/ledger-entries/{bill.Id}/release-hold", new { reason = "اتفقنا" }).ExpectError(409, "BP_HOLD_OF_DOCUMENT");
+        await using (var scope = await bp.Gl.ScopeAsync())
+        {
+            await scope.ServiceProvider.GetRequiredService<IPaymentHolds>().ReleaseAsync(bill.SourceType, bill.SourceId, "matched");
+        }
+
+        await owner.PostJson($"/api/partners/ledger-entries/{bill.Id}/release-hold", new { reason = "اتفقنا" }).ExpectError(409, "BP_NOT_ON_HOLD");
+        var settlement = (await owner.PostJson(Settlements, match).OkJson()).GetProperty("id").GetGuid();
+        var history = (await owner.GetAsync($"/api/partners/ledger-entries/{bill.Id}").OkJson());
+        Assert.Equal(2, history.GetProperty("holds").GetArrayLength());
+        Assert.All(history.GetProperty("holds").EnumerateArray(), h => Assert.False(string.IsNullOrEmpty(h.GetProperty("releaseReason").GetString())));
+        Assert.Equal(payment.Id, Assert.Single(history.GetProperty("relatedItems").EnumerateArray()).GetProperty("id").GetGuid());
+
+        // The settlement's detail names the documents of both sides.
+        var shown = await owner.GetAsync($"{Settlements}/{settlement}/detail").OkJson();
+        Assert.Equal(new[] { "BILL-1", "PV-1" }, shown.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("sourceNumber").GetString()!).Order());
+
+        // A closed item is not held.
+        var closed = await bp.PostAsync(vendor, PartnerRole.Vendor, PartnerEntryKind.Invoice, 50m, "2026-11-07");
+        var paid = await bp.PostAsync(vendor, PartnerRole.Vendor, PartnerEntryKind.Payment, 50m, "2026-11-07");
+        await owner.PostJson(Settlements, new { date = "2026-11-07", allocations = new object[] { new { entryId = closed.Id, amount = 50m }, new { entryId = paid.Id, amount = 50m } } })
+            .OkJson();
+        await owner.PostJson($"/api/partners/ledger-entries/{closed.Id}/hold", new { reason = "x" }).ExpectError(409, "BP_ENTRY_CLOSED");
+
+        // Placing needs matching, releasing needs undoing it; another tenant sees nothing.
+        var role = (await owner.PostJson("/api/roles", new { nameAr = "مطالع", nameEn = "Viewer", requiresTwoFactor = false, permissions = new[] { "bp.ledger.view", "bp.settlements.create" } })
+            .OkJson()).GetProperty("id").GetGuid();
+        using var clerk = await InviteAsync(bp.Tenant, role, new { allBranches = true, ownCustomersOnly = false });
+        await clerk.PostJson($"/api/partners/ledger-entries/{bill.Id}/hold", new { reason = "مراجعة" }).OkJson();
+        await clerk.PostJson($"/api/partners/ledger-entries/{bill.Id}/release-hold", new { reason = "x" }).ExpectError(403, "PERMISSION_DENIED");
+        var other = await Bp.SetupAsync(Factory);
+        await other.Owner.PostJson($"/api/partners/ledger-entries/{bill.Id}/hold", new { reason = "x" }).ExpectError(404, "BP_ENTRY_NOT_FOUND");
+        await other.Owner.PostJson($"/api/partners/ledger-entries/{bill.Id}/release-hold", new { reason = "x" }).ExpectError(404, "BP_ENTRY_NOT_FOUND");
+        await other.Owner.GetAsync($"{Settlements}/{settlement}/detail").ExpectError(404, "BP_SETTLEMENT_NOT_FOUND");
+    }
+
+    [Fact]
     public async Task Every_partner_table_and_endpoint_is_isolated_per_tenant()
     {
         var a = await Bp.SetupAsync(Factory);

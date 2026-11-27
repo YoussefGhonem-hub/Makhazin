@@ -66,6 +66,20 @@ public sealed class LedgerQueries(PartnersDbContext db)
             .Where(o => o.Remaining != 0 || o.RemainingBase != 0)
             .ToList();
     }
+
+    /// <summary>The items with <see cref="PartnerItemInfo.OnHold"/> set on those whose document has an active payment hold.</summary>
+    public async Task<IReadOnlyList<PartnerItemInfo>> MarkHeldAsync(IReadOnlyList<PartnerItemInfo> items, CancellationToken ct)
+    {
+        if (items.Count == 0)
+        {
+            return items;
+        }
+
+        var sourceIds = items.Select(i => i.SourceId).Distinct().ToList();
+        var held = (await db.PaymentHolds.AsNoTracking().Where(h => h.ReleasedAt == null && sourceIds.Contains(h.SourceId)).Select(h => new { h.SourceType, h.SourceId })
+            .ToListAsync(ct)).Select(h => (h.SourceType, h.SourceId)).ToHashSet();
+        return held.Count == 0 ? items : items.Select(i => held.Contains((i.SourceType, i.SourceId)) ? i with { OnHold = true } : i).ToList();
+    }
 }
 
 /// <summary>Rule R2 for the subledger: items change only through settlements, settlements only when unapplied, lines never (triggers enforce it in SQL too).</summary>
@@ -927,19 +941,6 @@ internal sealed class PartnerLedgerService(
     private Task<bool> IsHeldAsync(PartnerLedgerEntry entry, CancellationToken ct) =>
         db.PaymentHolds.AnyAsync(h => h.ReleasedAt == null && h.SourceType == entry.SourceType && h.SourceId == entry.SourceId, ct);
 
-    private async Task<IReadOnlyList<PartnerItemInfo>> MarkHeldAsync(IReadOnlyList<PartnerItemInfo> items, CancellationToken ct)
-    {
-        if (items.Count == 0)
-        {
-            return items;
-        }
-
-        var sourceIds = items.Select(i => i.SourceId).Distinct().ToList();
-        var held = (await db.PaymentHolds.AsNoTracking().Where(h => h.ReleasedAt == null && sourceIds.Contains(h.SourceId)).Select(h => new { h.SourceType, h.SourceId })
-            .ToListAsync(ct)).Select(h => (h.SourceType, h.SourceId)).ToHashSet();
-        return held.Count == 0 ? items : items.Select(i => held.Contains((i.SourceType, i.SourceId)) ? i with { OnHold = true } : i).ToList();
-    }
-
     // --------------------------------------------------------------------------------------------
     // Reads
     // --------------------------------------------------------------------------------------------
@@ -955,7 +956,7 @@ internal sealed class PartnerLedgerService(
     }
 
     public async Task<IReadOnlyList<PartnerItemInfo>> OpenItemsAsync(Guid companyId, Guid partnerId, PartnerRole role, DateOnly? asOf = null, CancellationToken ct = default) =>
-        await MarkHeldAsync((await queries.OpenAtAsync(companyId, db.LedgerEntries.Where(e => e.CompanyId == companyId && e.PartnerId == partnerId && e.Role == role), asOf, ct))
+        await queries.MarkHeldAsync((await queries.OpenAtAsync(companyId, db.LedgerEntries.Where(e => e.CompanyId == companyId && e.PartnerId == partnerId && e.Role == role), asOf, ct))
             .OrderBy(o => o.Entry.DueDate).ThenBy(o => o.Entry.Date).ThenBy(o => o.Entry.EntryNumber)
             .Select(o => o.Entry.ToInfo() with { Remaining = o.Remaining, RemainingBase = o.RemainingBase, IsOpen = o.Remaining != 0 })
             .ToList(), ct);
@@ -963,7 +964,7 @@ internal sealed class PartnerLedgerService(
     public async Task<IReadOnlyList<PartnerItemInfo>> ItemsForSourceAsync(string sourceType, Guid sourceId, CancellationToken ct = default)
     {
         var own = db.LedgerEntries.Where(e => e.SourceType == sourceType && e.SourceId == sourceId).Select(e => e.Id);
-        return await MarkHeldAsync((await db.LedgerEntries.AsNoTracking()
+        return await queries.MarkHeldAsync((await db.LedgerEntries.AsNoTracking()
                 .Where(e => (e.SourceType == sourceType && e.SourceId == sourceId) || (e.ReversalOfEntryId != null && own.Contains(e.ReversalOfEntryId.Value)))
                 .OrderBy(e => e.EntryNumber).ToListAsync(ct))
             .Select(e => e.ToInfo()).ToList(), ct);

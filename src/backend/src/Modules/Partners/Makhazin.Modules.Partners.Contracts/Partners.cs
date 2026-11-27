@@ -179,6 +179,12 @@ public static class PartnersErrorCodes
     /// <summary>The item's document is on payment hold (P11 three-way match): release the hold first.</summary>
     public const string ItemOnHold = "BP_ITEM_ON_HOLD";
 
+    /// <summary>The item has no hold a user placed on it, so there is nothing to release.</summary>
+    public const string NotOnHold = "BP_NOT_ON_HOLD";
+
+    /// <summary>The hold belongs to the document (P11 three-way match): it is released on the document, with its own permission.</summary>
+    public const string HoldOfDocument = "BP_HOLD_OF_DOCUMENT";
+
     // Reports
     public const string AllBranchesRequired = "BP_ALL_BRANCHES_REQUIRED";
 }

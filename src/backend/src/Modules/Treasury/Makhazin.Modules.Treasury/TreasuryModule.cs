@@ -112,6 +112,8 @@ public sealed class TreasuryModule : IModule
         services.AddPrintModel<ReceiptPrint>();
         services.AddPrintModel<PaymentPrint>();
         services.AddPrintModel<ExpensePrint>();
+        services.AddPrintModel<TransferPrint>();
+        services.AddPrintModel<CustodySettlementPrint>();
         services.AddPrintable(new PrintableDefinition(ChequePrintable, m, "شيك", "Cheque", Permissions.Key(Cheques, PermissionAction.Print)));
         services.AddRecyclable<ReceiptRecyclable>();
         services.AddRecyclable<PaymentRecyclable>();

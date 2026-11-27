@@ -1,0 +1,120 @@
+<mk-page [title]="'partners.matching.title' | t" [subtitle]="partner() | mkName" width="wide">
+  @if (partner(); as p) {
+    <a mkActions mkButton="outlined" routerLink="/partners/settlements" [queryParams]="{ partner: p.id }"><mk-icon name="history" />{{ 'partners.page.matches' | t }}</a>
+  }
+  <mk-state-switcher [state]="state()" [errorMessage]="loadError()" (retry)="partner() ? reload() : load()">
+    <ng-template mkState="loading">
+      <div class="skeleton" aria-hidden="true">
+        <mk-skeleton height="64px" radius="14px" />
+        <div class="panels">
+          <mk-skeleton height="280px" radius="18px" />
+          <mk-skeleton height="280px" radius="18px" />
+        </div>
+      </div>
+    </ng-template>
+    <ng-template mkState="content">
+      @if (partner(); as p) {
+        <div class="bar mk-panel">
+          @if (p.isCustomer && p.isVendor) {
+            <mk-radio-group appearance="segmented" [options]="roleOptions()" [value]="ledger()" (valueChange)="setRole($any($event))" [ariaLabel]="'partners.page.ledger' | t" />
+          }
+          @if (currencies().length > 1) {
+            <mk-field for="match-currency" [label]="'partners.ledger.currency' | t">
+              <mk-select inputId="match-currency" [options]="currencyOptions()" [value]="currency()" (valueChange)="setCurrency($any($event))" />
+            </mk-field>
+          }
+          <span class="spacer"></span>
+          <button type="button" mkButton="text" [disabled]="!anyPick()" (click)="clear()">{{ 'partners.matching.clear' | t }}</button>
+          <button type="button" mkButton="tonal" [disabled]="!sides().debits.length || !sides().credits.length" (click)="oldestFirst()"><mk-icon name="sparkles" />{{ 'partners.matching.oldestFirst' | t }}</button>
+        </div>
+        <p class="help">{{ 'partners.matching.help' | t }}</p>
+
+        @if (!sides().debits.length && !sides().credits.length) {
+          <mk-empty-state [title]="'partners.matching.empty' | t" [message]="'partners.matching.emptyHint' | t" />
+        } @else {
+          <div class="panels">
+            @for (panel of panels(); track panel.key) {
+              <section class="panel" [attr.aria-labelledby]="'panel-' + panel.key">
+                <header>
+                  <h2 [id]="'panel-' + panel.key">{{ panel.titleKey | t }}</h2>
+                  <bdi dir="ltr" class="mk-num sum">{{ (panel.key === 'debit' ? totals().debit : totals().credit) | mkMoney: currency() }}</bdi>
+                </header>
+                @if (panel.items.length) {
+                  <ul>
+                    @for (item of panel.items; track item.id) {
+                      <li [class.chosen]="picked(item)" [class.held]="item.onHold">
+                        <mk-checkbox
+                          [value]="picked(item)"
+                          [disabled]="!!item.onHold || !canMatch()"
+                          [ariaLabel]="'partners.matching.choose' | t: { number: item.sourceNumber ?? '' }"
+                          (valueChange)="toggle(item, panel.key, $event)"
+                        />
+                        <div class="what">
+                          <button type="button" class="doc" (click)="openEntry(item)">
+                            <bdi dir="ltr">{{ item.sourceNumber ?? '—' | mkDigits }}</bdi>
+                          </button>
+                          <span class="muted">{{ 'partners.kinds.' + item.kind | t }} · {{ item.date | mkDate }}</span>
+                          <span class="badges">
+                            @if (item.onHold) {
+                              <mk-badge tone="danger">{{ 'partners.holds.onHold' | t }}</mk-badge>
+                            }
+                            @if (overdue(item); as days) {
+                              <mk-badge tone="warning">{{ 'partners.ledger.overdueDays' | t: { count: days } }}</mk-badge>
+                            }
+                          </span>
+                        </div>
+                        <div class="amounts">
+                          <span class="muted">{{ 'partners.ledger.remaining' | t }} <bdi dir="ltr" class="mk-num">{{ open(item) | mkMoney: currency() }}</bdi></span>
+                          <mk-number-input
+                            [value]="picks()[item.id] || null"
+                            (valueChange)="setPick(item, $event)"
+                            [min]="0"
+                            [max]="open(item)"
+                            [fractionDigits]="decimals()"
+                            [minFractionDigits]="decimals()"
+                            [disabled]="!!item.onHold || !canMatch()"
+                            [ariaLabel]="'partners.matching.amountOf' | t: { number: item.sourceNumber ?? '' }"
+                          />
+                        </div>
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <p class="muted none">{{ 'partners.matching.noItems' | t }}</p>
+                }
+              </section>
+            }
+          </div>
+
+          @if (canMatch()) {
+            <form class="save mk-panel" [formGroup]="form" (ngSubmit)="save()" novalidate>
+              <mk-field for="match-date" [label]="'partners.matching.date' | t" [control]="form.controls.date" required>
+                <mk-date-picker inputId="match-date" formControlName="date" [clearable]="false" [min]="earliest()" />
+              </mk-field>
+              <mk-field class="notes" for="match-notes" [label]="'partners.settlements.notes' | t" [control]="form.controls.notes">
+                <input mkInput id="match-notes" formControlName="notes" dir="auto" autocomplete="off" />
+              </mk-field>
+              <div class="verdict" role="status">
+                @if (!anyPick()) {
+                  <span class="muted">{{ 'partners.matching.choosePrompt' | t }}</span>
+                } @else if (totals().balanced) {
+                  <span class="ok"><mk-icon name="check-circle" [size]="18" />{{ 'partners.matching.balanced' | t }} <bdi dir="ltr" class="mk-num">{{ totals().debit | mkMoney: currency() }}</bdi></span>
+                } @else {
+                  <span class="off"><mk-icon name="exclamation-triangle" [size]="18" />{{ 'partners.matching.difference' | t }} <bdi dir="ltr" class="mk-num">{{ totals().difference | mkMoney: currency() }}</bdi></span>
+                }
+                @if (saveError(); as message) {
+                  <p class="error" role="alert">{{ message }}</p>
+                }
+              </div>
+              <button type="submit" mkButton="filled" [loading]="saving()" [disabled]="!totals().balanced">{{ 'partners.matching.save' | t }}</button>
+            </form>
+          } @else {
+            <p class="help">{{ 'partners.matching.readOnly' | t }}</p>
+          }
+        }
+      }
+    </ng-template>
+  </mk-state-switcher>
+</mk-page>
+
+<mk-entry-drawer [(visible)]="drawerOpen" [entryId]="drawerEntry()" (changed)="reload()" />

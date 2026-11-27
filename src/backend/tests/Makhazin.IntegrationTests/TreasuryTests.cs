@@ -309,6 +309,7 @@ public sealed class TreasuryTests(ApiHostFixture host)
         }).OkJson();
         Assert.Equal(1_500m, draft.GetProperty("amount").GetDecimal());
         Assert.Equal("عميل السداد الجزئي", draft.GetProperty("partyName").GetString());
+        Assert.Equal(new[] { "INV-A", "INV-B" }, draft.GetProperty("lines")[0].GetProperty("allocationDetails").EnumerateArray().Select(d => d.GetProperty("number").GetString()!).Order());
         var id = draft.GetProperty("id").GetGuid();
 
         // Allocating more than is open, or an advance with allocations, is refused on the draft.
@@ -369,6 +370,7 @@ public sealed class TreasuryTests(ApiHostFixture host)
         Assert.Equal(0m, book.GetProperty("openingBalance").GetDecimal());
         Assert.Equal(new[] { 1_500m, 1_650m }, book.GetProperty("lines").EnumerateArray().Select(l => l.GetProperty("balance").GetDecimal()));
         Assert.Equal(1_650m, book.GetProperty("closingBalance").GetDecimal());
+        Assert.Equal(id, book.GetProperty("lines")[0].GetProperty("sourceId").GetGuid());
         var later = await owner.GetAsync($"/api/treasury/reports/book?accountId={tr.CashBox}&from=2026-11-11&to=2026-11-30").OkJson();
         Assert.Equal(1_500m, later.GetProperty("openingBalance").GetDecimal());
         await (await owner.GetAsync($"/api/treasury/reports/book/export?accountId={tr.CashBox}&from=2026-11-01&to=2026-11-30&format=pdf")).EnsureOk();
@@ -489,6 +491,9 @@ public sealed class TreasuryTests(ApiHostFixture host)
         var transit = await tr.PostTransferAsync(new { documentDate = "2026-11-03", fromAccountId = tr.CashBox, toAccountId = tr.Bank, amount = 2_000m, useInTransit = true });
         await tr.AssertBalancesAsync("2026-11-03", (MainCash, 13_000m), (MainBank, 5_000m), (CashInTransit, 2_000m));
         await owner.PostJson($"/api/treasury/transfers/{transit}/receive", new { date = "2026-11-02" }).ExpectError(400, "VALIDATION_FAILED");
+        var slip = await owner.GetAsync($"/api/print/tr.transfer/{transit}");
+        await slip.EnsureOk();
+        Assert.Equal("application/pdf", slip.Content.Headers.ContentType?.MediaType);
         var received = await owner.PostJson($"/api/treasury/transfers/{transit}/receive", new { date = "2026-11-04" }).OkJson();
         Assert.Equal("2026-11-04", received.GetProperty("receivedOn").GetString());
         Assert.Equal(2, received.GetProperty("ledgerEntries").GetArrayLength());
@@ -559,7 +564,7 @@ public sealed class TreasuryTests(ApiHostFixture host)
 
         var settlement = await owner.PostJson("/api/treasury/custody-settlements", new
         {
-            documentDate = "2026-11-08", custodianId = custodian, treasuryAccountId = tr.CashBox, closeCustody = true,
+            documentDate = "2026-11-08", custodianId = custodian, treasuryAccountId = tr.CashBox, closeCustody = true, reference = "REF-9", notes = "ملاحظة",
             lines = new object[]
             {
                 new { amount = 900m, expenseCategoryId = categories["TRANSPORT"], supplierName = "شركة النقل", invoiceNumber = "T-55" },
@@ -568,7 +573,12 @@ public sealed class TreasuryTests(ApiHostFixture host)
         }).OkJson();
         Assert.Equal(800m, settlement.GetProperty("returnedAmount").GetDecimal());
         Assert.Equal(2_000m, settlement.GetProperty("custodyAmount").GetDecimal());
+        Assert.Equal("REF-9", settlement.GetProperty("reference").GetString());
+        Assert.Equal("ملاحظة", settlement.GetProperty("notes").GetString());
         await owner.PostJson($"/api/documents/tr.custodySettlement/{settlement.GetProperty("id").GetGuid()}/post").OkJson();
+        var sheet = await owner.GetAsync($"/api/print/tr.custodySettlement/{settlement.GetProperty("id").GetGuid()}");
+        await sheet.EnsureOk();
+        Assert.Equal("application/pdf", sheet.Content.Headers.ContentType?.MediaType);
         await tr.AssertBalancesAsync("2026-11-30", (EmployeeCustody, 0m), (MainCash, 5_550m), ("530103", 900m), ("520209", 300m));
 
         // Spent more than the custody: the employee is paid the difference and the custody closes.

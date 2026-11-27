@@ -151,7 +151,7 @@ internal sealed class BankStatementImport : IImportDefinition
 // ------------------------------------------------------------------------------------------------
 
 public sealed record ReconciliationLineDto(Guid Id, ReconciliationSide Side, DateOnly Date, decimal Amount, string? Description, string? Reference,
-    string? SourceType, string? SourceNumber, Guid? MatchId, bool HasEntry);
+    string? SourceType, string? SourceNumber, Guid? MatchId, bool HasEntry, Guid? SourceId = null);
 
 public sealed record ReconciliationMatchDto(Guid Id, BankMatchKind Kind, string? Rule, decimal Amount, IReadOnlyList<Guid> StatementLineIds, IReadOnlyList<Guid> LedgerLineIds);
 
@@ -574,7 +574,7 @@ public sealed class ReconciliationService(
     {
         var byLine = w.Matches.SelectMany(m => m.Lines.Where(l => l.LedgerLineId != null).Select(l => (l.LedgerLineId!.Value, m.Id))).ToDictionary(x => x.Item1, x => x.Item2);
         return w.Book.Select(b => new ReconciliationLineDto(b.Line.LineId, ReconciliationSide.Book, b.Line.Date, b.Amount, b.Line.Description, b.Line.Reference,
-            b.Line.SourceType, b.Line.SourceNumber, byLine.TryGetValue(b.Line.LineId, out var m) ? m : null, false)).ToList();
+            b.Line.SourceType, b.Line.SourceNumber, byLine.TryGetValue(b.Line.LineId, out var m) ? m : null, false, b.Line.SourceId)).ToList();
     }
 
     private static ReconciliationDto ToDto(BankReconciliation r, TreasuryAccount account, decimal statementBalance, decimal bookBalance,

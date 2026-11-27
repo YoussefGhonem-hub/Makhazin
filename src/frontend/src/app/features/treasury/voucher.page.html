@@ -1,0 +1,287 @@
+<mk-state-switcher [state]="state.state()" [errorMessage]="state.loadError()" (retry)="state.load()">
+  <ng-template mkState="loading">
+    <div class="skeleton" aria-hidden="true">
+      <mk-skeleton width="220px" height="28px" />
+      <mk-skeleton height="180px" radius="18px" />
+      <mk-skeleton height="200px" radius="18px" />
+    </div>
+  </ng-template>
+  <ng-template mkState="content">
+    <mk-document-page [number]="state.number()" [status]="state.status()" [approval]="state.typeInfo()?.supportsApproval ?? true">
+      <ng-container mkDocActions>
+        @if (state.doc(); as d) {
+          <mk-document-actions
+            [typeKey]="config().type"
+            [documentId]="d.id"
+            [status]="d.status"
+            [number]="state.number()"
+            [resource]="config().resource"
+            [module]="MODULE"
+            [supportsApproval]="state.typeInfo()?.supportsApproval ?? true"
+            [supportsPosting]="state.typeInfo()?.supportsPosting ?? true"
+            [supportsCancellation]="state.typeInfo()?.supportsCancellation ?? true"
+            [canDecide]="state.canDecide()"
+            [beforeAction]="saveFirst"
+            (changed)="afterLifecycle()"
+            (deleted)="leave()"
+            (activity)="chatter()?.reload()"
+          />
+        }
+      </ng-container>
+
+      <ng-container mkSmartButtons>
+        @if (state.doc()?.reversalOfId) {
+          <span class="note"><mk-icon name="undo" [size]="16" />{{ 'treasury.documents.isReversal' | t }}</span>
+        }
+        @if (state.doc()?.sourceNumber; as source) {
+          @if (sources.route(state.doc()!.sourceType, state.doc()!.sourceId); as route) {
+            <a class="smart" [routerLink]="route"><mk-icon name="link" [size]="16" />{{ 'treasury.documents.for' | t }} <bdi dir="ltr">{{ source | mkDigits }}</bdi></a>
+          } @else {
+            <span class="smart"><mk-icon name="link" [size]="16" />{{ 'treasury.documents.for' | t }} <bdi dir="ltr">{{ source | mkDigits }}</bdi></span>
+          }
+        }
+        <mk-document-links [groups]="state.links()" />
+      </ng-container>
+
+      <form mkDocHeader class="header-form" [formGroup]="form" (ngSubmit)="save()" mkEnterNext novalidate>
+        @if (state.conflict()) {
+          <div class="banner" role="alert">
+            <mk-icon name="exclamation-triangle" [size]="18" />
+            <span>{{ 'errors.CONCURRENCY_CONFLICT' | t }}</span>
+            <button type="button" mkButton="text" size="sm" (click)="state.load()">{{ 'common.reload' | t }}</button>
+          </div>
+        }
+        @if (state.doc()?.cancellationReason; as reason) {
+          <div class="banner info"><mk-icon name="info-circle" [size]="18" /><span>{{ 'treasury.documents.cancelledBecause' | t: { reason } }}</span></div>
+        }
+        @if (prefill(); as p) {
+          @if (p.status !== 'allocated') {
+            <div class="banner warn" role="status">
+              <mk-icon [name]="p.status === 'held' ? 'pause-circle' : 'info-circle'" [size]="18" />
+              <span>{{ (p.status === 'missing' ? 'treasury.voucher.prefill.missing' : p.amount ? 'treasury.voucher.prefill.heldPart' : 'treasury.voucher.prefill.held') | t: { number: p.number ?? '' } }}</span>
+            </div>
+          }
+        }
+        @if (overLimit(); as limit) {
+          <div class="banner warn" role="status">
+            <mk-icon name="exclamation-triangle" [size]="18" />
+            <span>{{ 'treasury.voucher.overLimit' | t: { limit: (limit | mkMoney: currency()) } }}</span>
+          </div>
+        }
+        <mk-form-section [title]="'treasury.voucher.header.' + voucherPath() | t">
+          <mk-field for="v-date" [label]="'treasury.documents.date' | t" [control]="form.controls.documentDate" required>
+            <mk-date-picker inputId="v-date" formControlName="documentDate" [readonly]="!state.editable()" [clearable]="false" />
+          </mk-field>
+          <mk-field for="v-account" [label]="(receipt() ? 'treasury.voucher.into' : 'treasury.voucher.from') | t" [hint]="limitHint()" [control]="form.controls.treasuryAccountId" required>
+            <mk-treasury-account-picker
+              inputId="v-account"
+              formControlName="treasuryAccountId"
+              [purpose]="receipt() ? 'receive' : 'pay'"
+              [readonly]="!state.editable()"
+              (picked)="pickAccount($event)"
+            />
+          </mk-field>
+          <mk-field for="v-method" [label]="'treasury.voucher.method' | t" [control]="form.controls.method">
+            @if (state.editable()) {
+              <mk-radio-group inputId="v-method" formControlName="method" appearance="segmented" [options]="methods()" (valueChange)="setMethod($any($event))" />
+            } @else {
+              <span class="text">{{ 'treasury.methods.' + method() | t }}</span>
+            }
+          </mk-field>
+          <mk-field for="v-currency" [label]="'treasury.voucher.currency' | t" [control]="form.controls.currencyCode">
+            <mk-currency-picker inputId="v-currency" formControlName="currencyCode" [readonly]="!state.editable()" (picked)="setCurrency()" />
+          </mk-field>
+          @if (foreign()) {
+            <mk-field for="v-rate" [label]="'treasury.voucher.rate' | t" [control]="form.controls.exchangeRate">
+              <mk-exchange-rate
+                inputId="v-rate"
+                formControlName="exchangeRate"
+                [currency]="currency()"
+                [date]="form.controls.documentDate.value"
+                [companyId]="company()?.id ?? null"
+                [baseCurrency]="base()"
+                [readonly]="!state.editable()"
+                [keep]="!state.isNew()"
+              />
+            </mk-field>
+          }
+          @if (asksAccountAmount()) {
+            <mk-field for="v-account-amount" [label]="'treasury.voucher.accountAmount' | t: { currency: accountCurrency() }" [hint]="'treasury.voucher.accountAmountHint' | t" [control]="form.controls.accountAmount" required>
+              <mk-number-input inputId="v-account-amount" formControlName="accountAmount" [min]="0" [fractionDigits]="3" [readonly]="!state.editable()" />
+            </mk-field>
+          }
+          @if (branchOptions().length > 1) {
+            <mk-field for="v-branch" [label]="'treasury.documents.branch' | t" [control]="form.controls.branchId">
+              <mk-select inputId="v-branch" formControlName="branchId" [options]="branchOptions()" />
+            </mk-field>
+          }
+          <mk-field for="v-party" [label]="(receipt() ? 'treasury.voucher.receivedFrom' : 'treasury.voucher.paidTo') | t" [hint]="'treasury.voucher.partyHint' | t" [control]="form.controls.partyName">
+            <input mkInput id="v-party" formControlName="partyName" [readonly]="!state.editable()" dir="auto" autocomplete="off" />
+          </mk-field>
+          <mk-field for="v-reference" [label]="'treasury.documents.reference' | t" [hint]="'treasury.voucher.referenceHint' | t" [control]="form.controls.reference">
+            <input mkInput id="v-reference" formControlName="reference" [readonly]="!state.editable()" dir="auto" autocomplete="off" />
+          </mk-field>
+          <mk-field class="wide" for="v-description" [label]="'treasury.documents.description' | t" [control]="form.controls.description">
+            <input mkInput id="v-description" formControlName="description" [readonly]="!state.editable()" dir="auto" />
+          </mk-field>
+          <mk-field class="wide" for="v-notes" [label]="'treasury.documents.notes' | t" [control]="form.controls.notes">
+            <textarea mkInput autosize id="v-notes" formControlName="notes" rows="2" [readonly]="!state.editable()" dir="auto"></textarea>
+          </mk-field>
+        </mk-form-section>
+      </form>
+
+      <div mkDocLines class="lines">
+        <mk-line-editor
+          [lines]="lines"
+          [columns]="columns()"
+          [newLine]="newLine"
+          [copyLine]="copyLine"
+          [isBlank]="blankLine"
+          [context]="context()"
+          [readonly]="!state.editable()"
+          [serverErrors]="state.serverErrors()"
+          [records]="state.doc()?.lines ?? null"
+          titleKey="treasury.voucher.lines"
+          (cellChange)="onCell($event)"
+        >
+          <ng-template mkLineCell="counterpartId" let-line let-index="index" let-readonly="readonly">
+            @switch (kindOf(line)) {
+              @case ('Account') {
+                <mk-account-picker [formControl]="ctl(line, 'counterpartId')" [companyId]="company()?.id ?? null" noControl [readonly]="readonly" [ariaLabel]="('treasury.counterparts.Account' | t) + ' ' + (index + 1)" />
+              }
+              @case ('Expense') {
+                <mk-expense-category-picker [formControl]="ctl(line, 'counterpartId')" [companyId]="company()?.id ?? null" [readonly]="readonly" [ariaLabel]="('treasury.counterparts.Expense' | t) + ' ' + (index + 1)" />
+              }
+              @case ('Custody') {
+                <mk-custodian-picker [formControl]="ctl(line, 'counterpartId')" [companyId]="company()?.id ?? null" [readonly]="readonly" [ariaLabel]="('treasury.counterparts.Custody' | t) + ' ' + (index + 1)" />
+              }
+              @default {
+                <mk-partner-picker [formControl]="ctl(line, 'counterpartId')" [role]="roleOf(line)" [readonly]="readonly" [ariaLabel]="('treasury.counterparts.' + kindOf(line) | t) + ' ' + (index + 1)" />
+              }
+            }
+          </ng-template>
+          <ng-template mkLineCell="taxCodeId" let-line let-index="index" let-readonly="readonly">
+            @if (readonly && !ctl(line, 'taxCodeId').value) {
+              <span class="none">—</span>
+            } @else {
+              <mk-tax-code-picker [formControl]="ctl(line, 'taxCodeId')" [kinds]="VAT_KINDS" [country]="company()?.country ?? null" [date]="form.controls.documentDate.value" [readonly]="readonly" [ariaLabel]="('lines.tax' | t) + ' ' + (index + 1)" />
+            }
+          </ng-template>
+          <ng-template mkLineCell="includesTax" let-line let-index="index" let-readonly="readonly">
+            @if (!readonly) {
+              <mk-checkbox [formControl]="ctl(line, 'includesTax')" [ariaLabel]="('treasury.voucher.includesTax' | t) + ' ' + (index + 1)" />
+            } @else if (ctl(line, 'taxCodeId').value) {
+              <span class="text">{{ (ctl(line, 'includesTax').value ? 'common.yes' : 'common.no') | t }}</span>
+            }
+          </ng-template>
+          <ng-template mkLineCell="taxAmount" let-line let-index="index" let-readonly="readonly">
+            @if (ctl(line, 'taxCodeId').value) {
+              @if (readonly) {
+                <bdi dir="ltr" class="mk-num">{{ figures(asLine(line), index).tax | mkAmount: currency() }}</bdi>
+              } @else {
+                <mk-number-input
+                  [value]="taxShown(line, index)"
+                  (valueChange)="ctl(line, 'taxAmount').setValue($event); ctl(line, 'taxAmount').markAsDirty()"
+                  [min]="0"
+                  [fractionDigits]="decimals()"
+                  [minFractionDigits]="decimals()"
+                  [ariaLabel]="('treasury.voucher.taxAmount' | t) + ' ' + (index + 1)"
+                />
+              }
+            }
+          </ng-template>
+          <ng-template mkLineCell="settlement" let-line let-index="index" let-readonly="readonly">
+            @if (kindOf(line) === 'Customer' || kindOf(line) === 'Vendor') {
+              @if (readonly || voucherPath() === 'expenses') {
+                <span class="text">{{ settlementText(line) }}</span>
+              } @else {
+                <button
+                  type="button"
+                  class="settle"
+                  [class.bad]="overAllocated(line)"
+                  [disabled]="!ctl(line, 'counterpartId').value"
+                  [attr.aria-label]="('treasury.voucher.settles' | t) + ' ' + (index + 1) + ': ' + settlementText(line)"
+                  (click)="allocate(line)"
+                >
+                  <mk-icon name="handshake" [size]="16" />
+                  <span>{{ settlementText(line) }}</span>
+                </button>
+              }
+            }
+          </ng-template>
+        </mk-line-editor>
+
+        @if (byCheque()) {
+          <mk-line-editor
+            class="cheques"
+            [lines]="cheques"
+            [columns]="chequeColumns()"
+            [newLine]="newCheque"
+            [context]="context()"
+            [readonly]="!state.editable()"
+            [serverErrors]="state.serverErrors()"
+            arrayPath="cheques"
+            titleKey="treasury.voucher.cheques"
+          >
+            <ng-template mkLineCell="dueDate" let-line let-index="index" let-readonly="readonly">
+              <mk-date-picker [formControl]="ctl(line, 'dueDate')" [readonly]="readonly" [clearable]="false" [ariaLabel]="('treasury.cheques.dueDate' | t) + ' ' + (index + 1)" />
+            </ng-template>
+            <ng-template mkLineCell="status" let-line let-index="index">
+              @if (chequeRow(index)?.status; as status) {
+                @if (chequeLink(index); as link) {
+                  <a [routerLink]="link"><mk-status-chip [tone]="CHEQUE_TONES[status] ?? 'outline'">{{ 'treasury.cheques.status.' + status | t }}</mk-status-chip></a>
+                } @else {
+                  <mk-status-chip [tone]="CHEQUE_TONES[status] ?? 'outline'">{{ 'treasury.cheques.status.' + status | t }}</mk-status-chip>
+                }
+              }
+            </ng-template>
+          </mk-line-editor>
+          @if (state.editable()) {
+            <p class="cheque-sum" [class.bad]="chequeDifference() !== 0" role="status">
+              {{ 'treasury.voucher.chequeTotal' | t }} <bdi dir="ltr" class="mk-num">{{ chequeTotal() | mkMoney: currency() }}</bdi>
+              @if (chequeDifference() !== 0) {
+                · {{ 'treasury.voucher.chequeDifference' | t }} <bdi dir="ltr" class="mk-num">{{ chequeDifference() | mkMoney: currency() }}</bdi>
+              }
+            </p>
+          }
+        }
+      </div>
+
+      <mk-document-totals mkDocTotals [currency]="currency()" [baseCurrency]="base()" [exchangeRate]="foreign() ? form.controls.exchangeRate.value : null" [subtotal]="sums().net" [taxes]="taxTotals()" [total]="sums().total" />
+
+      <div mkDocBelow class="below">
+        @if (state.doc(); as d) {
+          @if (d.ledgerEntries.length) {
+            <mk-journal-entries [entries]="d.ledgerEntries" [items]="d.partnerItems" [currency]="d.currencyCode" />
+          }
+        }
+        @if (state.approvals().length) {
+          <mk-approval-history [requests]="state.approvals()" [currency]="base()" />
+        }
+        <mk-custom-fields #customFields [entityType]="config().type" [entityId]="state.doc()?.id ?? null" [readonly]="!state.editable()" />
+      </div>
+
+      <div mkChatter class="aside">
+        @if (state.doc(); as d) {
+          <mk-attachments [entityType]="config().type" [entityId]="d.id" [readonly]="d.status === 'Cancelled'" (changed)="chatter()?.reload()" />
+          <mk-chatter #timeline [entityType]="config().type" [entityId]="d.id" />
+        } @else {
+          <p class="aside-hint">{{ 'treasury.documents.saveFirst' | t }}</p>
+        }
+      </div>
+    </mk-document-page>
+
+    <mk-save-bar
+      [visible]="state.editable() && (state.isNew() || dirty.count() > 0 || state.saveStatus() !== 'idle')"
+      [dirty]="dirty.count()"
+      [status]="state.saveStatus()"
+      [error]="state.saveError()"
+      [failures]="state.failures()"
+      [label]="state.isNew() ? ('treasury.documents.newLabel' | t) : null"
+      [saveLabel]="state.isNew() ? ('common.create' | t) : null"
+      (save)="save()"
+      (discard)="discard()"
+    />
+    <mk-allocation-dialog [(visible)]="allocating" [request]="allocation()" (chosen)="allocated($event)" />
+  </ng-template>
+</mk-state-switcher>

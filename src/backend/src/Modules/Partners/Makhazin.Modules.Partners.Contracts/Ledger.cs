@@ -408,12 +408,16 @@ public sealed record PaymentHoldInfo(
     string? ReleaseReason)
 {
     public bool IsActive => ReleasedAt is null;
+
+    /// <summary>Placed by a user on the open item, not by the document's module: the two are placed and released apart.</summary>
+    public bool IsManual { get; init; }
 }
 
 /// <summary>
 /// Payment holds (P11 three-way match, SPEC §6 "الفاتورة تتوقف عن الدفع لحد ما تتراجع"). A hold names a source document; every item of it is
 /// held: <see cref="IPartnerLedger.SettleAsync"/> refuses it with <c>BP_ITEM_ON_HOLD</c>, oldest-first application and suggestions skip it, and
-/// open items say <see cref="PartnerItemInfo.OnHold"/>. Cancelling the document (its reversal) is not blocked.
+/// open items say <see cref="PartnerItemInfo.OnHold"/>. Cancelling the document (its reversal) is not blocked. These are the document's own
+/// holds: the ones users place on the open item itself are apart, and stay until they are released there.
 /// </summary>
 public interface IPaymentHolds
 {
@@ -423,6 +427,6 @@ public interface IPaymentHolds
     /// <summary>Releases the source's active hold with a reason; null when it had none.</summary>
     Task<PaymentHoldInfo?> ReleaseAsync(string sourceType, Guid sourceId, string reason, CancellationToken ct = default);
 
-    /// <summary>The source's holds, the active one first.</summary>
+    /// <summary>The source's holds (its own and the users'), the active ones first.</summary>
     Task<IReadOnlyList<PaymentHoldInfo>> ForSourceAsync(string sourceType, Guid sourceId, CancellationToken ct = default);
 }
