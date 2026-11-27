@@ -16,6 +16,8 @@ import {
 import { routes } from './app.routes';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { I18n } from './core/i18n/i18n.service';
+import { IdleSignOut } from './features/access/idle-sign-out';
+import { deviceKeyInterceptor } from './features/access/trusted-browser';
 import { provideServiceWorker } from '@angular/service-worker';
 
 let lastPath = '';
@@ -44,8 +46,11 @@ export const appConfig: ApplicationConfig = {
       withComponentInputBinding(),
       withViewTransitions({ skipInitialTransition: true, onViewTransitionCreated }),
     ),
-    provideHttpClient(withFetch(), withInterceptors([authInterceptor])),
+    // The trusted-device key (ADR 0012 §12) goes with sign-in, refresh and tenant switch on a registered device.
+    provideHttpClient(withFetch(), withInterceptors([authInterceptor, deviceKeyInterceptor])),
     provideAppInitializer(() => inject(I18n).init()),
+    // Idle sign-out (ADR 0012 §12): watches the tenant period from /api/me once signed in.
+    provideAppInitializer(() => void inject(IdleSignOut)),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),
       registrationStrategy: 'registerWhenStable:30000',

@@ -1,9 +1,14 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '../../core/session/guards';
+import { unsavedChangesGuard } from '../../shared/forms/unsaved-changes';
 
 const back = (url: string, labelKey: string) => ({ url, labelKey });
 
-/** Settings (P1–P4): organisation, users, roles, the subscription, and the document and workspace settings. */
+/**
+ * Settings (P1–P4): organisation, users, roles, the subscription, and the document and workspace settings; with the
+ * access and approvals additions of ADR 0012 (features/access): effective access, duty conflicts, the access review,
+ * approval settings, delegations, security (idle sign-out) and trusted devices.
+ */
 export const SETTINGS_ROUTES: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'companies' },
   {
@@ -55,6 +60,12 @@ export const SETTINGS_ROUTES: Routes = [
     loadComponent: () => import('./users/member.page').then((m) => m.MemberPage),
   },
   {
+    path: 'users/:id/access',
+    canMatch: [permissionGuard],
+    data: { permission: 'identity.users.view', module: 'identity', titleKey: 'access.nav.effectiveAccess', back: back('/settings/users', 'nav.users'), menu: 'users' },
+    loadComponent: () => import('../access/effective-access.page').then((m) => m.EffectiveAccessPage),
+  },
+  {
     path: 'roles',
     canMatch: [permissionGuard],
     data: { permission: 'identity.roles.view', module: 'identity', titleKey: 'nav.roles' },
@@ -64,13 +75,40 @@ export const SETTINGS_ROUTES: Routes = [
     path: 'roles/new',
     canMatch: [permissionGuard],
     data: { permission: 'identity.roles.create', module: 'identity', titleKey: 'roles.new', back: back('/settings/roles', 'nav.roles'), menu: 'roles' },
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./roles/role-editor.page').then((m) => m.RoleEditorPage),
   },
   {
     path: 'roles/:id',
     canMatch: [permissionGuard],
     data: { permission: 'identity.roles.view', module: 'identity', titleKey: 'roles.edit', back: back('/settings/roles', 'nav.roles'), menu: 'roles' },
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./roles/role-editor.page').then((m) => m.RoleEditorPage),
+  },
+  {
+    path: 'duty-conflicts',
+    canMatch: [permissionGuard],
+    data: { permission: 'identity.roles.view', module: 'identity', titleKey: 'access.nav.dutyConflicts' },
+    loadComponent: () => import('../access/duty-conflicts.page').then((m) => m.DutyConflictsPage),
+  },
+  {
+    path: 'access-review',
+    canMatch: [permissionGuard],
+    data: { permission: 'identity.accessReview.view', module: 'identity', titleKey: 'access.nav.accessReview' },
+    loadComponent: () => import('../access/access-review.page').then((m) => m.AccessReviewPage),
+  },
+  {
+    path: 'security',
+    canMatch: [permissionGuard],
+    data: { permission: 'identity.security.view', module: 'identity', titleKey: 'access.nav.security' },
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () => import('../access/security.page').then((m) => m.SecurityPage),
+  },
+  {
+    path: 'devices',
+    canMatch: [permissionGuard],
+    data: { permission: 'identity.devices.view', module: 'identity', titleKey: 'access.nav.devices' },
+    loadComponent: () => import('../access/devices.page').then((m) => m.DevicesPage),
   },
   {
     path: 'subscription',
@@ -94,13 +132,29 @@ export const SETTINGS_ROUTES: Routes = [
     path: 'approval-rules/new',
     canMatch: [permissionGuard],
     data: { permission: 'core.approvalRules.create', module: 'core', titleKey: 'rules.new', back: back('/settings/approval-rules', 'nav.approvalRules'), menu: 'approvalRules' },
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./approval-rules/approval-rule-editor.page').then((m) => m.ApprovalRuleEditorPage),
   },
   {
     path: 'approval-rules/:id',
     canMatch: [permissionGuard],
     data: { permission: 'core.approvalRules.view', module: 'core', titleKey: 'rules.edit', back: back('/settings/approval-rules', 'nav.approvalRules'), menu: 'approvalRules' },
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./approval-rules/approval-rule-editor.page').then((m) => m.ApprovalRuleEditorPage),
+  },
+  {
+    path: 'approval-settings',
+    canMatch: [permissionGuard],
+    data: { permission: 'core.approvalRules.view', module: 'core', titleKey: 'access.nav.approvalSettings' },
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () => import('../access/approval-settings.page').then((m) => m.ApprovalSettingsPage),
+  },
+  {
+    // Anyone delegates their own approvals; seeing everyone's needs core.approvalRules.view (the API decides).
+    path: 'delegations',
+    canMatch: [permissionGuard],
+    data: { module: 'core', titleKey: 'access.nav.delegations' },
+    loadComponent: () => import('../access/delegations.page').then((m) => m.DelegationsPage),
   },
   {
     path: 'print-templates',

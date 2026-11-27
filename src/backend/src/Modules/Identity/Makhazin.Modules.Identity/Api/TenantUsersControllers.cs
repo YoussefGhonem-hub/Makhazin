@@ -342,6 +342,14 @@ public sealed class RolesController(RoleService roles) : ControllerBase
     [HasPermission(IdentityModule.Roles, PermissionAction.Edit)]
     public Task<RoleDto> SetLimits(Guid id, SetRoleLimitsRequest request, CancellationToken ct) => roles.SetLimitsAsync(id, request.Limits, ct);
 
+    /// <summary>
+    /// Today's default grants of a predefined role (the SPEC §4.1 matrix and the modules' extras, for the modules that are on), with the
+    /// defaults it misses and what it holds beyond them.
+    /// </summary>
+    [HttpGet("roles/{id:guid}/defaults")]
+    [HasPermission(IdentityModule.Roles, PermissionAction.View)]
+    public Task<RoleDefaultsDto> Defaults(Guid id, CancellationToken ct) => roles.DefaultsAsync(id, ct);
+
     /// <summary>Gives a predefined role exactly its default grants again (the SPEC §4.1 matrix).</summary>
     [HttpPost("roles/{id:guid}/reset-defaults")]
     [HasPermission(IdentityModule.Roles, PermissionAction.Edit)]

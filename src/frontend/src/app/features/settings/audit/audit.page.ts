@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuditApi, AuditQuery } from '../../../core/api/api-documents';
 import { SettingsLookups } from '../../../core/api/api-settings';
 import type { AuditEntryDto } from '../../../core/api/api-types';
@@ -17,6 +18,30 @@ import { MkSelect } from '../../../shared/ui/select';
 import { FieldChange, fieldLabel, parseChanges } from './audit-changes';
 
 const ACTIONS = ['Created', 'Updated', 'Deleted', 'SoftDeleted', 'Restored'] as const;
+/**
+ * The readable summary entries of access and approvals changes (ADR 0012 §10), besides the row-level
+ * ones; their names come from the owning catalog (`access.audit.actions.<action>`).
+ */
+const SUMMARY_ACTIONS = [
+  'RoleCreated',
+  'RoleChanged',
+  'RoleCopied',
+  'RoleReset',
+  'RoleDeleted',
+  'RoleLimitsChanged',
+  'UserRolesChanged',
+  'UserScopeChanged',
+  'DeviceRestrictionChanged',
+  'ConflictRuleCreated',
+  'ConflictRuleChanged',
+  'ConflictRuleDeleted',
+  'SecuritySettingsChanged',
+  'DeviceRegistered',
+  'DeviceRevoked',
+  'ApprovalSettingsChanged',
+  'ApprovalsDelegated',
+  'DelegationRevoked',
+] as const;
 const ACTION_TONES: Record<string, BadgeTone> = { Created: 'success', Updated: 'info', Deleted: 'danger', SoftDeleted: 'warning', Restored: 'neutral' };
 /** Record types the audit log commonly holds (the list also learns from what it shows). */
 const KNOWN_TYPES = [
@@ -31,6 +56,13 @@ const KNOWN_TYPES = [
   'TerminologyOverride',
   'SampleRequest',
   'SampleFulfilment',
+  'TenantUser',
+  'UserScope',
+  'RoleConflictRule',
+  'AccessSettings',
+  'TrustedDevice',
+  'ApprovalSettings',
+  'ApprovalDelegation',
 ];
 
 /** The day after an ISO date (the API's `to` is exclusive). */
@@ -47,7 +79,8 @@ function startOf(iso: string): string {
 /**
  * Settings → Audit log (core.audit.view): every change to the tenant's records — who, when, what,
  * from which address — filtered by period, person, record type and action, newest first. A row
- * opens the changes field by field (before → after).
+ * opens the changes field by field (before → after). Other screens link here with query parameters
+ * (`?userId=`, `?entityType=`, `?entityId=`, `?action=`): a person's access changes, a role's history.
  */
 @Component({
   selector: 'mk-audit-page',
@@ -66,8 +99,15 @@ function startOf(iso: string): string {
           <mk-select inputId="audit-type" [options]="typeOptions()" [value]="entityType()" (valueChange)="setType($any($event))" filter clearable [placeholder]="'audit.anyType' | t" />
         </mk-field>
         <mk-field for="audit-action" [label]="'audit.action' | t">
-          <mk-select inputId="audit-action" [options]="actionOptions()" [value]="action()" (valueChange)="setAction($any($event))" clearable [placeholder]="'audit.anyAction' | t" />
+          <mk-select inputId="audit-action" [options]="actionOptions()" [value]="action()" (valueChange)="setAction($any($event))" filter clearable [placeholder]="'audit.anyAction' | t" />
         </mk-field>
+        @if (entityId()) {
+          <div class="record" data-testid="audit-record">
+            <span class="record-label">{{ 'access.audit.record' | t }}</span>
+            <code dir="ltr" class="id">{{ short(entityId()!) }}</code>
+            <button type="button" class="mk-btn mk-btn--text mk-btn--sm" (click)="setEntity(null)">{{ 'access.audit.clearRecord' | t }}</button>
+          </div>
+        }
       </div>
       <mk-data-grid
         gridId="audit"
@@ -148,6 +188,8 @@ function startOf(iso: string): string {
   `,
   styles: `
     .filters { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); padding: 12px; margin-block-end: 12px; }
+    .record { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font: var(--mk-body-m); }
+    .record-label { font: var(--mk-label-l); color: var(--mk-on-surface-variant); }
     .id { font-family: ui-monospace, Consolas, monospace; font-size: 0.86em; color: var(--mk-on-surface-variant); overflow-wrap: anywhere; }
     .ltr { text-align: start; }
     .facts { margin-block-end: 16px; }
@@ -167,6 +209,8 @@ export class AuditPage implements OnInit {
   protected readonly lookups = inject(SettingsLookups);
   private readonly i18n = inject(I18n);
   private readonly errors = inject(ErrorMessages);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   protected readonly entries = signal<AuditEntryDto[]>([]);
   protected readonly total = signal(0);
@@ -178,6 +222,7 @@ export class AuditPage implements OnInit {
   protected readonly userId = signal<string | null>(null);
   protected readonly entityType = signal<string | null>(null);
   protected readonly action = signal<string | null>(null);
+  protected readonly entityId = signal<string | null>(null);
   protected readonly detailOpen = signal(false);
   protected readonly selected = signal<AuditEntryDto | null>(null);
   protected readonly changes = computed<FieldChange[]>(() => parseChanges(this.selected()?.changes));
@@ -185,7 +230,7 @@ export class AuditPage implements OnInit {
   private sequence = 0;
 
   protected readonly typeOptions = computed(() => [...new Set([...KNOWN_TYPES, ...this.seenTypes()])].sort().map((t) => ({ value: t, label: t })));
-  protected readonly actionOptions = computed(() => ACTIONS.map((a) => ({ value: a, label: this.actionLabel(a) })));
+  protected readonly actionOptions = computed(() => [...ACTIONS, ...SUMMARY_ACTIONS].map((a) => ({ value: a, label: this.actionLabel(a) })));
 
   protected readonly columns = computed<GridColumn<AuditEntryDto>[]>(() => [
     { field: 'occurredAt', headerKey: 'audit.when', type: 'datetime', width: '190px', mobile: 'meta', sortable: false },
@@ -198,6 +243,11 @@ export class AuditPage implements OnInit {
 
   async ngOnInit(): Promise<void> {
     void this.lookups.load();
+    const params = this.route.snapshot.queryParamMap;
+    this.userId.set(params.get('userId'));
+    this.entityType.set(params.get('entityType'));
+    this.entityId.set(params.get('entityId'));
+    this.action.set(params.get('action'));
     await this.load();
   }
 
@@ -209,6 +259,7 @@ export class AuditPage implements OnInit {
       pageSize: this.pageSize(),
       userId: this.userId(),
       entityType: this.entityType(),
+      entityId: this.entityId(),
       action: this.action(),
       from: period?.from ? startOf(period.from) : null,
       to: period?.to ? nextDay(period.to) : null,
@@ -257,6 +308,12 @@ export class AuditPage implements OnInit {
 
   protected setAction(action: string | null): void {
     this.action.set(action);
+    this.refilter();
+  }
+
+  protected setEntity(id: string | null): void {
+    this.entityId.set(id);
+    void this.router.navigate([], { queryParams: { entityId: id }, queryParamsHandling: 'merge', replaceUrl: true });
     this.refilter();
   }
 

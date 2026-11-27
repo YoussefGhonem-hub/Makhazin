@@ -69,6 +69,14 @@ public sealed record SensitivePermissionDto(string Key, string ModuleKey, string
 public sealed record PermissionCatalogDto(IReadOnlyList<PermissionResourceDto> Resources, IReadOnlyList<SensitivePermissionDto> Sensitive,
     IReadOnlyList<string>? LimitKinds = null);
 
+/// <summary>A predefined role against today's defaults (ADR 0012 §1, §4), for the role editor's matrix and its "reset to defaults" notice.</summary>
+/// <param name="IsPredefined">False for a custom role and for the roles that hold everything: they have no default list to compare with.</param>
+/// <param name="Permissions">Today's default grants of the role, for the modules that are on (the SPEC §4.1 matrix plus the modules' extras).</param>
+/// <param name="Missing">Defaults the role does not hold now: removed by the tenant, held back by a deny, or a default the tenant never received.</param>
+/// <param name="Extra">What the role allows beyond its defaults (added by the tenant).</param>
+public sealed record RoleDefaultsDto(Guid RoleId, string? Key, bool IsPredefined, IReadOnlyList<string> Permissions, IReadOnlyList<string> Missing,
+    IReadOnlyList<string> Extra);
+
 /// <summary>Roles (P2): custom roles, copies of predefined ones, allows and denies, limits, and the conflict warnings they raise.</summary>
 public sealed class RoleService(
     AccessDbContext access,
@@ -182,6 +190,26 @@ public sealed class RoleService(
         await access.SaveChangesAsync(ct);
         versions.Bump(tenant.Tenant.Id);
         return ToDto(role, await access.RoleAssignments.CountAsync(a => a.RoleId == id, ct), await WarningsAsync(role, ct));
+    }
+
+    /// <summary>
+    /// Today's default grants of a predefined role, with what it misses and what it holds beyond them, for the modules that are on.
+    /// A custom role, the Account Owner and the "everything" roles answer <c>IsPredefined = false</c> and empty lists.
+    /// </summary>
+    public async Task<RoleDefaultsDto> DefaultsAsync(Guid id, CancellationToken ct)
+    {
+        var role = await access.Roles.AsNoTracking().Include(r => r.Permissions).FirstOrDefaultAsync(r => r.Id == id, ct) ?? throw ApiException.NotFound();
+        if (!role.IsSystem || role.Key is null || role.GrantsAll || role.IsAccountOwner)
+        {
+            return new RoleDefaultsDto(role.Id, role.Key, false, [], [], []);
+        }
+
+        var enabled = await features.EnabledModulesAsync(ct);
+        bool Shown(string key) => catalog.ModuleOf(key) is { } module && enabled.Contains(module);
+        var wanted = defaults.For(role.Key).Where(Shown).ToHashSet(StringComparer.Ordinal);
+        var allows = role.Permissions.Where(p => !p.IsDenied).Select(p => p.PermissionKey).Where(Shown).ToHashSet(StringComparer.Ordinal);
+        return new RoleDefaultsDto(role.Id, role.Key, true, wanted.Order(StringComparer.Ordinal).ToList(),
+            wanted.Except(allows).Order(StringComparer.Ordinal).ToList(), allows.Except(wanted).Order(StringComparer.Ordinal).ToList());
     }
 
     /// <summary>Gives a predefined role exactly its current default grants again (the SPEC §4.1 matrix), dropping its denies.</summary>

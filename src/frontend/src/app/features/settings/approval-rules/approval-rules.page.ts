@@ -44,6 +44,14 @@ import { conditionText } from './rule-text';
           (valueChange)="filter($any($event))"
           [ariaLabel]="'rules.documentType' | t"
         />
+        <ng-template mkCell="name" let-row>
+          <span class="name">
+            <span dir="auto">{{ name(row) }}</span>
+            @if ($any(row).seedKey) {
+              <mk-badge tone="info" [attr.title]="'access.rules.seededHint' | t">{{ 'access.rules.seeded' | t }}</mk-badge>
+            }
+          </span>
+        </ng-template>
         <ng-template mkCell="isActive" let-row>
           @if ($any(row).isActive) {
             <mk-badge tone="success">{{ 'common.active' | t }}</mk-badge>
@@ -54,7 +62,7 @@ import { conditionText } from './rule-text';
       </mk-data-grid>
     </mk-page>
   `,
-  styles: `.type-filter { min-inline-size: 200px; }`,
+  styles: `.type-filter { min-inline-size: 200px; } .name { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 500; }`,
 })
 export class ApprovalRulesPage implements OnInit {
   private readonly api = inject(ApprovalRulesApi);
@@ -85,6 +93,10 @@ export class ApprovalRulesPage implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await Promise.all([this.lookups.load(), this.rules.load()]);
+  }
+
+  protected name(rule: ApprovalRuleDto): string {
+    return this.i18n.name(rule);
   }
 
   protected filter(type: string | null): void {

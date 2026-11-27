@@ -22,7 +22,7 @@
               <div class="badges">
                 <mk-badge [tone]="m.isActive ? 'success' : 'neutral'">{{ (m.isActive ? 'common.active' : 'users.disabled') | t }}</mk-badge>
                 @if (m.isOwner) {
-                  <mk-badge tone="info">{{ 'shell.roleOwner' | t }}</mk-badge>
+                  <mk-badge tone="info">{{ 'access.roles.accountOwner' | t }}</mk-badge>
                 }
                 <mk-badge>{{ 'users.kinds.' + m.kind | t }}</mk-badge>
                 <span class="mk-body-s mk-muted">{{ 'users.joined' | t }} <bdi>{{ m.joinedAt | mkDate }}</bdi></span>
@@ -35,29 +35,75 @@
             }
           </section>
 
-          <mk-form-section class="mk-enter-item" style="--mk-i: 1" [title]="'users.roles' | t" [description]="m.isOwner ? ('users.ownerRolesHint' | t) : ('users.rolesHint' | t)" [columns]="1">
+          <nav class="links mk-enter-item" style="--mk-i: 1" [attr.aria-label]="'access.member.effective' | t">
+            <a class="link-card" [routerLink]="['/settings/users', m.userId, 'access']">
+              <mk-icon name="shield-check" [size]="20" />
+              <span class="link-text">
+                <span class="link-title">{{ 'access.member.effective' | t }}</span>
+                <span class="mk-body-s mk-muted">{{ 'access.member.effectiveHint' | t }}</span>
+              </span>
+              <mk-icon name="chevron-right" [size]="18" class="chevron" />
+            </a>
+            @if (session.can('core.audit.view')) {
+              <a class="link-card" routerLink="/settings/audit" [queryParams]="{ entityId: m.userId }">
+                <mk-icon name="history" [size]="20" />
+                <span class="link-text">
+                  <span class="link-title">{{ 'access.member.auditLink' | t }}</span>
+                  <span class="mk-body-s mk-muted">{{ 'access.effective.changesLink' | t }}</span>
+                </span>
+                <mk-icon name="chevron-right" [size]="18" class="chevron" />
+              </a>
+            }
+          </nav>
+
+          <mk-form-section class="mk-enter-item" style="--mk-i: 2" [title]="'users.roles' | t" [description]="m.isOwner ? ('users.ownerRolesHint' | t) : ('access.member.rolesHint' | t)" [columns]="1">
             @if (roles().length) {
               <div class="role-list">
                 @for (role of roles(); track role.id) {
-                  <label class="mk-check-row role">
+                  <label class="mk-check-row role" [class.off]="!roleInForce(role)">
                     <mk-checkbox
                       [inputId]="'r-' + role.id"
                       [value]="selectedRoles().has(role.id)"
                       (valueChange)="toggleRole(role.id, $event)"
-                      [disabled]="!canEdit()"
+                      [disabled]="roleLocked(role)"
                     />
                     <span class="role-text">
                       <span dir="auto">{{ role | mkName }}</span>
-                      @if (role.grantsAll) {
+                      @if (role.isAccountOwner) {
+                        <span class="mk-body-s mk-muted">{{ 'access.member.ownerRoleHint' | t }}</span>
+                      } @else if (role.grantsAll) {
                         <span class="mk-body-s mk-muted">{{ 'roles.allPermissions' | t }}</span>
                       }
+                      @if (role.moduleKey && !roleInForce(role)) {
+                        <span class="mk-body-s mk-muted">{{ 'access.roles.inForceOff' | t }}</span>
+                      }
                     </span>
+                    @if (role.moduleKey) {
+                      <mk-badge tone="attention">{{ moduleName(role.moduleKey) }}</mk-badge>
+                    }
+                    @if (role.isExternal) {
+                      <mk-badge tone="warning">{{ 'access.roles.externalShort' | t }}</mk-badge>
+                    }
                     @if (role.requiresTwoFactor) {
                       <mk-badge tone="info"><mk-icon name="lock" [size]="12" />{{ 'roles.requiresTwoFactorShort' | t }}</mk-badge>
                     }
                   </label>
                 }
               </div>
+              @if (warnings().length) {
+                <div class="warnings" role="status" data-testid="member-warnings">
+                  <mk-icon name="shield-alert" [size]="20" />
+                  <div>
+                    <p class="warnings-title">{{ 'access.member.warningsTitle' | t }}</p>
+                    <p>{{ 'access.member.warningsText' | t }}</p>
+                    <ul>
+                      @for (w of warnings(); track w.ruleId) {
+                        <li dir="auto">{{ w | mkName }}</li>
+                      }
+                    </ul>
+                  </div>
+                </div>
+              }
               @if (canEdit()) {
                 <div class="actions">
                   <mk-submit-button type="button" [status]="rolesStatus()" [disabled]="!rolesDirty()" (pressed)="saveRoles()">{{ 'users.saveRoles' | t }}</mk-submit-button>
@@ -68,7 +114,7 @@
             }
           </mk-form-section>
 
-          <form class="mk-enter-item" style="--mk-i: 2" [formGroup]="scope" (ngSubmit)="saveScope()" novalidate>
+          <form class="mk-enter-item" style="--mk-i: 3" [formGroup]="scope" (ngSubmit)="saveScope()" novalidate>
             <mk-form-section [title]="'users.scope.title' | t" [description]="'users.scope.hint' | t" [columns]="1">
               <label class="mk-check-row">
                 <mk-switch inputId="all-branches" formControlName="allBranches" />
@@ -93,6 +139,31 @@
               }
             </mk-form-section>
           </form>
+
+          <mk-form-section class="mk-enter-item" style="--mk-i: 4" [title]="'access.member.device' | t" [description]="'access.member.deviceHint' | t" [columns]="1" data-testid="member-device">
+            @if (m.isOwner) {
+              <p class="mk-body-m mk-muted">{{ 'access.member.deviceOwner' | t }}</p>
+            } @else {
+              <mk-radio-group
+                appearance="segmented"
+                inputId="device-choice"
+                [value]="device()"
+                (valueChange)="device.set($any($event))"
+                [options]="deviceOptions()"
+                [ariaLabel]="'access.member.device' | t"
+                [disabled]="!canEdit()"
+              />
+              <p class="mk-body-s mk-muted device-now">
+                <mk-icon [name]="deviceNow() ? 'laptop' : 'globe'" [size]="16" />
+                {{ 'access.member.deviceNow' | t: { state: ((deviceNow() ? 'access.effective.deviceRequired' : 'access.effective.deviceFree') | t) } }}
+              </p>
+              @if (canEdit()) {
+                <div class="actions">
+                  <mk-submit-button type="button" [status]="deviceStatus()" [disabled]="!deviceDirty()" (pressed)="saveDevice()">{{ 'common.save' | t }}</mk-submit-button>
+                </div>
+              }
+            }
+          </mk-form-section>
         </div>
       }
     </ng-template>
