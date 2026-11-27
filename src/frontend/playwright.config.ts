@@ -13,7 +13,8 @@ import { defineConfig, devices } from '@playwright/test';
  * The win32 set is committed. In CI (Linux) a missing baseline is written instead of failing, and
  * the run uploads the new set as an artifact so it can be committed later.
  */
-const PORT = 4377;
+// PW_PORT lets parallel worktrees each run their own dev server (reuseExistingServer would otherwise share one).
+const PORT = Number(process.env['PW_PORT'] ?? 4377);
 const CI = !!process.env['CI'];
 
 // The same clock zone and language everywhere: the test runner, the dev server it starts and the
