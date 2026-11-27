@@ -18,7 +18,7 @@ namespace Makhazin.Modules.Partners.Infrastructure.Migrations.Partners
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("bp")
-                .HasAnnotation("ProductVersion", "10.0.11")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -800,6 +800,9 @@ namespace Makhazin.Modules.Partners.Infrastructure.Migrations.Partners
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("IsManual")
+                        .HasColumnType("bit");
+
                     b.Property<Guid>("PartnerId")
                         .HasColumnType("uniqueidentifier");
 
@@ -846,7 +849,9 @@ namespace Makhazin.Modules.Partners.Infrastructure.Migrations.Partners
 
                     b.HasIndex("PartnerId");
 
-                    b.HasIndex("SourceType", "SourceId")
+                    b.HasIndex("SourceType", "SourceId");
+
+                    b.HasIndex("SourceType", "SourceId", "IsManual")
                         .IsUnique()
                         .HasDatabaseName("IX_PaymentHolds_Active")
                         .HasFilter("[ReleasedAt] IS NULL");

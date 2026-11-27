@@ -1,0 +1,309 @@
+<mk-page [title]="account() ? i18n.name(account()) : null" width="wide">
+  <ng-container ngProjectAs="[mkActions]">
+  @if (account(); as a) {
+    @if (more().length) {
+      <mk-menu-button mkActions [items]="more()" [label]="'treasury.accounts.more' | t" />
+    }
+    <a *mkCan="'tr.accounts.edit'; module: MODULE" mkActions mkButton="outlined" [routerLink]="['/treasury/accounts', a.id, 'edit']"><mk-icon name="pencil" />{{ 'common.edit' | t }}</a>
+    @if (a.canPay && a.isActive) {
+      <a *mkCan="'tr.payments.create'; module: MODULE" mkActions mkButton="outlined" routerLink="/treasury/payments/new" [queryParams]="{ account: a.id }"><mk-icon name="arrow-up" />{{ 'treasury.account.pay' | t }}</a>
+    }
+    @if (a.canReceive && a.isActive) {
+      <a *mkCan="'tr.receipts.create'; module: MODULE" mkActions mkButton="filled" routerLink="/treasury/receipts/new" [queryParams]="{ account: a.id }"><mk-icon name="arrow-down" />{{ 'treasury.account.receive' | t }}</a>
+    }
+  }
+  </ng-container>
+
+  <mk-state-switcher [state]="state()" [errorMessage]="loadError()" (retry)="load()">
+    <ng-template mkState="loading">
+      <div class="skeleton" aria-hidden="true"><mk-skeleton height="140px" radius="18px" /><mk-skeleton height="260px" radius="18px" /></div>
+    </ng-template>
+    <ng-template mkState="content">
+      @if (account(); as a) {
+        <div class="top">
+          <section class="identity card" aria-labelledby="account-identity">
+            <h2 id="account-identity" class="kind">
+              <mk-icon [name]="a.kind === 'CashBox' ? 'wallet' : 'landmark'" [size]="20" />
+              {{ 'treasury.kinds.' + a.kind | t }}
+              <mk-badge [tone]="a.isActive ? 'success' : 'neutral'">{{ (a.isActive ? 'common.active' : 'common.inactive') | t }}</mk-badge>
+            </h2>
+            <dl class="facts">
+              <div><dt>{{ 'treasury.account.code' | t }}</dt><dd><bdi dir="ltr">{{ a.code | mkDigits }}</bdi></dd></div>
+              <div><dt>{{ 'treasury.voucher.currency' | t }}</dt><dd><bdi dir="ltr">{{ a.currencyCode }}</bdi></dd></div>
+              <div><dt>{{ 'treasury.documents.branch' | t }}</dt><dd>{{ branchName() }}</dd></div>
+              <div><dt>{{ 'treasury.account.glAccount' | t }}</dt><dd><bdi dir="ltr">{{ a.glAccountCode ?? '' | mkDigits }}</bdi></dd></div>
+              @if (a.bankName) {
+                <div><dt>{{ 'treasury.account.bankName' | t }}</dt><dd dir="auto">{{ a.bankName }}@if (a.bankBranch) { · {{ a.bankBranch }} }</dd></div>
+              }
+              @if (a.accountNumber) {
+                <div><dt>{{ 'treasury.account.accountNumber' | t }}</dt><dd><bdi dir="ltr">{{ a.accountNumber | mkDigits }}</bdi></dd></div>
+              }
+              @if (a.iban) {
+                <div><dt>IBAN</dt><dd><bdi dir="ltr" class="mono">{{ a.iban }}</bdi></dd></div>
+              }
+              <div>
+                <dt>{{ 'treasury.account.yourAccess' | t }}</dt>
+                <dd>
+                  @if (a.canReceive) { <mk-badge tone="info">{{ 'treasury.account.canReceive' | t }}</mk-badge> }
+                  @if (a.canPay) { <mk-badge tone="warning">{{ 'treasury.account.canPay' | t }}</mk-badge> }
+                  @if (!a.canReceive && !a.canPay) { {{ 'treasury.account.viewOnly' | t }} }
+                  @if (a.canPay && a.paymentLimit !== null) {
+                    <span class="muted">{{ 'treasury.account.upTo' | t: { limit: (a.paymentLimit | mkMoney: a.currencyCode) } }}</span>
+                  }
+                </dd>
+              </div>
+            </dl>
+          </section>
+          @if (canBalances() && a.balance !== null) {
+            <mk-ticket-card class="balance" pine>
+              <span class="label">{{ 'treasury.account.balance' | t }}</span>
+              <bdi dir="ltr" class="mk-num big">{{ a.balance | mkMoney: a.currencyCode }}</bdi>
+              @if (a.currencyCode !== base() && a.balanceBase !== null) {
+                <span class="small"><bdi dir="ltr" class="mk-num">{{ a.balanceBase | mkMoney: base() }}</bdi></span>
+              }
+              <div mkStub class="stub">
+                @if (a.allowNegativeBalance) {
+                  <span>{{ 'treasury.account.mayGoNegative' | t }}</span>
+                } @else {
+                  <span>{{ 'treasury.account.neverNegative' | t }}</span>
+                }
+                @if (canBook()) {
+                  <a routerLink="/treasury/reports/book" [queryParams]="{ account: a.id }">{{ 'treasury.account.fullBook' | t }}</a>
+                }
+              </div>
+            </mk-ticket-card>
+          }
+        </div>
+
+        <mk-tabs [value]="active()" (valueChange)="setTab($any($event))">
+          <mk-tab-list [ariaLabel]="'treasury.account.sections' | t">
+            <mk-tab value="overview">{{ 'treasury.account.tabs.overview' | t }}</mk-tab>
+            @if (canBook()) {
+              <mk-tab value="movements">{{ 'treasury.account.tabs.movements' | t }}</mk-tab>
+            }
+            @if (isBank()) {
+              <mk-tab value="bank">{{ 'treasury.account.tabs.bank' | t }}</mk-tab>
+            }
+          </mk-tab-list>
+
+          <mk-tab-panel value="overview">
+            <div class="grid">
+              <section class="card" aria-labelledby="access-title">
+                <h3 id="access-title">{{ 'treasury.account.users' | t }}</h3>
+                @if (a.users.length) {
+                  <ul class="rows">
+                    @for (u of a.users; track u.userId) {
+                      <li>
+                        <mk-icon name="user" [size]="16" />
+                        <span class="grow">{{ userNames()[u.userId] ?? '…' }}</span>
+                        @if (u.canReceive) { <mk-badge tone="info">{{ 'treasury.account.canReceive' | t }}</mk-badge> }
+                        @if (u.canPay) {
+                          <mk-badge tone="warning">{{ 'treasury.account.canPay' | t }}</mk-badge>
+                          @if (u.paymentLimit !== null && u.paymentLimit !== undefined) {
+                            <span class="muted">{{ 'treasury.account.upTo' | t: { limit: (u.paymentLimit | mkMoney: a.currencyCode) } }}</span>
+                          }
+                        }
+                        @if (u.isCustodian) { <mk-badge tone="success">{{ 'treasury.account.isCustodian' | t }}</mk-badge> }
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <p class="muted">{{ 'treasury.account.noUsers' | t }}</p>
+                }
+              </section>
+
+              @if (isBank()) {
+                <section class="card" aria-labelledby="books-title">
+                  <div class="head">
+                    <h3 id="books-title">{{ 'treasury.books.title' | t }}</h3>
+                    @if (canEdit()) {
+                      <button type="button" mkButton="text" size="sm" (click)="openAddBook()"><mk-icon name="plus" />{{ 'treasury.books.add' | t }}</button>
+                    }
+                  </div>
+                  @if (books().length) {
+                    <ul class="rows">
+                      @for (b of books(); track b.id) {
+                        <li>
+                          <mk-icon name="book-open" [size]="16" />
+                          <span class="grow"><bdi dir="ltr">{{ b.code }}</bdi> · <bdi dir="ltr">{{ b.firstNumber | mkDigits }}–{{ b.lastNumber | mkDigits }}</bdi></span>
+                          @if (b.nextNumber) {
+                            <span class="muted">{{ 'treasury.books.next' | t: { number: (b.nextNumber | mkDigits), count: b.remaining } }}</span>
+                          } @else {
+                            <mk-badge tone="neutral">{{ 'treasury.books.used' | t }}</mk-badge>
+                          }
+                          @if (canEdit()) {
+                            <button type="button" mkButton="text" size="sm" (click)="toggleBook(b)">{{ (b.isActive ? 'treasury.books.retire' : 'treasury.books.reuse') | t }}</button>
+                          } @else if (!b.isActive) {
+                            <mk-badge tone="neutral">{{ 'common.inactive' | t }}</mk-badge>
+                          }
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <p class="muted">{{ 'treasury.books.none' | t }}</p>
+                  }
+                </section>
+              }
+
+              @if (a.notes) {
+                <section class="card" aria-labelledby="notes-title">
+                  <h3 id="notes-title">{{ 'treasury.documents.notes' | t }}</h3>
+                  <p class="notes" dir="auto">{{ a.notes }}</p>
+                </section>
+              }
+            </div>
+          </mk-tab-panel>
+
+          @if (canBook()) {
+            <mk-tab-panel value="movements">
+              <section class="card" aria-labelledby="moves-title">
+                <div class="head">
+                  <h3 id="moves-title">{{ 'treasury.account.thisMonth' | t }}</h3>
+                  <a mkButton="text" size="sm" routerLink="/treasury/reports/book" [queryParams]="{ account: a.id }">{{ 'treasury.account.fullBook' | t }}</a>
+                </div>
+                @if (bookError(); as message) {
+                  <p class="error" role="alert">{{ message }}</p>
+                } @else if (book(); as b) {
+                  <dl class="totals">
+                    <div><dt>{{ 'treasury.book.opening' | t }}</dt><dd><bdi dir="ltr" class="mk-num">{{ b.openingBalance | mkMoney: b.currencyCode }}</bdi></dd></div>
+                    <div><dt>{{ 'treasury.book.in' | t }}</dt><dd><bdi dir="ltr" class="mk-num">{{ b.totalDebit | mkMoney: b.currencyCode }}</bdi></dd></div>
+                    <div><dt>{{ 'treasury.book.out' | t }}</dt><dd><bdi dir="ltr" class="mk-num">{{ b.totalCredit | mkMoney: b.currencyCode }}</bdi></dd></div>
+                    <div><dt>{{ 'treasury.book.closing' | t }}</dt><dd><bdi dir="ltr" class="mk-num">{{ b.closingBalance | mkMoney: b.currencyCode }}</bdi></dd></div>
+                  </dl>
+                  @if (b.lines.length) {
+                    <ul class="rows moves">
+                      @for (l of b.lines.slice(-15).reverse(); track $index) {
+                        <li>
+                          <span class="date">{{ l.date | mkDate }}</span>
+                          <span class="grow">
+                            @if (sourceRoute(l.sourceType, l.sourceId); as route) {
+                              <a [routerLink]="route"><bdi dir="ltr">{{ l.sourceNumber ?? '' | mkDigits }}</bdi></a>
+                            } @else {
+                              <bdi dir="ltr">{{ l.sourceNumber ?? '' | mkDigits }}</bdi>
+                            }
+                            <span class="muted">{{ sourceName(l.sourceType) }}</span>
+                            @if (l.description) { <span class="muted" dir="auto">· {{ l.description }}</span> }
+                          </span>
+                          <bdi dir="ltr" class="mk-num" [class.in]="l.debit > 0" [class.out]="l.credit > 0">{{ (l.debit > 0 ? l.debit : -l.credit) | mkMoney: b.currencyCode }}</bdi>
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <p class="muted">{{ 'treasury.account.noMovements' | t }}</p>
+                  }
+                } @else {
+                  <mk-skeleton height="120px" />
+                }
+              </section>
+            </mk-tab-panel>
+          }
+
+          @if (isBank()) {
+            <mk-tab-panel value="bank">
+              @if (canReconcile()) {
+                <div class="grid">
+                  <section class="card" aria-labelledby="recs-title">
+                    <div class="head">
+                      <h3 id="recs-title">{{ 'treasury.reconciliation.title' | t }}</h3>
+                      @if (openReconciliation(); as open) {
+                        <a mkButton="filled" size="sm" [routerLink]="['/treasury/reconciliations', open.id]">{{ 'treasury.reconciliation.continue' | t }}</a>
+                      } @else {
+                        <button *mkCan="'tr.reconciliation.create'; module: MODULE" type="button" mkButton="filled" size="sm" (click)="openReconcile()"><mk-icon name="scale" />{{ 'treasury.reconciliation.new' | t }}</button>
+                      }
+                    </div>
+                    @if (reconciliations().length) {
+                      <ul class="rows">
+                        @for (r of reconciliations(); track r.id) {
+                          <li>
+                            <a class="grow" [routerLink]="['/treasury/reconciliations', r.id]">{{ 'treasury.reconciliation.at' | t: { date: (r.date | mkDate) } }}</a>
+                            <mk-status-chip [tone]="r.status === 'Open' ? 'tertiary' : 'primary'">{{ 'treasury.reconciliation.status.' + r.status | t }}</mk-status-chip>
+                            @if (r.difference !== 0) {
+                              <span class="bad">{{ 'treasury.reconciliation.differenceOf' | t: { amount: (r.difference | mkMoney: a.currencyCode) } }}</span>
+                            }
+                          </li>
+                        }
+                      </ul>
+                    } @else {
+                      <p class="muted">{{ 'treasury.reconciliation.none' | t }}</p>
+                    }
+                  </section>
+
+                  <section class="card" aria-labelledby="statements-title">
+                    <div class="head">
+                      <h3 id="statements-title">{{ 'treasury.statements.title' | t }}</h3>
+                      <a *mkCan="'tr.reconciliation.create'; module: MODULE" mkButton="text" size="sm" routerLink="/treasury/statements/import" [queryParams]="{ bank: a.id }"><mk-icon name="file-up" />{{ 'treasury.statements.import' | t }}</a>
+                    </div>
+                    @if (statements().length) {
+                      <ul class="rows">
+                        @for (s of statements(); track s.id) {
+                          <li>
+                            <a class="grow" [routerLink]="['/treasury/statements', s.id]">{{ 'treasury.statements.period' | t: { from: (s.fromDate | mkDate), to: (s.toDate | mkDate) } }}</a>
+                            @if (s.reference) { <bdi dir="ltr" class="muted">{{ s.reference }}</bdi> }
+                            <span class="muted">{{ 'treasury.statements.lines' | t: { count: s.lineCount } }}</span>
+                          </li>
+                        }
+                      </ul>
+                    } @else {
+                      <p class="muted">{{ 'treasury.statements.none' | t }}</p>
+                    }
+                  </section>
+                </div>
+              } @else {
+                <p class="muted">{{ 'treasury.reconciliation.noAccess' | t }}</p>
+              }
+            </mk-tab-panel>
+          }
+        </mk-tabs>
+
+        <mk-dialog [(visible)]="addingBook" [header]="'treasury.books.add' | t" width="30rem">
+          <form id="book-form" class="dialog-form" [formGroup]="bookForm" (ngSubmit)="addBook()" novalidate>
+            <mk-field for="b-first" [label]="'treasury.books.firstNumber' | t" [control]="bookForm.controls.firstNumber" required>
+              <input mkInput id="b-first" formControlName="firstNumber" dir="ltr" inputmode="numeric" autocomplete="off" />
+            </mk-field>
+            <mk-field for="b-leaves" [label]="'treasury.books.leaves' | t" [control]="bookForm.controls.leaves" required>
+              <mk-number-input inputId="b-leaves" formControlName="leaves" [min]="1" [max]="500" [fractionDigits]="0" />
+            </mk-field>
+            <mk-field for="b-code" [label]="'treasury.account.code' | t" [hint]="'treasury.books.codeHint' | t" [control]="bookForm.controls.code">
+              <input mkInput id="b-code" formControlName="code" dir="ltr" autocomplete="off" />
+            </mk-field>
+            <mk-field for="b-notes" [label]="'treasury.documents.notes' | t" [control]="bookForm.controls.notes">
+              <input mkInput id="b-notes" formControlName="notes" dir="auto" />
+            </mk-field>
+            @if (bookFormError(); as message) {
+              <p class="error" role="alert">{{ message }}</p>
+            }
+          </form>
+          <ng-container mkDialogFooter>
+            <button type="button" mkButton="text" (click)="addingBook.set(false)">{{ 'common.cancel' | t }}</button>
+            <button type="submit" form="book-form" mkButton="filled" [loading]="busy()">{{ 'treasury.books.add' | t }}</button>
+          </ng-container>
+        </mk-dialog>
+
+        <mk-dialog [(visible)]="reconciling" [header]="'treasury.reconciliation.new' | t" width="32rem">
+          <form id="rec-form" class="dialog-form" [formGroup]="reconcileForm" (ngSubmit)="reconcile()" novalidate>
+            <p class="muted">{{ 'treasury.reconciliation.newHelp' | t }}</p>
+            <mk-field for="r-date" [label]="'treasury.reconciliation.date' | t" [control]="reconcileForm.controls.date" required>
+              <mk-date-picker inputId="r-date" formControlName="date" [clearable]="false" />
+            </mk-field>
+            <mk-field for="r-balance" [label]="'treasury.reconciliation.statementBalance' | t" [hint]="'treasury.reconciliation.statementBalanceHint' | t" [control]="reconcileForm.controls.statementBalance">
+              <mk-number-input inputId="r-balance" formControlName="statementBalance" [fractionDigits]="2" [minFractionDigits]="2" />
+            </mk-field>
+            <mk-field for="r-start" [label]="'treasury.reconciliation.startDate' | t" [hint]="'treasury.reconciliation.startDateHint' | t" [control]="reconcileForm.controls.startDate">
+              <mk-date-picker inputId="r-start" formControlName="startDate" />
+            </mk-field>
+            <mk-field for="r-notes" [label]="'treasury.documents.notes' | t" [control]="reconcileForm.controls.notes">
+              <input mkInput id="r-notes" formControlName="notes" dir="auto" />
+            </mk-field>
+            @if (reconcileError(); as message) {
+              <p class="error" role="alert">{{ message }}</p>
+            }
+          </form>
+          <ng-container mkDialogFooter>
+            <button type="button" mkButton="text" (click)="reconciling.set(false)">{{ 'common.cancel' | t }}</button>
+            <button type="submit" form="rec-form" mkButton="filled" [loading]="busy()">{{ 'treasury.reconciliation.start' | t }}</button>
+          </ng-container>
+        </mk-dialog>
+      }
+    </ng-template>
+  </mk-state-switcher>
+</mk-page>

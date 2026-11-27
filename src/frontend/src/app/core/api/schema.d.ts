@@ -10614,6 +10614,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/partners/ledger-entries/{entryId}/hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    entryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PaymentHoldRequest"];
+                    "text/json": components["schemas"]["PaymentHoldRequest"];
+                    "application/*+json": components["schemas"]["PaymentHoldRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PaymentHoldDto"][];
+                        "application/json": components["schemas"]["PaymentHoldDto"][];
+                        "text/json": components["schemas"]["PaymentHoldDto"][];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/partners/ledger-entries/{entryId}/release-hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    entryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PaymentHoldRequest"];
+                    "text/json": components["schemas"]["PaymentHoldRequest"];
+                    "application/*+json": components["schemas"]["PaymentHoldRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PaymentHoldDto"][];
+                        "application/json": components["schemas"]["PaymentHoldDto"][];
+                        "text/json": components["schemas"]["PaymentHoldDto"][];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/partners/settlements": {
         parameters: {
             query?: never;
@@ -10684,6 +10774,45 @@ export interface paths {
                         "text/plain": components["schemas"]["SettlementInfo"];
                         "application/json": components["schemas"]["SettlementInfo"];
                         "text/json": components["schemas"]["SettlementInfo"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/partners/settlements/{id}/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SettlementDetailDto"];
+                        "application/json": components["schemas"]["SettlementDetailDto"];
+                        "text/json": components["schemas"]["SettlementDetailDto"];
                     };
                 };
             };
@@ -25125,6 +25254,8 @@ export interface components {
             creditBase: number;
             /** Format: double */
             balanceBase: number;
+            /** Format: uuid */
+            sourceId?: null | string;
         };
         BranchDto: {
             /** Format: uuid */
@@ -26159,6 +26290,9 @@ export interface components {
             lines: components["schemas"]["CustodyLineDto"][];
             ledgerEntries: components["schemas"]["LedgerEntryInfo"][];
             rowVersion: string;
+            reference?: null | string;
+            notes?: null | string;
+            cancellationReason?: null | string;
         };
         /** @enum {unknown} */
         CustomerCreditControl: "Inherit" | "None" | "Block" | "Approval";
@@ -28359,6 +28493,8 @@ export interface components {
         LedgerEntryDetailDto: {
             item: components["schemas"]["PartnerItemInfo"];
             settlements: components["schemas"]["SettlementInfo"][];
+            relatedItems: components["schemas"]["PartnerItemInfo"][];
+            holds: components["schemas"]["PaymentHoldDto"][];
         };
         LedgerEntryDto: {
             /** Format: uuid */
@@ -29363,6 +29499,30 @@ export interface components {
             /** Format: double */
             amount: number;
             reference: null | string;
+        };
+        PaymentHoldDto: {
+            /** Format: uuid */
+            id: string;
+            sourceType: string;
+            /** Format: uuid */
+            sourceId: string;
+            sourceNumber: null | string;
+            isManual: boolean;
+            reason: string;
+            /** Format: date-time */
+            placedAt: string;
+            /** Format: uuid */
+            placedBy: null | string;
+            placedByName: null | string;
+            /** Format: date-time */
+            releasedAt: null | string;
+            /** Format: uuid */
+            releasedBy: null | string;
+            releasedByName: null | string;
+            releaseReason: null | string;
+        };
+        PaymentHoldRequest: {
+            reason: string;
         };
         /** @enum {unknown} */
         PaymentMethod: "Cash" | "BankTransfer" | "Cheque" | "Card";
@@ -30503,6 +30663,8 @@ export interface components {
             /** Format: uuid */
             matchId: null | string;
             hasEntry: boolean;
+            /** Format: uuid */
+            sourceId?: null | string;
         };
         ReconciliationMatchDto: {
             /** Format: uuid */
@@ -33683,6 +33845,12 @@ export interface components {
             /** Format: double */
             amount: number;
         };
+        SettlementDetailDto: {
+            settlement: components["schemas"]["SettlementInfo"];
+            items: components["schemas"]["PartnerItemInfo"][];
+            notes: null | string;
+            unapplyReason: null | string;
+        };
         SettlementInfo: {
             /** Format: uuid */
             id: string;
@@ -35331,6 +35499,7 @@ export interface components {
             reversalOfId: null | string;
             ledgerEntries: components["schemas"]["LedgerEntryInfo"][];
             rowVersion: string;
+            cancellationReason?: null | string;
         };
         TrialBalanceDto: {
             /** Format: uuid */
@@ -35672,6 +35841,13 @@ export interface components {
             method: string;
             code: string;
         };
+        VoucherAllocationDto: {
+            /** Format: uuid */
+            entryId: string;
+            number: null | string;
+            /** Format: double */
+            amount: number;
+        };
         VoucherChequeDto: {
             /** Format: uuid */
             id: string;
@@ -35691,6 +35867,7 @@ export interface components {
             /** Format: uuid */
             chequeId: null | string;
             status: null | string;
+            notes?: null | string;
         };
         VoucherDto: {
             /** Format: uuid */
@@ -35796,6 +35973,7 @@ export interface components {
             allocations: components["schemas"]["SettlementAllocation"][];
             /** Format: uuid */
             taxCodeId?: null | string;
+            allocationDetails?: null | components["schemas"]["VoucherAllocationDto"][];
         };
         /** @enum {unknown} */
         VoucherLineKind: "Partner" | "Account" | "Expense" | "Custody";

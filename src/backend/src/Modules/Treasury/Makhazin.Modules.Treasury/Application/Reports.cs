@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Makhazin.Modules.Treasury.Application;
 
 public sealed record BookLineDto(DateOnly Date, long EntryNumber, string SourceType, string? SourceNumber, string? Description, string? Reference, decimal Debit,
-    decimal Credit, decimal Balance, decimal DebitBase, decimal CreditBase, decimal BalanceBase);
+    decimal Credit, decimal Balance, decimal DebitBase, decimal CreditBase, decimal BalanceBase, Guid? SourceId = null);
 
 /// <summary>The cash or bank book: the account's ledger lines with the opening balance and a running balance, in its currency and in base.</summary>
 public sealed record CashBookDto(Guid AccountId, string Code, string NameAr, string NameEn, TreasuryAccountKind Kind, string CurrencyCode, string BaseCurrency,
@@ -96,7 +96,7 @@ public sealed class TreasuryReports(
             balance += own;
             balanceBase += l.DebitBase - l.CreditBase;
             rows.Add(new BookLineDto(l.Date, l.EntryNumber, l.SourceType, l.SourceNumber, l.Description, l.Reference, own > 0 ? own : 0, own < 0 ? -own : 0, balance,
-                l.DebitBase, l.CreditBase, balanceBase));
+                l.DebitBase, l.CreditBase, balanceBase, l.SourceId));
         }
 
         return new CashBookDto(account.Id, account.Code, account.NameAr, account.NameEn, account.Kind, account.CurrencyCode, baseCurrency, start, end, opening.Balance,

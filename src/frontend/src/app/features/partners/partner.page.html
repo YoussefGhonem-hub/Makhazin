@@ -1,0 +1,300 @@
+<mk-page [title]="partner() ? (partner() | mkName) : ('partners.title' | t)" [subtitle]="partner()?.code ?? null" width="wide">
+  @if (partner(); as p) {
+    <ng-container ngProjectAs="[mkActions]">
+      @if (p.isCustomer || p.isVendor) {
+        <a *mkCan="perm(PARTNERS.reports, 'view'); module: MODULE" mkButton="outlined" [routerLink]="['/partners', p.id, 'statement']" [queryParams]="{ role: role() }"><mk-icon name="scroll-text" />{{ 'partners.page.statement' | t }}</a>
+      }
+      @if (receiptLink()) {
+        <a mkButton="tonal" [routerLink]="LINKS.receipt.url" [queryParams]="{ partner: p.id }"><mk-icon name="hand-coins" />{{ 'partners.page.newReceipt' | t }}</a>
+      }
+      @if (paymentLink()) {
+        <a mkButton="tonal" [routerLink]="LINKS.payment.url" [queryParams]="{ partner: p.id }"><mk-icon name="banknote" />{{ 'partners.page.newPayment' | t }}</a>
+      }
+      <a *mkCan="perm(PARTNERS.partners, 'edit'); module: MODULE" mkButton="filled" [routerLink]="['/partners', p.id, 'edit']"><mk-icon name="pencil" />{{ 'common.edit' | t }}</a>
+      @if (more().length) {
+        <mk-menu-button [items]="more()" [label]="'document.actions.more' | t" [disabled]="busy()" />
+      }
+    </ng-container>
+  }
+
+  <mk-state-switcher [state]="state()" [errorMessage]="loadError()" (retry)="load()">
+    <ng-template mkState="loading">
+      <div class="skeleton" aria-hidden="true">
+        <mk-skeleton height="140px" radius="20px" />
+        <mk-skeleton height="260px" radius="18px" />
+      </div>
+    </ng-template>
+    <ng-template mkState="content">
+      @if (partner(); as p) {
+        <div class="chips">
+          @if (p.isCustomer) {
+            <mk-badge tone="info">{{ 'partners.roles.Customer' | t }}</mk-badge>
+          }
+          @if (p.isVendor) {
+            <mk-badge tone="warning">{{ 'partners.roles.Vendor' | t }}</mk-badge>
+          }
+          <mk-badge>{{ 'partners.types.' + p.type | t }}</mk-badge>
+          @if (!p.isActive) {
+            <mk-badge tone="danger">{{ 'common.inactive' | t }}</mk-badge>
+          }
+          @if (salesLink()) {
+            <a class="smart" [routerLink]="LINKS.sales.url(p.id)"><mk-icon name="shopping-cart" [size]="16" />{{ 'partners.page.salesProfile' | t }}</a>
+          }
+          @if (purchasingLink()) {
+            <a class="smart" [routerLink]="LINKS.purchasing.url(p.id)"><mk-icon name="shopping-bag" [size]="16" />{{ 'partners.page.vendorProfile' | t }}</a>
+          }
+        </div>
+
+        @if (p.isCustomer && p.isVendor && canLedger()) {
+          <mk-radio-group class="roles" appearance="segmented" [options]="roleOptions()" [value]="role()" (valueChange)="setRole($any($event))" [ariaLabel]="'partners.page.ledger' | t" />
+        }
+
+        <mk-tabs [value]="active()" (valueChange)="setTab($any($event))">
+          <mk-tab-list [ariaLabel]="'partners.page.sections' | t">
+            <mk-tab value="overview">{{ 'partners.tabs.overview' | t }}</mk-tab>
+            @if (canLedger()) {
+              <mk-tab value="ledger">{{ 'partners.tabs.ledger' | t }}</mk-tab>
+            }
+            <mk-tab value="details">{{ 'partners.tabs.details' | t }}</mk-tab>
+            <mk-tab value="activity">{{ 'partners.tabs.activity' | t }}</mk-tab>
+          </mk-tab-list>
+
+          <mk-tab-panel value="overview">
+            <div class="overview">
+              @if (canLedger()) {
+                <mk-ticket-card pine class="hero mk-enter-item">
+                  <p class="eyebrow">{{ 'partners.page.balanceOf.' + role() | t }}</p>
+                  @if (ledgerError()) {
+                    <p class="hero-error" role="alert">{{ ledgerError() }}</p>
+                    <button type="button" mkButton="outlined" size="sm" (click)="reload()">{{ 'common.retry' | t }}</button>
+                  } @else if (balance(); as b) {
+                    <p class="amount"><bdi dir="ltr" class="mk-num">{{ owed() | mkMoney: b.baseCurrency }}</bdi></p>
+                    @if (owed() < 0) {
+                      <p class="note">{{ 'partners.page.inOurFavour.' + role() | t }}</p>
+                    }
+                  } @else {
+                    <mk-skeleton height="36px" width="60%" />
+                  }
+                  <div mkStub class="stub">
+                    @if (currencies().length) {
+                      @for (c of currencies(); track c.currencyCode) {
+                        <div class="stub-line">
+                          <bdi dir="ltr">{{ c.currencyCode }}</bdi>
+                          <bdi dir="ltr" class="mk-num">{{ c.owed | mkMoney: c.currencyCode }}</bdi>
+                        </div>
+                      }
+                    } @else {
+                      <div class="stub-line">
+                        <span>{{ 'partners.page.overdue' | t }}</span>
+                        <bdi dir="ltr" class="mk-num">{{ overdue() | mkMoney: company()?.baseCurrency ?? 'EGP' }}</bdi>
+                      </div>
+                    }
+                  </div>
+                </mk-ticket-card>
+
+                @if (exposure(); as e) {
+                  <section class="tiles" [attr.aria-label]="'partners.page.exposure' | t">
+                    <div class="tile"><span class="label">{{ 'partners.page.openInvoices' | t }}</span><bdi dir="ltr" class="mk-num value">{{ e.openDebitBase | mkMoney: e.baseCurrency }}</bdi></div>
+                    <div class="tile"><span class="label">{{ 'partners.page.unapplied' | t }}</span><bdi dir="ltr" class="mk-num value">{{ -e.unappliedCreditBase | mkMoney: e.baseCurrency }}</bdi></div>
+                    <div class="tile" [class.bad]="e.overdueBase > 0">
+                      <span class="label">{{ 'partners.page.overdueCount' | t: { count: e.overdueCount } }}</span>
+                      <bdi dir="ltr" class="mk-num value">{{ e.overdueBase | mkMoney: e.baseCurrency }}</bdi>
+                      @if (e.oldestOverdueDays) {
+                        <span class="label">{{ 'partners.page.oldest' | t: { count: e.oldestOverdueDays } }}</span>
+                      }
+                    </div>
+                  </section>
+                }
+              }
+
+              @if (buckets().length) {
+                <section class="card" aria-labelledby="aging-title">
+                  <header>
+                    <h2 id="aging-title">{{ 'partners.page.aging' | t }}</h2>
+                    <a mkButton="text" size="sm" routerLink="/partners/reports/aging" [queryParams]="{ role: role() }">{{ 'partners.page.allAging' | t }}</a>
+                  </header>
+                  <dl class="aging">
+                    @for (b of buckets(); track b.key; let i = $index) {
+                      <div class="bucket">
+                        <dt>{{ 'partners.aging.' + b.key | t }}</dt>
+                        <dd>
+                          <span class="bar" [style.--mk-share]="b.share + '%'" [attr.data-level]="i"></span>
+                          <bdi dir="ltr" class="mk-num">{{ b.amount | mkMoney: company()?.baseCurrency ?? 'EGP' }}</bdi>
+                        </dd>
+                      </div>
+                    }
+                    @if (aging()!.advances) {
+                      <div class="bucket">
+                        <dt>{{ 'partners.aging.advances' | t }}</dt>
+                        <dd><span></span><bdi dir="ltr" class="mk-num">{{ aging()!.advances | mkMoney: company()?.baseCurrency ?? 'EGP' }}</bdi></dd>
+                      </div>
+                    }
+                  </dl>
+                </section>
+              }
+
+              @if (canLedger()) {
+                <section class="card" aria-labelledby="recent-title">
+                  <header>
+                    <h2 id="recent-title">{{ 'partners.page.recent' | t }}</h2>
+                    <a mkButton="text" size="sm" routerLink="/partners/open-items" [queryParams]="{ partner: p.id, role: role() }">{{ 'partners.page.allMovements' | t }}</a>
+                  </header>
+                  @if (recent(); as rows) {
+                    @if (rows.length) {
+                      <ul class="recent">
+                        @for (r of rows; track r.id) {
+                          <li>
+                            <button type="button" class="movement" (click)="openEntry(r.id)">
+                              <span class="what">
+                                <span>{{ (r.isReversal ? 'partners.kinds.Reversal' : 'partners.kinds.' + r.kind) | t }}</span>
+                                <bdi dir="ltr" class="muted">{{ r.sourceNumber ?? '—' | mkDigits }}</bdi>
+                              </span>
+                              <span class="muted">{{ r.date | mkDate }}</span>
+                              <bdi dir="ltr" class="mk-num" [class.negative]="shown(r.amount) < 0">{{ shown(r.amount) | mkMoney: r.currencyCode }}</bdi>
+                              <mk-badge [tone]="r.isOpen ? 'info' : 'neutral'">{{ (r.isOpen ? 'partners.ledger.open' : 'partners.ledger.closed') | t }}</mk-badge>
+                            </button>
+                          </li>
+                        }
+                      </ul>
+                    } @else {
+                      <mk-empty-state [compact]="true" [title]="'partners.page.noMovements' | t" />
+                    }
+                  } @else {
+                    <mk-skeleton height="120px" radius="12px" />
+                  }
+                </section>
+              } @else {
+                <section class="card">
+                  <p class="muted">{{ 'partners.page.noLedgerAccess' | t }}</p>
+                </section>
+              }
+            </div>
+          </mk-tab-panel>
+
+          @if (canLedger()) {
+            <mk-tab-panel value="ledger">
+              <p class="help">{{ 'partners.ledger.help.' + role() | t }}</p>
+              <mk-data-grid
+                gridId="partners.openItems"
+                [rows]="items()"
+                [columns]="itemColumns()"
+                [loading]="itemsLoading()"
+                [error]="itemsError()"
+                [emptyTitle]="'partners.ledger.empty' | t"
+                [emptyMessage]="'partners.ledger.emptyHint' | t"
+                totals
+                (retry)="reload()"
+                (rowClick)="openEntry($event.id)"
+              >
+                <ng-container mkGridActions>
+                  <a *mkCan="perm(PARTNERS.settlements, 'create'); module: MODULE" mkButton="filled" size="sm" [routerLink]="['/partners', p.id, 'matching']" [queryParams]="{ role: role() }"><mk-icon name="handshake" />{{ 'partners.page.match' | t }}</a>
+                  <a *mkCan="perm(PARTNERS.settlements, 'view'); module: MODULE" mkButton="outlined" size="sm" routerLink="/partners/settlements" [queryParams]="{ partner: p.id }">{{ 'partners.page.matches' | t }}</a>
+                </ng-container>
+                <ng-template mkCell="state" let-row>
+                  <span class="badges">
+                    @if ($any(row).onHold) {
+                      <mk-badge tone="danger">{{ 'partners.holds.onHold' | t }}</mk-badge>
+                    }
+                    @if (overdueDays($any(row)); as days) {
+                      <mk-badge tone="warning">{{ 'partners.ledger.overdueDays' | t: { count: days } }}</mk-badge>
+                    }
+                  </span>
+                </ng-template>
+              </mk-data-grid>
+            </mk-tab-panel>
+          }
+
+          <mk-tab-panel value="details">
+            <div class="details">
+              <section class="card">
+                <h2>{{ 'partners.form.identity' | t }}</h2>
+                <dl class="facts">
+                  <div><dt>{{ 'partners.fields.nameAr' | t }}</dt><dd dir="rtl" lang="ar">{{ p.nameAr }}</dd></div>
+                  <div><dt>{{ 'partners.fields.nameEn' | t }}</dt><dd dir="ltr" lang="en">{{ p.nameEn }}</dd></div>
+                  <div><dt>{{ 'partners.fields.country' | t }}</dt><dd>{{ country(p.country) }}</dd></div>
+                  @if (p.region) {
+                    <div><dt>{{ 'partners.fields.region' | t }}</dt><dd dir="auto">{{ p.region }}</dd></div>
+                  }
+                  @if (p.taxNumber) {
+                    <div><dt>{{ 'partners.fields.taxNumber' | t }}</dt><dd><bdi dir="ltr">{{ p.taxNumber | mkDigits }}</bdi></dd></div>
+                  }
+                  @if (p.nationalId) {
+                    <div><dt>{{ 'partners.fields.nationalId' | t }}</dt><dd><bdi dir="ltr">{{ p.nationalId | mkDigits }}</bdi></dd></div>
+                  }
+                  @if (p.commercialRegistration) {
+                    <div><dt>{{ 'partners.fields.commercialRegistration' | t }}</dt><dd><bdi dir="ltr">{{ p.commercialRegistration | mkDigits }}</bdi></dd></div>
+                  }
+                  <div><dt>{{ 'partners.fields.currency' | t }}</dt><dd><bdi dir="ltr">{{ p.currencyCode ?? company()?.baseCurrency }}</bdi></dd></div>
+                  @if (p.mobile) {
+                    <div><dt>{{ 'partners.fields.mobile' | t }}</dt><dd><a [href]="'tel:' + p.mobile"><bdi dir="ltr">{{ p.mobile | mkDigits }}</bdi></a></dd></div>
+                  }
+                  @if (p.phone) {
+                    <div><dt>{{ 'partners.fields.phone' | t }}</dt><dd><a [href]="'tel:' + p.phone"><bdi dir="ltr">{{ p.phone | mkDigits }}</bdi></a></dd></div>
+                  }
+                  @if (p.email) {
+                    <div><dt>{{ 'partners.fields.email' | t }}</dt><dd><a [href]="'mailto:' + p.email"><bdi dir="ltr">{{ p.email }}</bdi></a></dd></div>
+                  }
+                  @if (p.notes) {
+                    <div class="wide"><dt>{{ 'partners.fields.notes' | t }}</dt><dd dir="auto" class="pre">{{ p.notes }}</dd></div>
+                  }
+                </dl>
+              </section>
+
+              <section class="card">
+                <h2>{{ 'partners.form.addresses' | t }}</h2>
+                @for (a of p.addresses; track a.id) {
+                  <div class="entry">
+                    <mk-badge [tone]="a.isDefault ? 'info' : 'neutral'">{{ 'partners.addressKinds.' + a.kind | t }}</mk-badge>
+                    <p dir="auto">{{ [a.buildingNumber, a.street, a.district, a.city, a.governorate, a.postalCode, a.additionalNumber].filter(filled).join('، ') }}</p>
+                    <p class="muted">{{ country(a.country ?? p.country) }}</p>
+                  </div>
+                } @empty {
+                  <p class="muted">{{ 'partners.form.noAddresses' | t }}</p>
+                }
+              </section>
+
+              <section class="card">
+                <h2>{{ 'partners.form.contacts' | t }}</h2>
+                @for (c of p.contacts; track c.id) {
+                  <div class="entry">
+                    <p dir="auto"><strong>{{ c.name }}</strong> @if (c.jobTitle) {<span class="muted">{{ c.jobTitle }}</span>}</p>
+                    <p class="muted"><bdi dir="ltr">{{ [c.mobile, c.phone, c.email].filter(filled).join(' · ') | mkDigits }}</bdi></p>
+                  </div>
+                } @empty {
+                  <p class="muted">{{ 'partners.form.noContacts' | t }}</p>
+                }
+              </section>
+
+              <section class="card">
+                <h2>{{ 'partners.form.banks' | t }}</h2>
+                @for (b of p.bankAccounts; track b.id) {
+                  <div class="entry">
+                    <p dir="auto"><strong>{{ b.bankName }}</strong> @if (b.currencyCode) {<bdi dir="ltr" class="muted">{{ b.currencyCode }}</bdi>}</p>
+                    <p class="muted"><bdi dir="ltr">{{ [b.accountNumber, b.iban, b.swiftCode].filter(filled).join(' · ') | mkDigits }}</bdi></p>
+                  </div>
+                } @empty {
+                  <p class="muted">{{ 'partners.form.noBanks' | t }}</p>
+                }
+              </section>
+
+              @if (active() === 'details') {
+                <mk-custom-fields [entityType]="entity" [entityId]="p.id" [readonly]="true" />
+              }
+            </div>
+          </mk-tab-panel>
+
+          <mk-tab-panel value="activity">
+            @if (active() === 'activity') {
+              <div class="activity">
+                <section class="card"><mk-attachments [entityType]="entity" [entityId]="p.id" (changed)="chatterReload()" /></section>
+                <section class="card"><mk-chatter [entityType]="entity" [entityId]="p.id" /></section>
+              </div>
+            }
+          </mk-tab-panel>
+        </mk-tabs>
+      }
+    </ng-template>
+  </mk-state-switcher>
+</mk-page>
+
+<mk-entry-drawer [(visible)]="drawerOpen" [entryId]="drawerEntry()" (changed)="reload()" />

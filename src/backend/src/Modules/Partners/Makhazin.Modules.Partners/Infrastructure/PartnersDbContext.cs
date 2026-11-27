@@ -176,7 +176,7 @@ public sealed class PartnersDbContext(DbContextOptions<PartnersDbContext> option
             e.HasIndex(x => x.EntryId).IncludeProperties(x => new { x.SettlementId, x.Amount, x.AmountBase });
         });
 
-        // P11: payment holds of documents (three-way match). One active hold per source.
+        // Payment holds: a document's own (P11 three-way match) and the users' (IsManual). One active hold of each kind per source.
         b.Entity<PaymentHold>(e =>
         {
             e.ToTable("PaymentHolds");
@@ -184,7 +184,7 @@ public sealed class PartnersDbContext(DbContextOptions<PartnersDbContext> option
             e.Property(x => x.SourceNumber).HasMaxLength(60);
             e.Property(x => x.Reason).HasMaxLength(500);
             e.Property(x => x.ReleaseReason).HasMaxLength(500);
-            e.HasIndex(x => new { x.SourceType, x.SourceId }).IsUnique().HasFilter("[ReleasedAt] IS NULL").HasDatabaseName("IX_PaymentHolds_Active");
+            e.HasIndex(x => new { x.SourceType, x.SourceId, x.IsManual }).IsUnique().HasFilter("[ReleasedAt] IS NULL").HasDatabaseName("IX_PaymentHolds_Active");
             e.HasIndex(x => new { x.SourceType, x.SourceId });
             e.HasIndex(x => x.PartnerId);
         });

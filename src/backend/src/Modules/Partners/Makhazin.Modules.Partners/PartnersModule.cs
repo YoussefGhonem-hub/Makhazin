@@ -47,7 +47,8 @@ public sealed class PartnersModule : IModule
         // P13: a walk-in customer made at the till by name and mobile.
         services.AddScoped<IQuickCustomers, QuickCustomers>();
         // P11: payment holds (three-way match) the settlements respect.
-        services.AddScoped<IPaymentHolds, PaymentHoldService>();
+        services.AddScoped<PaymentHoldService>();
+        services.AddScoped<IPaymentHolds>(sp => sp.GetRequiredService<PaymentHoldService>());
         services.AddScoped<IPartnerOwnershipScope, CreatedByOwnershipScope>();
         services.AddScoped<ISaveChangesGuard, SubledgerGuard>();
         services.AddFxRevaluationSource<PartnerRevaluationSource>();

@@ -3,6 +3,7 @@ using Makhazin.BuildingBlocks.Infrastructure;
 using Makhazin.BuildingBlocks.Security;
 using Makhazin.BuildingBlocks.Tenancy;
 using Makhazin.Modules.Core.Contracts;
+using Makhazin.Modules.Identity.Contracts;
 using Makhazin.Modules.Organization.Contracts;
 using Makhazin.Modules.Partners.Application;
 using Makhazin.Modules.Partners.Contracts;
@@ -15,13 +16,32 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Makhazin.Modules.Partners.Api;
 
-public sealed record LedgerEntryDetailDto(PartnerItemInfo Item, IReadOnlyList<SettlementInfo> Settlements);
+/// <param name="Settlements">Every settlement that touched the item.</param>
+/// <param name="RelatedItems">The other items of those settlements, in the user's branches (the invoices a receipt paid).</param>
+/// <param name="Holds">The payment holds of the item's document, the active ones first.</param>
+public sealed record LedgerEntryDetailDto(PartnerItemInfo Item, IReadOnlyList<SettlementInfo> Settlements, IReadOnlyList<PartnerItemInfo> RelatedItems,
+    IReadOnlyList<PaymentHoldDto> Holds);
+
+/// <param name="IsManual">Placed by a user on the open item; a document's own hold (three-way match) is released on the document.</param>
+public sealed record PaymentHoldDto(Guid Id, string SourceType, Guid SourceId, string? SourceNumber, bool IsManual, string Reason, DateTimeOffset PlacedAt, Guid? PlacedBy,
+    string? PlacedByName, DateTimeOffset? ReleasedAt, Guid? ReleasedBy, string? ReleasedByName, string? ReleaseReason);
+
+/// <summary>Why an item is held, or why its hold is released.</summary>
+public sealed record PaymentHoldRequest(string Reason);
+
+public sealed class PaymentHoldRequestValidator : AbstractValidator<PaymentHoldRequest>
+{
+    public PaymentHoldRequestValidator()
+    {
+        RuleFor(x => x.Reason).NotEmpty().WithErrorCode("REQUIRED").MaximumLength(500);
+    }
+}
 
 /// <summary>A partner's subledger: open items, balance and credit exposure, in the user's branches.</summary>
 [ApiController]
 [Route("api/partners")]
-public sealed class PartnerLedgerController(PartnersDbContext db, LedgerQueries queries, PartnerAccess access, PartnerReports reports, IPartnerLedger ledger)
-    : ControllerBase
+public sealed class PartnerLedgerController(PartnersDbContext db, LedgerQueries queries, PartnerAccess access, PartnerReports reports, IPartnerLedger ledger,
+    PaymentHoldService holds, ITenantUserDirectory users) : ControllerBase
 {
     /// <summary>The items open at <c>asOf</c> (default: now), oldest due first, with their remaining amounts at that date.</summary>
     [HttpGet("{id:guid}/open-items")]
@@ -32,10 +52,10 @@ public sealed class PartnerLedgerController(PartnersDbContext db, LedgerQueries 
         await reports.CompanyAsync(companyId, ct);
         await access.EnsureVisibleAsync(id, ct);
         var entries = await access.EntriesAsync(db.LedgerEntries.Where(e => e.CompanyId == companyId && e.PartnerId == id && e.Role == role), ct);
-        return (await queries.OpenAtAsync(companyId, entries, asOf, ct))
+        return await queries.MarkHeldAsync((await queries.OpenAtAsync(companyId, entries, asOf, ct))
             .OrderBy(o => o.Entry.DueDate).ThenBy(o => o.Entry.Date).ThenBy(o => o.Entry.EntryNumber)
             .Select(o => o.Entry.ToInfo() with { Remaining = o.Remaining, RemainingBase = o.RemainingBase, IsOpen = o.Remaining != 0 })
-            .ToList();
+            .ToList(), ct);
     }
 
     /// <summary>The balance at <c>asOf</c> (default: now) as the sum of the items, per currency and in base currency (debit-positive).</summary>
@@ -61,16 +81,58 @@ public sealed class PartnerLedgerController(PartnersDbContext db, LedgerQueries 
         return await ledger.CreditExposureAsync(companyId, id, asOf ?? await reports.TodayAsync(companyId, ct), ct);
     }
 
-    /// <summary>One item with every settlement that touched it.</summary>
+    /// <summary>One item with every settlement that touched it, the other items of those settlements, and its document's payment holds.</summary>
     [HttpGet("ledger-entries/{entryId:guid}")]
     [HasPermission(PartnersModule.Ledger, PermissionAction.View)]
     public async Task<LedgerEntryDetailDto> Entry(Guid entryId, CancellationToken ct)
     {
-        var entry = await (await access.EntriesAsync(db.LedgerEntries.AsNoTracking(), ct)).FirstOrDefaultAsync(e => e.Id == entryId, ct)
-                    ?? throw ApiException.NotFound(PartnersErrorCodes.EntryNotFound);
+        var entry = await FindAsync(entryId, ct);
         var settlementIds = db.SettlementLines.Where(l => l.EntryId == entryId).Select(l => l.SettlementId);
         var settlements = await db.Settlements.AsNoTracking().Include(s => s.Lines).Where(s => settlementIds.Contains(s.Id)).OrderBy(s => s.Number).ToListAsync(ct);
-        return new LedgerEntryDetailDto(entry.ToInfo(), settlements.Select(s => s.ToInfo()).ToList());
+        var otherIds = settlements.SelectMany(s => s.Lines).Select(l => l.EntryId).Where(id => id != entryId).Distinct().ToList();
+        var others = otherIds.Count == 0
+            ? []
+            : await (await access.EntriesAsync(db.LedgerEntries.AsNoTracking().Where(e => otherIds.Contains(e.Id)), ct)).OrderBy(e => e.EntryNumber).ToListAsync(ct);
+        var marked = await queries.MarkHeldAsync([entry.ToInfo()], ct);
+        return new LedgerEntryDetailDto(marked[0], settlements.Select(s => s.ToInfo()).ToList(), others.Select(e => e.ToInfo()).ToList(), await HoldsAsync(entry, ct));
+    }
+
+    /// <summary>Holds an open item from payment: its document cannot be paid, matched or applied until the hold is released.</summary>
+    [HttpPost("ledger-entries/{entryId:guid}/hold")]
+    [HasPermission(PartnersModule.Settlements, PermissionAction.Create)]
+    public async Task<IReadOnlyList<PaymentHoldDto>> Hold(Guid entryId, PaymentHoldRequest request, CancellationToken ct)
+    {
+        var entry = await FindAsync(entryId, ct);
+        await holds.PlaceManualAsync(entry, request.Reason, ct);
+        return await HoldsAsync(entry, ct);
+    }
+
+    /// <summary>
+    /// Releases the hold a user placed on the item. 409 <c>BP_HOLD_OF_DOCUMENT</c> for a hold of the document itself (three-way match), which
+    /// is released on the document.
+    /// </summary>
+    [HttpPost("ledger-entries/{entryId:guid}/release-hold")]
+    [HasPermission(PartnersModule.Settlements, PermissionAction.Cancel)]
+    public async Task<IReadOnlyList<PaymentHoldDto>> ReleaseHold(Guid entryId, PaymentHoldRequest request, CancellationToken ct)
+    {
+        var entry = await FindAsync(entryId, ct);
+        await holds.ReleaseManualAsync(entry, request.Reason, ct);
+        return await HoldsAsync(entry, ct);
+    }
+
+    private async Task<PartnerLedgerEntry> FindAsync(Guid entryId, CancellationToken ct) =>
+        await (await access.EntriesAsync(db.LedgerEntries.AsNoTracking(), ct)).FirstOrDefaultAsync(e => e.Id == entryId, ct)
+        ?? throw ApiException.NotFound(PartnersErrorCodes.EntryNotFound);
+
+    private async Task<IReadOnlyList<PaymentHoldDto>> HoldsAsync(PartnerLedgerEntry entry, CancellationToken ct)
+    {
+        var list = await holds.ForSourceAsync(entry.SourceType, entry.SourceId, ct);
+        var names = list.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await users.DisplayNamesAsync(list.SelectMany(h => new[] { h.PlacedBy, h.ReleasedBy }).Where(id => id is not null).Select(id => id!.Value).Distinct(), ct);
+        string? Name(Guid? id) => id is { } known ? names.GetValueOrDefault(known) : null;
+        return list.Select(h => new PaymentHoldDto(h.Id, h.SourceType, h.SourceId, h.SourceNumber, h.IsManual, h.Reason, h.PlacedAt, h.PlacedBy, Name(h.PlacedBy), h.ReleasedAt,
+            h.ReleasedBy, Name(h.ReleasedBy), h.ReleaseReason)).ToList();
     }
 }
 
@@ -91,6 +153,9 @@ public sealed class ManualSettlementRequestValidator : AbstractValidator<ManualS
 }
 
 public sealed record UnapplyRequest(DateOnly Date, string? Reason = null);
+
+/// <summary>A settlement with the items it matched, in the user's branches, and its notes.</summary>
+public sealed record SettlementDetailDto(SettlementInfo Settlement, IReadOnlyList<PartnerItemInfo> Items, string? Notes, string? UnapplyReason);
 
 public sealed record AutoApplyRequest(Guid EntryId, DateOnly Date);
 
@@ -113,6 +178,18 @@ public sealed class SettlementsController(PartnersDbContext db, IPartnerLedger l
     public async Task<SettlementInfo> Get(Guid id, CancellationToken ct) =>
         (await (await access.SettlementsAsync(db.Settlements.AsNoTracking().Include(s => s.Lines), ct)).FirstOrDefaultAsync(s => s.Id == id, ct)
          ?? throw ApiException.NotFound(PartnersErrorCodes.SettlementNotFound)).ToInfo();
+
+    /// <summary>One settlement with the items it matched (the document of each side), its notes and why it was unapplied.</summary>
+    [HttpGet("{id:guid}/detail")]
+    [HasPermission(PartnersModule.Settlements, PermissionAction.View)]
+    public async Task<SettlementDetailDto> Detail(Guid id, CancellationToken ct)
+    {
+        var settlement = await (await access.SettlementsAsync(db.Settlements.AsNoTracking().Include(s => s.Lines), ct)).FirstOrDefaultAsync(s => s.Id == id, ct)
+                         ?? throw ApiException.NotFound(PartnersErrorCodes.SettlementNotFound);
+        var ids = settlement.Lines.Select(l => l.EntryId).ToList();
+        var items = await (await access.EntriesAsync(db.LedgerEntries.AsNoTracking().Where(e => ids.Contains(e.Id)), ct)).OrderBy(e => e.EntryNumber).ToListAsync(ct);
+        return new SettlementDetailDto(settlement.ToInfo(), items.Select(e => e.ToInfo()).ToList(), settlement.Notes, settlement.UnapplyReason);
+    }
 
     /// <summary>Undoes a match: the items reopen and its journal entry (realized FX, reclassification) is reversed on <c>date</c>.</summary>
     [HttpPost("{id:guid}/unapply")]

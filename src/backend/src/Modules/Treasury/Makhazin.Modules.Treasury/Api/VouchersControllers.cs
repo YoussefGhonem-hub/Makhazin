@@ -76,12 +76,15 @@ public sealed class SaveVoucherRequestValidator : AbstractValidator<SaveVoucherR
     }
 }
 
+/// <summary>An open item a partner line settles, with its document's number (so a voucher shows what it pays without the subledger's own permission).</summary>
+public sealed record VoucherAllocationDto(Guid EntryId, string? Number, decimal Amount);
+
 public sealed record VoucherLineDto(Guid Id, int LineNo, VoucherLineKind Kind, Guid? PartnerId, PartnerRole? Role, PartnerEntryKind? EntryKind, bool AutoApply,
     Guid? AccountId, Guid? ExpenseCategoryId, Guid? CustodianId, Guid? CostCenterId, decimal Amount, decimal TaxAmount, decimal Total, string? Description,
-    IReadOnlyList<SettlementAllocation> Allocations, Guid? TaxCodeId = null);
+    IReadOnlyList<SettlementAllocation> Allocations, Guid? TaxCodeId = null, IReadOnlyList<VoucherAllocationDto>? AllocationDetails = null);
 
 public sealed record VoucherChequeDto(Guid Id, int LineNo, string? Number, DateOnly DueDate, decimal Amount, string? BankName, string? Drawer, string? Payee,
-    string? Endorsement, Guid? ChequeBookId, Guid? ChequeId, string? Status);
+    string? Endorsement, Guid? ChequeBookId, Guid? ChequeId, string? Status, string? Notes = null);
 
 public sealed record VoucherDto(
     Guid Id,
@@ -260,13 +263,14 @@ public sealed class VouchersController(
             v.SourceId, v.SourceNumber, v.ReversalOfId, v.ReversedById, v.CancellationReason,
             v.Lines.OrderBy(l => l.LineNo).Select(l => new VoucherLineDto(l.Id, l.LineNo, l.Kind, l.PartnerId, l.PartnerRole, l.EntryKind, l.AutoApply, l.AccountId,
                 l.ExpenseCategoryId, l.CustodianId, l.CostCenterId, l.Amount, l.TaxAmount, l.Total, l.Description,
-                l.Allocations.Select(a => new SettlementAllocation(a.EntryId, a.Amount)).ToList(), l.TaxCodeId)).ToList(),
+                l.Allocations.Select(a => new SettlementAllocation(a.EntryId, a.Amount)).ToList(), l.TaxCodeId,
+                l.Allocations.Select(a => new VoucherAllocationDto(a.EntryId, a.EntryNumber, a.Amount)).ToList())).ToList(),
             v.Cheques.OrderBy(c => c.LineNo).Select(c =>
             {
                 var inc = incoming.FirstOrDefault(i => i.Number == c.Number);
                 var outc = outgoing.FirstOrDefault(o => o.Number == c.Number);
                 return new VoucherChequeDto(c.Id, c.LineNo, c.Number, c.DueDate, c.Amount, c.BankName, c.Drawer, c.Payee, c.Endorsement, c.ChequeBookId,
-                    inc?.Id ?? outc?.Id, inc?.Status.ToString() ?? outc?.Status.ToString());
+                    inc?.Id ?? outc?.Id, inc?.Status.ToString() ?? outc?.Status.ToString(), c.Notes);
             }).ToList(),
             entries, items, Convert.ToBase64String(v.RowVersion));
     }

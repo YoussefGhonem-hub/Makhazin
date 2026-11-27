@@ -679,6 +679,107 @@ internal sealed class ExpensePrint(TreasuryDbContext db, TreasuryAccess access, 
     protected override (string Ar, string En) Title => ("إيصال مصروف", "Expense voucher");
 }
 
+/// <summary>A cash transfer: from and to, the amounts of both sides, and whether it goes through cash in transit.</summary>
+internal sealed class TransferPrint(TreasuryDbContext db, TreasuryAccess access) : IPrintModelProvider
+{
+    public string DocumentTypeKey => TreasuryDocumentTypes.Transfer;
+
+    public async Task<PrintModel> BuildAsync(Guid documentId, CancellationToken ct)
+    {
+        var visible = await access.VisibleIdsAsync(ct);
+        var t = await db.Transfers.AsNoTracking().FirstOrDefaultAsync(x => x.Id == documentId && (visible.Contains(x.FromAccountId) || visible.Contains(x.ToAccountId)), ct)
+                ?? throw ApiException.NotFound();
+        var accounts = await db.Accounts.AsNoTracking().IgnoreQueryFilters([QueryFilters.SoftDelete]).Where(a => a.Id == t.FromAccountId || a.Id == t.ToAccountId)
+            .ToDictionaryAsync(a => a.Id, ct);
+        var received = await db.TransferReceipts.AsNoTracking().FirstOrDefaultAsync(r => r.TransferId == t.Id, ct);
+        string Money(decimal amount) => amount.ToString("#,##0.00", CultureInfo.InvariantCulture);
+        string Account(Guid id) => accounts.TryGetValue(id, out var a) ? $"{a.Code} · {a.NameAr} | {a.NameEn}" : "";
+        var header = new List<PrintField>
+        {
+            new("from", "من", "From", Account(t.FromAccountId)),
+            new("to", "إلى", "To", Account(t.ToAccountId)),
+            new("description", "البيان", "Description", t.Description),
+            new("reference", "المرجع", "Reference", t.Reference),
+        };
+        if (t.UseInTransit)
+        {
+            header.Add(new PrintField("received", "تاريخ الاستلام", "Received on", received is null ? "نقدية بالطريق | In transit" : received.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+        }
+
+        var totals = new List<PrintField> { new("total", "المبلغ المحوّل", "Amount sent", $"{Money(t.Amount)} {t.CurrencyCode}") };
+        if (t.ToCurrencyCode != t.CurrencyCode)
+        {
+            totals.Add(new PrintField("received", "المبلغ المستلم", "Amount received", $"{Money(t.ToAmount)} {t.ToCurrencyCode}"));
+        }
+
+        return new PrintModel("تحويل نقدية", "Cash transfer", t.DisplayNumber, t.DocumentDate, t.CompanyId, t.BranchId, t.CurrencyCode, header, [], [], totals, t.Amount, t.Notes,
+            t.Status.ToString());
+    }
+}
+
+/// <summary>A custody settlement: the employee, the expenses, and the cash given back or paid.</summary>
+internal sealed class CustodySettlementPrint(TreasuryDbContext db, TreasuryAccess access, IGeneralLedger ledger) : IPrintModelProvider
+{
+    public string DocumentTypeKey => TreasuryDocumentTypes.CustodySettlement;
+
+    public async Task<PrintModel> BuildAsync(Guid documentId, CancellationToken ct)
+    {
+        var s = await db.CustodySettlements.AsNoTracking().Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == documentId, ct) ?? throw ApiException.NotFound();
+        if (!(await access.ScopeAsync(ct)).Allows(s.BranchId))
+        {
+            throw ApiException.NotFound();
+        }
+
+        var custodian = await db.Custodians.AsNoTracking().IgnoreQueryFilters([QueryFilters.SoftDelete]).FirstAsync(c => c.Id == s.CustodianId, ct);
+        var categoryIds = s.Lines.Select(l => l.ExpenseCategoryId).ToList();
+        var categories = await db.ExpenseCategories.AsNoTracking().IgnoreQueryFilters([QueryFilters.SoftDelete]).Where(c => categoryIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, ct);
+        string Money(decimal amount) => amount.ToString("#,##0.00", CultureInfo.InvariantCulture);
+        var rows = new List<IReadOnlyDictionary<string, string>>();
+        foreach (var l in s.Lines.OrderBy(l => l.LineNo))
+        {
+            string name;
+            if (l.ExpenseCategoryId is { } id && categories.TryGetValue(id, out var category))
+            {
+                name = $"{category.NameAr} | {category.NameEn}";
+            }
+            else
+            {
+                var account = await ledger.FindAccountAsync(l.AccountId, ct);
+                name = account is null ? "" : $"{account.Code} · {account.NameAr} | {account.NameEn}";
+            }
+
+            rows.Add(new Dictionary<string, string>
+            {
+                ["line"] = l.LineNo.ToString(CultureInfo.InvariantCulture), ["account"] = name, ["description"] = l.Description ?? "",
+                ["supplier"] = string.Join(" · ", new[] { l.SupplierName, l.InvoiceNumber }.Where(x => !string.IsNullOrWhiteSpace(x))), ["amount"] = Money(l.Total),
+            });
+        }
+
+        return new PrintModel("تسوية عهدة", "Custody settlement", s.DisplayNumber, s.DocumentDate, s.CompanyId, s.BranchId, s.CurrencyCode,
+            [
+                new PrintField("custodian", "الموظف", "Employee", $"{custodian.Code} · {custodian.NameAr} | {custodian.NameEn}"),
+                new PrintField("open", "العهدة قبل التسوية", "Custody before", $"{Money(s.OpenBefore)} {s.CurrencyCode}"),
+                new PrintField("description", "البيان", "Description", s.Description),
+                new PrintField("reference", "المرجع", "Reference", s.Reference),
+            ],
+            [
+                new PrintColumn("line", "#", "#", Numeric: true),
+                new PrintColumn("account", "البند", "Expense"),
+                new PrintColumn("description", "البيان", "Description"),
+                new PrintColumn("supplier", "المورد / الفاتورة", "Supplier / invoice"),
+                new PrintColumn("amount", "المبلغ", "Amount", Numeric: true),
+            ],
+            rows,
+            [
+                new PrintField("expenses", "المصروفات", "Expenses", Money(s.ExpensesTotal)),
+                new PrintField("returned", "المرتجع للخزينة", "Returned", Money(s.ReturnedAmount)),
+                new PrintField("reimbursed", "المصروف للموظف", "Reimbursed", Money(s.ReimbursedAmount)),
+                new PrintField("total", "المسوّى من العهدة", "Settled from custody", $"{Money(s.CustodyAmount)} {s.CurrencyCode}"),
+            ],
+            s.CustodyAmount, s.Notes, s.Status.ToString());
+    }
+}
+
 /// <summary>The print model of an outgoing cheque (the <c>tr.cheque</c> printable): payee, amount, amount in words, date and bank.</summary>
 internal static class ChequePrint
 {
