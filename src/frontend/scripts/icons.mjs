@@ -213,6 +213,13 @@ const ICONS = {
   forklift: ['forklift'],
   // inventory: end
   // purchasing: start
+  award: ['award'],
+  ship: ['ship'],
+  star: ['star'],
+  'file-search': ['file-search'],
+  'git-compare': ['git-compare'],
+  'file-minus': ['file-minus'],
+  gauge: ['gauge'],
   // purchasing: end
   // sales: start
   // sales: end
