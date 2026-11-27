@@ -165,6 +165,15 @@ public sealed record SalesDocumentDto(
     public IReadOnlyList<PaymentDto>? Payments { get; init; }
     public EInvoiceStatus? EInvoiceStatus { get; init; }
 
+    /// <summary>A posted invoice of a customer: what is still open on it in the customer's ledger (document currency).</summary>
+    public decimal? RemainingAmount { get; init; }
+
+    /// <summary>A posted invoice of a customer: what its posted credit notes took off it (document currency).</summary>
+    public decimal? CreditedAmount { get; init; }
+
+    /// <summary>A posted invoice of a customer: what was paid on it, on the spot or collected later (payable − credited − remaining).</summary>
+    public decimal? CollectedAmount { get; init; }
+
     [SensitiveField(Permissions.Sensitive.ViewCost)]
     public decimal? CostTotalBase { get; init; }
 
@@ -543,6 +552,7 @@ public sealed class SalesInvoicesController(
     SalesProgress progress,
     SalesEInvoicing einvoicing,
     IEInvoiceReadiness readiness,
+    IPartnerLedger ledger,
     IDocumentNumbering numbering,
     IDocumentLinks links,
     TenantDatabase database) : ControllerBase
@@ -642,6 +652,7 @@ public sealed class SalesInvoicesController(
         var state = await db.EInvoiceStates.AsNoTracking().FirstOrDefaultAsync(s => s.DocumentId == d.Id, ct);
         var returned = d.Status == DocumentStatus.Posted ? await progress.InvoiceLinesAsync(d.Lines.Select(l => l.Id).ToList(), postedOnly: true, ct: ct) : null;
         var posted = d.Status is DocumentStatus.Posted or DocumentStatus.Cancelled;
+        var settlement = await SettlementAsync(d, ct);
         return SalesDocumentDto.From(d, d.Lines.OrderBy(l => l.LineNo).Select(l => SalesLineDto.From(l) with
         {
             OrderLineId = l.OrderLineId, DeliveryLineId = l.DeliveryLineId, BatchNumber = l.BatchNumber, SerialNumbers = l.Serials, CostBase = posted ? l.CostBase : null,
@@ -653,7 +664,27 @@ public sealed class SalesInvoicesController(
             Payments = d.Payments.OrderBy(p => p.LineNo).Select(p => new PaymentDto(p.LineNo, p.TreasuryAccountId, p.Method, p.Amount, p.Reference)).ToList(),
             EInvoiceStatus = state?.Status, CostTotalBase = posted ? d.CostTotalBase : null,
             MarginBase = posted ? SalesText.Round(d.NetTotal * d.ExchangeRate) - d.CostTotalBase : null,
+            RemainingAmount = settlement?.Remaining, CreditedAmount = settlement?.Credited, CollectedAmount = settlement?.Collected,
         };
+    }
+
+    /// <summary>
+    /// What became of a posted customer invoice: the open remainder of its invoice items in the customer's ledger, what its posted credit notes
+    /// took off, and the rest of the payable as paid (on the spot or by receipts). Null for drafts, cancelled and walk-in invoices.
+    /// </summary>
+    private async Task<(decimal Remaining, decimal Credited, decimal Collected)?> SettlementAsync(SalesInvoice d, CancellationToken ct)
+    {
+        if (d.Status != DocumentStatus.Posted || d.CustomerId is null)
+        {
+            return null;
+        }
+
+        var items = await ledger.ItemsForSourceAsync(d.TypeKey, d.Id, ct);
+        var remaining = items.Where(i => i.Kind == PartnerEntryKind.Invoice && i.ReversalOfEntryId == null && i.ReversedByEntryId == null).Sum(i => i.Remaining);
+        var credited = await db.CreditNotes.AsNoTracking()
+            .Where(c => c.InvoiceId == d.Id && c.Status == DocumentStatus.Posted && c.ReversalOfId == null)
+            .SumAsync(c => (decimal?)c.Payable, ct) ?? 0;
+        return (remaining, credited, Math.Max(0, d.Payable - credited - remaining));
     }
 }
 
@@ -782,17 +813,68 @@ public sealed class CreditNotesController(SalesDbContext db, SalesAccess access,
 /// <summary>An open invoice of a customer to collect: its open items' remaining amount.</summary>
 public sealed record OpenInvoiceDto(Guid InvoiceId, string Number, DateOnly Date, DateOnly? DueDate, string CurrencyCode, decimal Total, decimal Remaining, bool Overdue);
 
+/// <summary>An open invoice to collect, of any of the user's customers: its type (the ledger's source type), customer and remainder in base currency too.</summary>
+public sealed record DueInvoiceDto(Guid InvoiceId, string TypeKey, string Number, DateOnly Date, DateOnly DueDate, Guid CustomerId, string CurrencyCode, decimal Total,
+    decimal Remaining, decimal RemainingBase, bool Overdue);
+
+/// <summary>
+/// The invoices of a company still to collect (the sales home): how many, how many overdue, the remainder in base currency, and the first rows by due
+/// date. <c>Truncated</c> when the customers with open invoices were more than were read.
+/// </summary>
+public sealed record DueInvoicesDto(int Count, int OverdueCount, decimal RemainingBase, decimal OverdueBase, bool Truncated, IReadOnlyList<DueInvoiceDto> Rows);
+
 /// <summary>
 /// Collections (SPEC §7 step 5): a P7 receipt voucher of a customer (cash, transfer, cheque into the safe, card recorded) allocated to invoices,
 /// oldest-first, or kept as an advance. Treasury rights, limits and approval rules apply (the voucher is the treasury's document).
 /// </summary>
 [ApiController]
 [Route("api/sales/collections")]
-public sealed class CollectionsController(SalesDbContext db, SalesAccess access, CollectionService collections, IPartnerLedger ledger, TimeProvider time) : ControllerBase
+public sealed class CollectionsController(SalesDbContext db, SalesAccess access, CollectionService collections, IPartnerLedger ledger, SalesLookups lookups,
+    TimeProvider time) : ControllerBase
 {
+    /// <summary>The most customers whose open items one call reads (one ledger query each).</summary>
+    internal const int MaxDueCustomers = 500;
+
     [HttpPost]
     [HasPermission(SalesModule.Collections, PermissionAction.Create)]
     public Task<VoucherInfo> Collect(CollectBody body, CancellationToken ct) => collections.CollectAsync(body, ct);
+
+    /// <summary>
+    /// The posted invoices still open in the customers' ledger (the user's customers and branches), oldest due first: the count, the overdue ones
+    /// and the remainder in base currency, with the first <c>take</c> rows. Each row's <c>typeKey</c> is the source type of its ledger item.
+    /// </summary>
+    [HttpGet("due")]
+    [HasPermission(SalesModule.Collections, PermissionAction.View)]
+    public async Task<DueInvoicesDto> Due([FromQuery] Guid companyId, [FromQuery] int take = 10, CancellationToken ct = default)
+    {
+        var company = await lookups.CompanyAsync(companyId, ct) ?? throw ApiException.NotFound();
+        var today = SalesText.Today(time, company.TimeZone);
+        var candidates = await (await access.FilterAsync(db.Invoices.AsNoTracking(), d => d.CustomerId, ct))
+            .Where(i => i.CompanyId == companyId && i.CustomerId != null && i.Status == DocumentStatus.Posted && i.ReversalOfId == null && i.PaidAmount < i.Payable)
+            .OrderBy(i => i.DueDate ?? i.DocumentDate)
+            .Select(i => new { i.Id, i.TypeKey, i.Number, i.DocumentDate, CustomerId = i.CustomerId!.Value, i.CurrencyCode, i.Total })
+            .ToListAsync(ct);
+        var invoices = candidates.ToDictionary(i => i.Id);
+        var customers = candidates.Select(i => i.CustomerId).Distinct().ToList();
+        var rows = new List<DueInvoiceDto>();
+        foreach (var customer in customers.Take(MaxDueCustomers))
+        {
+            var open = (await ledger.OpenItemsAsync(companyId, customer, PartnerRole.Customer, null, ct))
+                .Where(i => i.Kind == PartnerEntryKind.Invoice && i.Remaining > 0 && invoices.TryGetValue(i.SourceId, out var inv) && inv.TypeKey == i.SourceType);
+            rows.AddRange(open.GroupBy(i => i.SourceId).Select(g =>
+            {
+                var inv = invoices[g.Key];
+                var due = g.Min(i => i.DueDate);
+                return new DueInvoiceDto(inv.Id, inv.TypeKey, inv.Number!, inv.DocumentDate, due, inv.CustomerId, inv.CurrencyCode, inv.Total, g.Sum(i => i.Remaining),
+                    g.Sum(i => i.RemainingBase), g.Any(i => i.DueDate < today));
+            }));
+        }
+
+        var ordered = rows.OrderBy(r => r.DueDate).ThenBy(r => r.Date).ToList();
+        var overdue = ordered.Where(r => r.Overdue).ToList();
+        return new DueInvoicesDto(ordered.Count, overdue.Count, ordered.Sum(r => r.RemainingBase), overdue.Sum(r => r.RemainingBase), customers.Count > MaxDueCustomers,
+            ordered.Take(Math.Clamp(take, 0, 200)).ToList());
+    }
 
     [HttpGet("open-invoices")]
     [HasPermission(SalesModule.Collections, PermissionAction.View)]

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { ApiError } from '../../core/api/api-error';
 import { PublicShareApi } from '../../core/api/api-workspace';
 import type { PublicShareDto } from '../../core/api/api-types';
 import { ErrorMessages } from '../../core/errors/error-messages';
@@ -16,6 +17,20 @@ import { Skeleton } from '../../shared/ui/skeleton';
 import { FINAL_CODES, publicErrorCode } from './public-error';
 
 type Phase = 'loading' | 'ready' | 'error';
+
+/**
+ * A shared quotation's answers (P12, ADR 0014 §7; Sales' share-link handler runs inside the response): an expired one can no longer be
+ * accepted (410, the link stays unanswered: it may still be rejected); one replaced by a revision, answered meanwhile by phone, or not
+ * released has nothing more to offer. Other document types never answer these codes.
+ */
+const QUOTATION_EXPIRED = 'SA_QUOTATION_EXPIRED';
+const QUOTATION_FINAL = ['SA_QUOTATION_SUPERSEDED', 'SA_QUOTATION_ANSWERED', 'SA_SOURCE_NOT_RELEASED'];
+
+/** The validity date an expired quotation's answer carries (`details.validUntil`), or today. */
+function expiryOf(failure: unknown): string {
+  const value = ApiError.from(failure).details['validUntil'];
+  return typeof value === 'string' && value ? value : new Date().toISOString().slice(0, 10);
+}
 
 /**
  * A shared document (`/s/:token`, no sign-in): who shares it, the document, its amount and date,
@@ -82,12 +97,16 @@ type Phase = 'loading' | 'ready' | 'error';
                   <mk-field for="responder-comment" [label]="'public.comment' | t" [control]="form.controls.comment">
                     <textarea mkInput autosize id="responder-comment" formControlName="comment" rows="3" dir="auto"></textarea>
                   </mk-field>
-                  @if (error()) {
+                  @if (expiredOn(); as date) {
+                    <p class="message error" role="alert"><mk-icon name="clock" [size]="18" />{{ 'sales.share.expired' | t: { date: (date | mkDate) } }}</p>
+                  } @else if (error()) {
                     <p class="message error" role="alert"><mk-icon name="exclamation-circle" [size]="18" />{{ error() }}</p>
                   }
                   <div class="buttons">
                     <button type="button" mkButton="outlined" [loading]="busy() === 'reject'" [disabled]="!!busy()" (click)="respond(false)">{{ 'public.share.reject' | t }}</button>
-                    <button type="button" mkButton="filled" [loading]="busy() === 'accept'" [disabled]="!!busy()" (click)="respond(true)"><mk-icon name="check" />{{ 'public.share.accept' | t }}</button>
+                    @if (!expiredOn()) {
+                      <button type="button" mkButton="filled" [loading]="busy() === 'accept'" [disabled]="!!busy()" (click)="respond(true)"><mk-icon name="check" />{{ 'public.share.accept' | t }}</button>
+                    }
                   </div>
                 </form>
               }
@@ -116,6 +135,8 @@ export class PublicSharePage {
   protected readonly busy = signal<'accept' | 'reject' | null>(null);
   protected readonly pdfBusy = signal(false);
   protected readonly pdfUrl = signal<SafeResourceUrl | null>(null);
+  /** A quotation past its validity (SA_QUOTATION_EXPIRED): it can still be rejected, no longer accepted. */
+  protected readonly expiredOn = signal<string | null>(null);
   private objectUrl: string | null = null;
   protected readonly form = inject(FormBuilder).nonNullable.group({ name: ['', [Validators.required, Validators.maxLength(120)]], comment: [''] });
 
@@ -131,6 +152,7 @@ export class PublicSharePage {
 
   protected async load(): Promise<void> {
     this.phase.set('loading');
+    this.expiredOn.set(null);
     try {
       this.share.set(await this.api.view(this.token()));
       this.phase.set('ready');
@@ -180,7 +202,8 @@ export class PublicSharePage {
     } catch (failure) {
       const code = publicErrorCode(failure);
       if (code === 'ALREADY_RESPONDED') await this.load();
-      else if (FINAL_CODES.includes(code)) this.fail(failure);
+      else if (code === QUOTATION_EXPIRED) this.expiredOn.set(expiryOf(failure));
+      else if (FINAL_CODES.includes(code) || QUOTATION_FINAL.includes(code)) this.fail(failure);
       else this.error.set(this.errors.describe(failure));
     } finally {
       this.busy.set(null);
@@ -189,7 +212,7 @@ export class PublicSharePage {
 
   private fail(failure: unknown): void {
     const code = publicErrorCode(failure);
-    this.retryable.set(!FINAL_CODES.includes(code));
+    this.retryable.set(!FINAL_CODES.includes(code) && !QUOTATION_FINAL.includes(code));
     this.message.set(this.i18n.has(`errors.${code}`) ? this.i18n.t(`errors.${code}`) : this.errors.describe(failure));
     this.phase.set('error');
   }

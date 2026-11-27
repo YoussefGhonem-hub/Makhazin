@@ -23366,6 +23366,54 @@
         }
       }
     },
+    "/api/sales/collections/due": {
+      "get": {
+        "tags": [
+          "Collections"
+        ],
+        "parameters": [
+          {
+            "name": "companyId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "take",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DueInvoicesDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DueInvoicesDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DueInvoicesDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sales/collections/open-invoices": {
       "get": {
         "tags": [
@@ -41024,6 +41072,102 @@
           "amount": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "DueInvoiceDto": {
+        "required": [
+          "invoiceId",
+          "typeKey",
+          "number",
+          "date",
+          "dueDate",
+          "customerId",
+          "currencyCode",
+          "total",
+          "remaining",
+          "remainingBase",
+          "overdue"
+        ],
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "typeKey": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          },
+          "remaining": {
+            "type": "number",
+            "format": "double"
+          },
+          "remainingBase": {
+            "type": "number",
+            "format": "double"
+          },
+          "overdue": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DueInvoicesDto": {
+        "required": [
+          "count",
+          "overdueCount",
+          "remainingBase",
+          "overdueBase",
+          "truncated",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "overdueCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "remainingBase": {
+            "type": "number",
+            "format": "double"
+          },
+          "overdueBase": {
+            "type": "number",
+            "format": "double"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DueInvoiceDto"
+            }
           }
         }
       },
@@ -59065,6 +59209,27 @@
                 "$ref": "#/components/schemas/EInvoiceStatus"
               }
             ]
+          },
+          "remainingAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "creditedAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "collectedAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           },
           "costTotalBase": {
             "type": [
