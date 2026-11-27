@@ -12,7 +12,7 @@ colour, font, size and motion value comes from [design/tokens.css](../../design/
 | `npm run build` | Checks the translations, then a production build |
 | `npm test` | Unit tests (Vitest, through `ng test`) |
 | `npm run lint` | Checks the translations, then ESLint (angular-eslint) |
-| `npm run e2e` | Playwright: behaviour checks and screenshots of the main screens in Arabic/English × light/dark × touch/desktop, with the API mocked (`e2e/mock-api.ts`) |
+| `npm run e2e` | Playwright: behaviour checks and screenshots of the main screens in Arabic/English × light/dark × touch/desktop, with the API mocked (`e2e/mock-api.ts`). The dev server runs on port 4377; set `PW_PORT` to use another, so that two worktrees running at once each test their own code (`reuseExistingServer` would otherwise share one server) |
 | `npm run e2e:update` | Re-records the screenshots in `e2e/baselines/<platform>/` (win32 is committed; CI on Linux records its own set on the first run and uploads it as the `e2e-baselines-linux` artifact) |
 | `npm run api:types` | Regenerates `src/app/core/api/schema.d.ts` from `openapi/v1.json` |
 | `npm run i18n:check` | Fails when a key is missing in either language of any catalog (core and modules), a key is defined in two catalogs, a module catalog has keys outside its namespace, a catalog is not registered, the code uses a key no catalog has, or a module uses another module's keys |
@@ -69,8 +69,8 @@ Shared by every module screen (P5–P13); each has unit tests and a section in `
 
 ## Module screen recipe (Stage 2)
 
-Every Stage 2 module already has its folder, its registry lines and its placeholder, so a module's
-work touches **only its own files**. `<m>` is `accounting`, `partners`, `treasury`, `tax`,
+Every Stage 2 module has its folder and its registry lines, so work on one module touches **only
+its own files**. `<m>` is `accounting`, `partners`, `treasury`, `tax`,
 `inventory`, `purchasing`, `sales` or `pos` (`access` for the roles-scope additions).
 
 | What | Your file | Registered in (already done) |
@@ -177,3 +177,16 @@ block lacks something, build it in your own folder and report it; do not fork th
 Generated files may conflict: for `icons.generated.ts`, keep both sides of `scripts/icons.mjs` and
 run `npm run icons`; for `openapi/v1.json` and `schema.d.ts`, regenerate from the merged backend
 (`npm run api:types`) instead of merging by hand.
+
+### Links between modules
+
+A module links to another module's screens by route; it does not rebuild them.
+
+| From | To | Contract |
+| --- | --- | --- |
+| A posted purchase bill ("Pay") or sales invoice ("Collect") | Treasury voucher | `/treasury/payments/new` or `/treasury/receipts/new` with `?partner=<id>&sourceType=<type>&sourceId=<id>`. The voucher pre-allocates the partner's open item with that source; an item on payment hold is shown and not allocated. The source types are `pu.bill`, `sa.invoice` and `sa.posSale`. |
+| A journal panel on any document | Accounting | `/accounting/entries/:entryId`, linked only with `gl.reports.view`. |
+| A purchase receipt in a multi-step warehouse | Inventory | `/inventory/flows/:flowId`, linked with `inv.flows.view`. |
+| Vendor and customer pages | Partners | `/partners/:id` (master record), `/partners/:id/statement`, and `/partners/reports/aging?role=Customer\|Vendor` for aging. |
+| Partner page | Sales and purchasing | `/sales/customers/:partnerId` and `/purchasing/vendors/:partnerId`. |
+| Reorder suggestions | Purchasing | Inventory turns suggestions into purchase requests; request lines that came from one link back to `/inventory/replenishment`. |
