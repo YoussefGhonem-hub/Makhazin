@@ -112,5 +112,8 @@ public sealed class TaxModule : IModule
         services.AddDefaultRoleGrants(SystemRoles.PurchasingOfficer, K(Codes, PermissionAction.View), K(Categories, PermissionAction.View));
         services.AddDefaultRoleGrants(SystemRoles.SalesRep, K(Codes, PermissionAction.View), K(Categories, PermissionAction.View));
         services.AddDefaultRoleGrants(SystemRoles.SalesManager, K(Codes, PermissionAction.View), K(Categories, PermissionAction.View));
+        // The treasurer puts a tax code on expense lines; the storekeeper sets an item's tax category on the item form.
+        services.AddDefaultRoleGrants(SystemRoles.Treasurer, K(Codes, PermissionAction.View));
+        services.AddDefaultRoleGrants(SystemRoles.Storekeeper, K(Categories, PermissionAction.View));
     }
 }

@@ -182,6 +182,8 @@ public sealed class TreasuryModule : IModule
         services.AddDefaultGrantExclusions(SystemRoles.BranchManager, K(Setup, PermissionAction.Create), K(Setup, PermissionAction.Edit));
         // The treasurer works their own box ("خزينته بس": the box lists them), sees its balance, and picks the box on a voucher.
         services.AddDefaultRoleGrants(SystemRoles.Treasurer, K(Accounts, PermissionAction.View), TreasuryPermissions.ViewBalances);
+        // ...and picks the expense category of an expense voucher or a custody settlement (read only; categories stay the finance manager's to edit).
+        services.AddDefaultRoleGrants(SystemRoles.Treasurer, K(Setup, PermissionAction.View));
         // Managers and the auditor see every box and bank of their branches, with balances; the finance manager posts into closed periods' corrections elsewhere.
         services.AddDefaultRoleGrants(SystemRoles.BranchManager, TreasuryPermissions.ViewBalances, TreasuryPermissions.AllAccounts);
         services.AddDefaultRoleGrants(SystemRoles.FinanceManager, TreasuryPermissions.ViewBalances, TreasuryPermissions.AllAccounts);

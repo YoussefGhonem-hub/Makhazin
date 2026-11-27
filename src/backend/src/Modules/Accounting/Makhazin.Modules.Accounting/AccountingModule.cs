@@ -128,6 +128,18 @@ public sealed class AccountingModule : IModule
             Permissions.Key(PostingSetup, PermissionAction.Edit));
         // The finance manager closes periods and posts the corrections of a closed period.
         services.AddDefaultRoleGrants(SystemRoles.FinanceManager, Permissions.Sensitive.PostClosedPeriod);
+
+        // Reference data the other roles' documents pick from (read only): the voucher, internal issue and purchase line accounts and
+        // cost centers, and the currency and day's rate of vouchers, purchase and sales documents.
+        foreach (var role in new[] { SystemRoles.Treasurer, SystemRoles.Storekeeper, SystemRoles.PurchasingOfficer })
+        {
+            services.AddDefaultRoleGrants(role, Permissions.Key(Accounts, PermissionAction.View), Permissions.Key(Dimensions, PermissionAction.View));
+        }
+
+        foreach (var role in new[] { SystemRoles.Treasurer, SystemRoles.PurchasingOfficer, SystemRoles.SalesRep, SystemRoles.SalesManager })
+        {
+            services.AddDefaultRoleGrants(role, Permissions.Key(Currencies, PermissionAction.View));
+        }
     }
 
     private static PostingPurposeDefinition[] Purposes()

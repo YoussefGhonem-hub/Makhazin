@@ -119,8 +119,15 @@ public sealed class PartnersModule : IModule
             ResourceArea.In(Reports, AccessArea.Reports, AccessFacets.Financial, AccessFacets.Sales, AccessFacets.Purchasing),
             ResourceArea.In(Reports, AccessArea.AccountingAndTreasury, AccessFacets.Receivables, AccessFacets.Payables));
         services.AddDefaultGrantExclusions(SystemRoles.Accountant, Permissions.Key(Setup, PermissionAction.Create), Permissions.Key(Setup, PermissionAction.Edit));
-        // The treasurer pays and collects for customers and vendors: they see them.
-        services.AddDefaultRoleGrants(SystemRoles.Treasurer, Permissions.Key(Partners, PermissionAction.View));
+        // The treasurer pays and collects for customers and vendors: they see them, and the open items a voucher is allocated to.
+        services.AddDefaultRoleGrants(SystemRoles.Treasurer, Permissions.Key(Partners, PermissionAction.View), Permissions.Key(Ledger, PermissionAction.View));
+        // The storekeeper sees who goods come from and go to (receipts, deliveries, batch tracking).
+        services.AddDefaultRoleGrants(SystemRoles.Storekeeper, Permissions.Key(Partners, PermissionAction.View));
+        // The partner form's group and payment-term fields, for the roles that add customers or vendors.
+        foreach (var role in new[] { SystemRoles.SalesRep, SystemRoles.SalesManager, SystemRoles.PurchasingOfficer })
+        {
+            services.AddDefaultRoleGrants(role, Permissions.Key(Setup, PermissionAction.View));
+        }
     }
 
     /// <summary>Daily: the overdue-invoice alert in every tenant (when the host runs Hangfire).</summary>

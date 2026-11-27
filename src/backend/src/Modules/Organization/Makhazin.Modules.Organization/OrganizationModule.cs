@@ -51,6 +51,9 @@ public sealed class OrganizationModule : IModule
         {
             services.AddDefaultRoleGrants(role, Permissions.Key(Companies, PermissionAction.View), Permissions.Key(Branches, PermissionAction.View));
         }
+
+        // The accountant picks the company on the ledger, tax and closing screens.
+        services.AddDefaultRoleGrants(SystemRoles.Accountant, Permissions.Key(Companies, PermissionAction.View));
     }
 }
 

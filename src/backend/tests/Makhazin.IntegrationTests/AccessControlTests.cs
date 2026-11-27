@@ -320,7 +320,16 @@ public sealed class AccessControlTests(ApiHostFixture host)
             var accountant = await access.Roles.Include(r => r.Permissions).FirstAsync(r => r.Key == SystemRoles.Accountant);
             accountant.Permissions.RemoveAll(p => p.PermissionKey is "gl.journals.post" or "bp.ledger.create");
             accountant.Permissions.Add(new RolePermission { RoleId = accountant.Id, PermissionKey = "org.branches.view" });
-            accountant.Permissions.Add(new RolePermission { RoleId = accountant.Id, PermissionKey = "org.companies.view", IsDenied = true });
+            // A deny of a permission that is (now) one of the role's defaults: the upgrade must keep the deny, not grant it again.
+            if (accountant.Permissions.FirstOrDefault(p => p.PermissionKey == "org.companies.view") is { } companies)
+            {
+                companies.IsDenied = true;
+            }
+            else
+            {
+                accountant.Permissions.Add(new RolePermission { RoleId = accountant.Id, PermissionKey = "org.companies.view", IsDenied = true });
+            }
+
             var custom = new Role { NameAr = "مخصص", NameEn = "Custom" };
             custom.Permissions.Add(new RolePermission { RoleId = custom.Id, PermissionKey = "org.branches.view" });
             access.Roles.Add(custom);
