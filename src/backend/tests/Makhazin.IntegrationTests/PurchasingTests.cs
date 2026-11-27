@@ -612,6 +612,37 @@ public sealed class PurchasingTests(ApiHostFixture host)
             .GetProperty("unitPrice").GetDecimal());
     }
 
+    [Fact]
+    public async Task The_journal_of_a_posted_receipt_and_bill_is_shown_only_to_users_who_may_see_purchase_prices()
+    {
+        var pu = await Pu.SetupAsync(Factory);
+        var owner = pu.Owner;
+        var item = await pu.Inv.ItemAsync("PU-JR", "صنف القيد المخفي");
+        var vendor = await pu.VendorAsync("مورد القيد");
+        var order = await pu.OrderAsync(vendor, "2026-11-02", (item, 10m, 40m));
+        var receipt = await pu.ReceiveAsync(order, "2026-11-03", (10m, []));
+        var bill = await pu.BillFromOrderAsync(order, "2026-11-04", "JR-1", 40m);
+        string[] view = ["pu.receipts.view", "pu.bills.view"];
+        async Task<HttpClient> ClerkAsync(string name, params string[] permissions) =>
+            await pu.Inv.InviteAsync(Pu.Id(await owner.PostJson("/api/roles", new { nameAr = name, nameEn = name, requiresTwoFactor = false, permissions }).OkJson()),
+                new { allBranches = true });
+        async Task<int> JournalAsync(HttpClient client, string url) => (await client.GetAsync(url).OkJson()).GetProperty("ledgerEntries").GetArrayLength();
+
+        // The storekeeper receives without prices: the receipt's journal (its value) stays hidden, as on its lines.
+        using var keeper = await pu.Inv.InviteAsync(SystemRoles.Storekeeper);
+        Assert.Equal(0, await JournalAsync(keeper, $"/api/purchasing/receipts/{receipt}"));
+        using var blind = await ClerkAsync("قيد بدون أسعار", view);
+        Assert.Equal(0, await JournalAsync(blind, $"/api/purchasing/receipts/{receipt}"));
+        Assert.Equal(0, await JournalAsync(blind, $"/api/purchasing/bills/{bill}"));
+
+        // With the permission (and for the owner) the journal is there.
+        using var seeing = await ClerkAsync("قيد بالأسعار", [.. view, Permissions.Sensitive.ViewPurchasePrice]);
+        Assert.True(await JournalAsync(seeing, $"/api/purchasing/receipts/{receipt}") > 0);
+        Assert.True(await JournalAsync(seeing, $"/api/purchasing/bills/{bill}") > 0);
+        Assert.True(await JournalAsync(owner, $"/api/purchasing/receipts/{receipt}") > 0);
+        Assert.True(await JournalAsync(owner, $"/api/purchasing/bills/{bill}") > 0);
+    }
+
     // ---------------------------------------------------------------------------------------------
     // Module gating, tenants, branches
     // ---------------------------------------------------------------------------------------------

@@ -180,15 +180,17 @@ public sealed class ReceiptsController(
     {
         var d = await FindAsync(id, ct);
         var state = await progress.ReceiptLinesAsync(d.Lines.Select(l => l.Id).ToList(), ct: ct);
-        var journal = d.Status is DocumentStatus.Posted or DocumentStatus.Cancelled || d.FlowId is not null ? await ledger.EntriesForSourceAsync(d.TypeKey, d.Id, ct) : [];
+        // The journal's totals are the receipt's value (purchase prices): only for users who may see them.
         var prices = await access.SeesPricesAsync(ct);
+        var journal = prices && (d.Status is DocumentStatus.Posted or DocumentStatus.Cancelled || d.FlowId is not null)
+            ? await ledger.EntriesForSourceAsync(d.TypeKey, d.Id, ct) : [];
         return new ReceiptDto(d.Id, d.Number, d.DraftReference, d.Status, d.DocumentDate, d.CompanyId, d.BranchId, d.VendorId, d.OrderId, d.RootOrderId, d.WarehouseId, d.CurrencyCode,
             d.ExchangeRate, d.VendorDeliveryNote, d.Description, d.Reference, d.Notes, d.FlowId, d.FlowSteps, d.TotalQuantity, d.TotalValueBase, d.ReversalOfId, d.ReversedById,
             d.Lines.OrderBy(l => l.LineNo).Select(l => new ReceiptLineDto(l.Id, l.LineNo, l.OrderLineId, l.OrderRootLineId, l.ItemId, l.Description, l.UnitId, l.IsStock, l.Quantity,
                 l.BaseQuantity, l.RejectedBaseQuantity, l.UnitPrice, l.UnitCostBase, l.ValueBase, l.LocationId, l.ExpectedDate, state[l.Id].Billed, state[l.Id].Returned,
                 d.Lots.Where(x => x.LineId == l.Id).Select(x => new ReceiptLotDto(x.Id, x.LineId, x.BatchNumber, x.ProductionDate, x.ExpiryDate, x.Quantity, x.BaseQuantity, x.Serials))
                     .ToList())).ToList(),
-            prices ? journal : [], Convert.ToBase64String(d.RowVersion));
+            journal, Convert.ToBase64String(d.RowVersion));
     }
 }
 
@@ -293,7 +295,8 @@ public sealed class BillsController(
             .FirstOrDefaultAsync(ct);
         var exceptions = await db.MatchExceptions.AsNoTracking().Where(e => e.BillId == d.Id).ToListAsync(ct);
         var items = posted ? await partnerLedger.ItemsForSourceAsync(d.TypeKey, d.Id, ct) : [];
-        var journal = posted ? await ledger.EntriesForSourceAsync(d.TypeKey, d.Id, ct) : [];
+        // The journal's totals are the bill's amounts (purchase prices): only for users who may see them.
+        var journal = posted && await access.SeesPricesAsync(ct) ? await ledger.EntriesForSourceAsync(d.TypeKey, d.Id, ct) : [];
         return new BillDto(d.Id, d.Number, d.DraftReference, d.Status, d.DocumentDate, d.CompanyId, d.BranchId, d.VendorId, d.VendorInvoiceNumber, d.VendorInvoiceDate, d.DueDate,
             d.PaymentTermId, d.CurrencyCode, d.ExchangeRate, d.PricesIncludeTax, d.OrderId, d.Description, d.Reference, d.Notes, d.NetTotal, d.TaxTotal, d.WithholdingTotal, d.Total,
             d.Payable, d.TotalBase, d.MatchStatus, hold is null ? null : HoldService.ToDto(hold), exceptions.Select(PurchasingReports.ToDto).ToList(), items, d.ReversalOfId,
@@ -389,7 +392,9 @@ public sealed class DebitNotesController(PurchasingDbContext db, PurchasingAcces
     private async Task<DebitNoteDto> GetAsync(Guid id, CancellationToken ct)
     {
         var d = await (await access.FilterAsync(db.DebitNotes.AsNoTracking().Include(x => x.Lines), ct)).FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw ApiException.NotFound();
-        var journal = d.Status is DocumentStatus.Posted or DocumentStatus.Cancelled ? await ledger.EntriesForSourceAsync(d.TypeKey, d.Id, ct) : [];
+        // The journal's totals are the vendor's amounts (purchase prices): only for users who may see them.
+        var journal = d.Status is DocumentStatus.Posted or DocumentStatus.Cancelled && await access.SeesPricesAsync(ct)
+            ? await ledger.EntriesForSourceAsync(d.TypeKey, d.Id, ct) : [];
         return new DebitNoteDto(d.Id, d.Number, d.DraftReference, d.Status, d.DocumentDate, d.CompanyId, d.BranchId, d.VendorId, d.BillId, d.ReturnId, d.CurrencyCode, d.ExchangeRate,
             d.VendorReference, d.Reason, d.Reference, d.Notes, d.NetTotal, d.TaxTotal, d.Payable, d.TotalBase, d.ReversalOfId, d.ReversedById,
             d.Lines.OrderBy(l => l.LineNo).Select(l => new DebitNoteLineDto(l.Id, l.LineNo, l.Kind, l.BillLineId, l.ReturnLineId, l.ItemId, l.AccountId, l.Description, l.Quantity,
@@ -457,7 +462,9 @@ public sealed class LandedCostsController(PurchasingDbContext db, PurchasingAcce
     private async Task<LandedCostDto> GetAsync(Guid id, CancellationToken ct)
     {
         var d = await FindAsync(id, ct);
-        var journal = d.Status is DocumentStatus.Posted or DocumentStatus.Cancelled ? await ledger.EntriesForSourceAsync(d.TypeKey, d.Id, ct) : [];
+        // The journal's totals are the vendor's amounts (purchase prices): only for users who may see them.
+        var journal = d.Status is DocumentStatus.Posted or DocumentStatus.Cancelled && await access.SeesPricesAsync(ct)
+            ? await ledger.EntriesForSourceAsync(d.TypeKey, d.Id, ct) : [];
         return new LandedCostDto(d.Id, d.Number, d.DraftReference, d.Status, d.DocumentDate, d.CompanyId, d.BranchId, d.VendorId, d.VendorInvoiceNumber, d.VendorInvoiceDate, d.Method,
             d.CurrencyCode, d.ExchangeRate, d.Description, d.Reference, d.Notes, d.NetTotal, d.TaxTotal, d.Payable, d.AllocatedBase, d.ReversalOfId, d.ReversedById,
             d.Charges.OrderBy(c => c.LineNo).Select(c => new LandedCostChargeDto(c.Id, c.LineNo, c.Kind, c.Description, c.Amount, c.TaxCategoryId, DocumentLines.Codes(c.TaxCodeIds),

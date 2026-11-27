@@ -1,6 +1,791 @@
 {
   "purchasing": {
     "title": "Purchasing",
-    "placeholder": "The screens of this section are on their way and will appear here."
+    "nav": {
+      "requests": "Purchase requests",
+      "rfqs": "Requests for quotation",
+      "orders": "Purchase orders",
+      "receipts": "Goods receipts",
+      "bills": "Vendor bills",
+      "returns": "Purchase returns",
+      "debitNotes": "Vendor debit notes",
+      "landedCosts": "Landed costs",
+      "priceLists": "Vendor price lists",
+      "reports": "Purchasing reports",
+      "settings": "Purchasing settings"
+    },
+    "types": {
+      "request": "Purchase request",
+      "rfq": "Request for quotation",
+      "order": "Purchase order",
+      "receipt": "Goods receipt",
+      "bill": "Vendor bill",
+      "return": "Purchase return",
+      "debitNote": "Vendor debit note",
+      "landedCost": "Landed cost"
+    },
+    "lists": {
+      "request": {
+        "title": "Purchase requests",
+        "hint": "What departments ask to buy, by hand or from the replenishment suggestions.",
+        "new": "New request",
+        "emptyTitle": "No purchase requests yet",
+        "emptyMessage": "A request names what is needed, how much and by when. Released, it becomes an RFQ or a purchase order."
+      },
+      "rfq": {
+        "title": "Requests for quotation",
+        "hint": "Ask several vendors for prices, then compare and award.",
+        "new": "New RFQ",
+        "emptyTitle": "No requests for quotation yet",
+        "emptyMessage": "Send the same lines to several vendors and compare their prices, lead times and payment terms."
+      },
+      "order": {
+        "title": "Purchase orders",
+        "hint": "Orders to vendors in their currency, approved above the threshold.",
+        "new": "New purchase order",
+        "emptyTitle": "No purchase orders yet",
+        "emptyMessage": "Create an order, or copy one from a released request or an RFQ award."
+      },
+      "receipt": {
+        "title": "Goods receipts",
+        "hint": "What came from the vendors, against their orders.",
+        "new": "Receive against an order",
+        "emptyTitle": "No goods receipts yet",
+        "emptyMessage": "A receipt is copied from a released purchase order: choose the order and type what really came."
+      },
+      "bill": {
+        "title": "Vendor bills",
+        "hint": "Bills from receipts, orders or expenses, with the three-way match and payment holds.",
+        "new": "New bill",
+        "emptyTitle": "No vendor bills yet",
+        "emptyMessage": "Copy a bill from receipts or an order, or enter a service or expense bill."
+      },
+      "return": {
+        "title": "Purchase returns",
+        "hint": "Goods sent back to vendors, linked to their receipts.",
+        "new": "Return goods",
+        "emptyTitle": "No purchase returns yet",
+        "emptyMessage": "A return is copied from a posted goods receipt and leaves at the receipt's cost."
+      },
+      "debitNote": {
+        "title": "Vendor debit notes",
+        "hint": "Credits from vendors: returns after billing, price differences, rebates.",
+        "new": "New debit note",
+        "emptyTitle": "No vendor debit notes yet",
+        "emptyMessage": "A debit note against a bill also resolves its payment hold."
+      },
+      "landedCost": {
+        "title": "Landed costs",
+        "hint": "Freight, customs and insurance spread over the receipts they belong to.",
+        "new": "New landed cost",
+        "emptyTitle": "No landed costs yet",
+        "emptyMessage": "Enter the freight or customs bill and choose the receipt lines it is spread over."
+      }
+    },
+    "doc": {
+      "newNumber": "New",
+      "newLabel": "New draft",
+      "created": "{number} was created.",
+      "saved": "Saved.",
+      "saveFirst": "Attachments and comments are available once the document is saved.",
+      "needLines": "Add at least one line.",
+      "isReversal": "Reversal",
+      "cancelledBecause": "Cancelled: {reason}"
+    },
+    "fields": {
+      "date": "Date",
+      "postingDate": "Posting date",
+      "branch": "Branch",
+      "warehouse": "Warehouse",
+      "vendor": "Vendor",
+      "currency": "Currency",
+      "exchangeRate": "Exchange rate",
+      "expectedDate": "Expected on",
+      "neededBy": "Needed by",
+      "costCenter": "Cost center",
+      "reference": "Reference",
+      "description": "Description",
+      "notes": "Notes",
+      "reason": "Reason",
+      "vendorReference": "Vendor's reference",
+      "vendorDeliveryNote": "Vendor's delivery note",
+      "vendorInvoiceNumber": "Vendor invoice no.",
+      "vendorInvoiceDate": "Vendor invoice date",
+      "dueDate": "Due date",
+      "responseDueDate": "Reply by",
+      "suggestedVendor": "Suggested vendor",
+      "pricesIncludeTax": "Prices",
+      "pricesIncludeTaxHint": "Prices include tax"
+    },
+    "units": {
+      "days": "days"
+    },
+    "lines": {
+      "expenseAccount": "Expense account"
+    },
+    "totals": {
+      "tax": "Taxes",
+      "withholding": "Tax withheld"
+    },
+    "journal": {
+      "title": "Journal entries",
+      "reversal": "Reversal"
+    },
+    "home": {
+      "hint": "From the request to the payment: what is open, late or held.",
+      "newRequest": "New request",
+      "newOrder": "New purchase order",
+      "figures": "Purchasing at a glance",
+      "openOrders": "Open purchase orders",
+      "lateLines": {
+        "one": "{count} line is late",
+        "other": "{count} lines are late"
+      },
+      "billsOnHold": "Bills on payment hold",
+      "awaitingApproval": "Orders awaiting approval",
+      "inWarehouse": "Receipts in the warehouse",
+      "lateReceipts": "Late deliveries",
+      "attention": "Needs attention",
+      "allClear": "Nothing is late or held. All clear.",
+      "kind": {
+        "late": "Late",
+        "hold": "On hold"
+      },
+      "lateBy": {
+        "one": "{item}: {count} day late",
+        "other": "{item}: {count} days late"
+      },
+      "documents": "Purchasing documents"
+    },
+    "request": {
+      "header": "Request",
+      "help": "Say what is needed, how much and by when. Once released, the request is copied into an RFQ or a purchase order; each line is taken once.",
+      "estimatedPrice": "Estimated price",
+      "source": "Source",
+      "suggestion": "Replenishment",
+      "suggestionHint": "This line came from a replenishment suggestion. Open the suggestions",
+      "fromReplenishment": "From replenishment suggestions",
+      "remaining": "Remaining",
+      "totalQuantity": "Total quantity",
+      "toRfq": "Request quotations",
+      "toOrder": "Create purchase order",
+      "origin": {
+        "Manual": "Manual",
+        "Replenishment": "Replenishment",
+        "Module": "Another module"
+      }
+    },
+    "requestCopy": {
+      "titleRfq": "Request quotations",
+      "titleOrder": "Purchase order from a request",
+      "hintRfq": "An RFQ is drafted with what remains of each line. Leave the vendors empty to ask the vendors suggested on the lines.",
+      "hintOrder": "A purchase order is drafted with what remains of each line, priced from the vendor's price list.",
+      "pickRequest": "Search released requests",
+      "vendorsHint": "Each vendor gets its own email and PDF once the RFQ is released and sent.",
+      "currencyHint": "Empty: the vendor's currency.",
+      "lines": "Lines to copy",
+      "nothingLeft": "Everything on this request was already taken by RFQs or orders.",
+      "createRfq": "Create RFQ",
+      "createOrder": "Create order"
+    },
+    "rfq": {
+      "header": "Request for quotation",
+      "help": "Release the RFQ, send it to the vendors, type their replies, then compare and award the winners.",
+      "vendors": "Vendors",
+      "vendorsHint": "Search and add every vendor to ask.",
+      "addVendors": "Add vendors",
+      "ordered": "Ordered",
+      "replies": "Vendors' replies",
+      "releaseFirst": "Post the RFQ to release it: then it can be sent and answered.",
+      "noEmail": "No email address",
+      "sentAt": "Sent {date}",
+      "repliedAt": "Replied {date}",
+      "terms": "{currency} · {days} days credit · {lead} days lead time",
+      "enterReply": "Enter reply",
+      "editReply": "Edit reply",
+      "sendToVendors": "Send to vendors",
+      "compare": "Compare quotes",
+      "vendorStatus": {
+        "Invited": "Not sent yet",
+        "Sent": "Sent",
+        "Responded": "Replied",
+        "Declined": "Declined",
+        "Awarded": "Awarded"
+      },
+      "send": {
+        "title": "Send {number} to vendors",
+        "hint": "Each vendor receives its own email with a PDF in Arabic and English, without the other vendors' names. Vendors without an email address can get the PDF from Print.",
+        "subjectHint": "Empty: \"Request for quotation\" and the number.",
+        "messageHint": "Empty: a short request to quote for the attached items.",
+        "send": "Send",
+        "done": {
+          "one": "Sent to {count} vendor.",
+          "other": "Sent to {count} vendors."
+        }
+      },
+      "reply": {
+        "title": "Reply of {vendor}",
+        "hint": "Type the vendor's quotation as it came. A line left without a price is not quoted. A new reply replaces the earlier one.",
+        "declined": "The vendor declined to quote",
+        "paymentDays": "Payment days",
+        "paymentDaysHint": "Days of credit the vendor gives.",
+        "leadTime": "Lead time",
+        "minQuantity": "Minimum quantity",
+        "validUntil": "Valid until",
+        "save": "Save reply",
+        "saved": "The reply was recorded.",
+        "needPrice": "Enter a price on at least one line, or mark the reply as declined."
+      }
+    },
+    "compare": {
+      "title": "Comparison of {number}",
+      "titlePlain": "Quote comparison",
+      "hint": "Each quote scores on its price in the base currency, its lead time and its payment terms; the best vendor per line is marked.",
+      "openRfq": "Open the RFQ",
+      "weights": "Weights",
+      "weightsHelp": "How much each criterion counts. They are taken as shares of their sum; the company's weights are in the purchasing settings.",
+      "price": "Price",
+      "leadTime": "Lead time",
+      "terms": "Payment terms",
+      "paymentDays": "Payment days",
+      "companyWeights": "Use the company's weights",
+      "ranking": "Vendor ranking",
+      "rank": "Rank {rank}",
+      "quoted": "Quoted {quoted} of {lines} lines, best on {best}",
+      "scoreLabel": "Score",
+      "score": "Score",
+      "scoreDetail": "Price {price} · lead time {lead} · terms {terms}",
+      "awardAll": "Award all its lines",
+      "awardAllTitle": "Award to this vendor?",
+      "awardAllText": "Every line {vendor} quoted goes to one purchase order draft at the quoted prices.",
+      "byLine": "Quotes by line",
+      "lineQuantity": "Quantity {quantity} · remaining {remaining}",
+      "noQuotes": "No vendor quoted this line.",
+      "choose": "Choose",
+      "chooseVendor": "Award line {line} to {vendor}",
+      "inBase": "In {currency}",
+      "best": "Best",
+      "expired": "Expired",
+      "minAbove": "Minimum above the quantity",
+      "awarded": "Awarded {quantity}",
+      "award": "Award",
+      "awardSummary": "{lines} lines chosen → {orders} purchase order drafts, one per vendor.",
+      "awardChosen": "Award the chosen vendors",
+      "awardedToast": {
+        "one": "{count} purchase order draft was created.",
+        "other": "{count} purchase order drafts were created."
+      },
+      "createdTitle": "Purchase order drafts created",
+      "emptyTitle": "No replies to compare yet",
+      "emptyMessage": "Enter the vendors' replies on the RFQ first."
+    },
+    "order": {
+      "header": "Purchase order",
+      "approvalHelp": "Orders above the approval threshold go to approval when submitted. The threshold is an approval rule on the base amount.",
+      "warehouseHint": "The default warehouse of the stock lines.",
+      "currencyHint": "The vendor's currency by default.",
+      "fromRequest": "Copy from a request",
+      "fromRfq": "From an RFQ",
+      "fromRfqHint": "Orders come from an RFQ through its comparison: choose the RFQ, then award its winners.",
+      "pickRfq": "Search released RFQs",
+      "receive": "Receive",
+      "bill": "Bill",
+      "more": "More actions",
+      "reopen": "Reopen",
+      "reopenTitle": "Reopen the order?",
+      "reopenText": "{number} goes back to draft and needs approval again.",
+      "reopened": "The order is a draft again.",
+      "revise": "Revise",
+      "reviseTitle": "Revise the order?",
+      "reviseText": "A revision draft of {number} is made. Once approved and posted it replaces this version; what was received stays.",
+      "revised": "Revision {number} was created.",
+      "revision": "Revision {revision}",
+      "received": "Received",
+      "billed": "Billed",
+      "remaining": "Remaining",
+      "lineState": "State",
+      "confirmations": "Vendor confirmations",
+      "confirmedFor": "Delivery confirmed for {date}",
+      "confirmSource": {
+        "buyer": "entered by the buyer",
+        "portal": "from the vendor portal"
+      },
+      "state": {
+        "open": "Open",
+        "late": "Late",
+        "complete": "Complete"
+      },
+      "close": {
+        "title": "Close the rest of {number}",
+        "hint": "What is still expected is released and will not be received or billed. Receipts already made stay.",
+        "lines": "Lines",
+        "linesHint": "Empty: every open line.",
+        "allLines": "All open lines",
+        "action": "Close the rest",
+        "done": "The rest of {number} was closed."
+      },
+      "confirm": {
+        "title": "Vendor's confirmation",
+        "hint": "The delivery date the vendor confirmed. It is recorded on the order without changing it.",
+        "date": "Confirmed delivery date",
+        "save": "Record",
+        "done": "The confirmation was recorded."
+      },
+      "manage": "Order actions"
+    },
+    "receive": {
+      "title": "Receive goods",
+      "hint": "A receipt draft is copied from what remains of the order's lines in one warehouse.",
+      "fromOrder": "From {number}",
+      "pickOrder": "Search released orders",
+      "warehouseHint": "Empty: the order's warehouse.",
+      "create": "Create receipt"
+    },
+    "receipt": {
+      "header": "Goods receipt",
+      "help": "Type or scan what really came. Within the tolerance it posts; above the over-receipt tolerance it needs the permission to receive more.",
+      "helpFlow": "This warehouse receives in several steps: send the receipt to the warehouse, and it posts when the goods are put away.",
+      "received": "Received",
+      "returned": "Returned",
+      "bin": "Bin",
+      "valueBase": "Value",
+      "totalQuantity": "Total received",
+      "inWarehouse": "In the warehouse",
+      "toWarehouse": "Send to the warehouse",
+      "flowStarted": "The receipt is in the warehouse: its flow posts it when the goods are put away.",
+      "flowCreated": "Warehouse flow {number} was started.",
+      "bill": "Bill",
+      "return": "Return to vendor",
+      "landedCost": "Add landed cost",
+      "scanLabel": "Scan a barcode",
+      "scanPlaceholder": "Scan or type a barcode",
+      "scanHint": "A scanner works anywhere on the page.",
+      "scanned": "{item}: line {line} now {quantity}.",
+      "serialTwice": "Serial number {serial} is already on this receipt.",
+      "lots": {
+        "title": "Batches of {item}",
+        "hint": "The batches, expiry dates and serial numbers add up to the line's quantity ({quantity}).",
+        "column": "Batches",
+        "lot": "Batch {n}",
+        "batch": "Batch number",
+        "production": "Production date",
+        "expiry": "Expiry date",
+        "serials": "Serial numbers",
+        "add": "Add a batch",
+        "remove": "Remove batch {n}",
+        "enter": "Enter batches",
+        "none": "No batches",
+        "count": {
+          "one": "{count} batch",
+          "other": "{count} batches"
+        },
+        "mismatch": "The batches add up to {sum}, not {quantity}.",
+        "lineMismatch": "The batches of line {line} do not add up to its quantity."
+      }
+    },
+    "returnDialog": {
+      "title": "Return to the vendor",
+      "hint": "A return draft is copied from what was received and not returned yet. The goods leave at their receipt cost.",
+      "fromReceipt": "From {number}",
+      "pickReceipt": "Search posted receipts",
+      "create": "Create return"
+    },
+    "return": {
+      "header": "Purchase return",
+      "help": "Never more than was received and not returned. What was already billed gets a vendor debit note draft when the return posts.",
+      "quantity": "Returned",
+      "cost": "Cost",
+      "costBase": "Cost",
+      "unbilled": "Not billed",
+      "billed": "Billed"
+    },
+    "billFrom": {
+      "titleReceipts": "Bill from receipts",
+      "titleOrder": "Bill from an order",
+      "hintReceipts": "Posted receipts of one vendor and currency: what of each line is not billed yet.",
+      "hintOrder": "The order's receipts not billed yet, and the rest of its service lines.",
+      "vendorHint": "Narrows the receipts to one vendor.",
+      "receipts": "Receipts",
+      "pickReceipts": "Search posted receipts",
+      "dueHint": "Empty: from the payment terms.",
+      "fromOrder": "From {number}",
+      "fromReceipt": "From {number}",
+      "create": "Create bill",
+      "created": "The bill draft was created."
+    },
+    "bill": {
+      "header": "Vendor bill",
+      "help": "Posting compares the bill with the order and the receipts. A difference above the tolerances posts the bill but holds its payment until it is released or resolved by a debit note.",
+      "lineKind": "From",
+      "kind": {
+        "Receipt": "Receipt",
+        "Order": "Order",
+        "Expense": "Expense"
+      },
+      "fromReceipts": "From receipts",
+      "fromOrder": "From an order",
+      "expenseBill": "Service or expense bill",
+      "pay": "Pay",
+      "payment": "Payment",
+      "payable": "Payable",
+      "paid": "Paid",
+      "remaining": "Remaining",
+      "paymentsHelp": "Payments are treasury payment vouchers allocated to this bill; they show among the linked documents.",
+      "paymentState": {
+        "unpaid": "Unpaid",
+        "partly": "Partly paid",
+        "paid": "Paid"
+      },
+      "debitNote": "Debit note for this bill",
+      "applyAdvances": "Apply advances",
+      "applyAdvancesTitle": "Apply the vendor's advances?",
+      "applyAdvancesText": "The vendor's unapplied advances in the bill's currency are settled against {number}.",
+      "advancesApplied": "The advances were applied.",
+      "manage": "Settle"
+    },
+    "match": {
+      "title": "Three-way match",
+      "help": "Each line against its order and receipt: quantity and price, with the company's tolerances.",
+      "notApplicable": "Nothing to match: this bill has no order or receipt lines.",
+      "ordered": "Ordered",
+      "received": "Received",
+      "billed": "Billed",
+      "orderPrice": "Order price",
+      "billPrice": "Bill price",
+      "result": "Result",
+      "expenseLine": "Expense line",
+      "exception": "expected {expected}, billed {actual} ({percent}% over, tolerance {tolerance}%)",
+      "status": {
+        "Matched": "Matched",
+        "Exceptions": "Differences"
+      },
+      "kind": {
+        "Quantity": "Quantity",
+        "Price": "Price"
+      }
+    },
+    "hold": {
+      "onHold": "On hold",
+      "activeTitle": "Payment on hold",
+      "activeHelp": "The three-way match found differences above the tolerance. The bill cannot be paid until someone with the permission releases the hold, or a debit note resolves it.",
+      "releasedTitle": "The hold was released on {date}",
+      "resolvedTitle": "The hold was resolved by a debit note",
+      "release": "Release hold",
+      "releaseTitle": "Release the hold on {number}",
+      "releaseText": "The bill can then be paid. The reason is recorded on the bill's timeline and in the audit log.",
+      "released": "The hold on {number} was released.",
+      "status": {
+        "Active": "On hold",
+        "Released": "Released",
+        "Resolved": "Resolved"
+      }
+    },
+    "debitNote": {
+      "header": "Vendor debit note",
+      "help": "A price difference on a bill line, or an amount on an account (a rebate). Against a bill it settles with it and resolves its hold.",
+      "billHint": "Optional: the bill this note credits.",
+      "pickBill": "Search posted bills",
+      "vendorReference": "Vendor's credit note no.",
+      "lineKind": "Kind",
+      "billLine": "Bill line",
+      "amount": "Amount",
+      "resolveReason": "Differences of {number}",
+      "kind": {
+        "PriceDifference": "Price difference",
+        "Account": "Account",
+        "Return": "Return"
+      }
+    },
+    "landedCost": {
+      "header": "Landed cost",
+      "help": "The vendor's freight, customs or insurance bill. Spread over receipt lines, it raises the cost of the stock still held and sends the part on what was already sold to the cost of sales.",
+      "vendor": "Freight or customs vendor",
+      "method": "Spread by",
+      "methodHint": "Manual: type the amount of each line (in the bill's currency).",
+      "methods": {
+        "Value": "Value",
+        "Quantity": "Quantity",
+        "Weight": "Weight",
+        "Volume": "Volume",
+        "Manual": "Manual"
+      },
+      "charges": "Charges",
+      "kind": "Kind",
+      "kinds": {
+        "Freight": "Freight",
+        "Customs": "Customs",
+        "Insurance": "Insurance",
+        "Other": "Other"
+      },
+      "amount": "Amount",
+      "targets": "Receipt lines",
+      "addReceipt": "Add a receipt",
+      "addReceiptHint": "Its stock lines are added.",
+      "nothingToAdd": "Every stock line of that receipt is already here.",
+      "removeTarget": "Remove line {n}",
+      "baseQuantity": "Quantity",
+      "value": "Value",
+      "weight": "Weight",
+      "volume": "Volume",
+      "manual": "Manual amount",
+      "allocated": "Allocated",
+      "needCharges": "Add at least one charge.",
+      "problem": {
+        "targets": "Add at least one receipt line.",
+        "basisZero": "The chosen basis adds up to zero on these lines (no weight or volume on the items?). Choose another basis.",
+        "manualTotal": "The manual amounts must add up to the charges' total."
+      },
+      "preview": "Unit cost before and after",
+      "previewHelp": "In the base currency, as posting will make it.",
+      "costBefore": "Unit cost before",
+      "costAfter": "Unit cost after",
+      "percent": "Of the value"
+    },
+    "priceLists": {
+      "title": "Vendor price lists",
+      "hint": "Prices per vendor, item, unit and currency, from a minimum quantity and with a validity. Orders take the price valid on their date.",
+      "new": "New price",
+      "edit": "Edit price",
+      "import": "Import from Excel",
+      "recycleBin": "Recycle bin",
+      "noPrices": "You may see the vendors and items of the price lists, not their prices.",
+      "emptyTitle": "No vendor prices yet",
+      "emptyMessage": "Add prices by hand or import a price list from Excel.",
+      "minQuantity": "Minimum quantity",
+      "minHint": "From this quantity on (0: any quantity).",
+      "unitHint": "Empty: the item's purchase unit.",
+      "validFrom": "Valid from",
+      "validTo": "Valid to",
+      "validity": "Validity",
+      "vendorItemCode": "Vendor's item code",
+      "badPeriod": "The validity ends before it starts.",
+      "created": "The price was added.",
+      "saved": "The price was saved.",
+      "deleted": "The price was moved to the recycle bin.",
+      "deleteTitle": "Delete this price?",
+      "deleteText": "The price of {item} from {vendor} goes to the recycle bin."
+    },
+    "vendor": {
+      "title": "Vendor",
+      "openRecord": "Open the vendor's record",
+      "rating": "Vendor rating",
+      "ratingHelp": "Score = 50% on-time delivery + 30% of what was kept (not returned) + 20% price against the reference price.",
+      "score": "Score",
+      "grade": {
+        "success": "Good",
+        "warning": "Fair",
+        "danger": "Poor"
+      },
+      "deliveries": {
+        "one": "{count} delivery in the period",
+        "other": "{count} deliveries in the period"
+      },
+      "onTime": "On-time delivery",
+      "returnRate": "Return rate",
+      "returned": "{returned} returned of {received}",
+      "priceVariance": "Price variance",
+      "noRating": "No receipts from this vendor in the period.",
+      "noReports": "The rating needs the purchasing reports permission.",
+      "openOrders": "Open order lines",
+      "noOpenOrders": "Nothing is expected from this vendor.",
+      "priceList": "Price list",
+      "noPrices": "No prices from this vendor yet.",
+      "allPrices": "All vendor prices"
+    },
+    "tolerances": {
+      "title": "Tolerance overrides",
+      "help": "A vendor, an item or a vendor's item can have its own tolerances; the most specific wins, and an empty value keeps the company's.",
+      "empty": "No overrides: the company's tolerances apply everywhere.",
+      "add": "Add an override",
+      "edit": "Edit the override",
+      "dialogHint": "Choose a vendor, an item or both, and only the values that differ.",
+      "anyVendor": "Any vendor",
+      "anyItem": "Any item",
+      "company": "Company's",
+      "saved": "The override was saved.",
+      "deleted": "The override was removed.",
+      "deleteTitle": "Remove this override?",
+      "deleteText": "The company's tolerances apply again."
+    },
+    "settings": {
+      "title": "Purchasing settings",
+      "hint": "Tolerances, the three-way match, payments and the RFQ comparison, per company.",
+      "receiving": "Receiving",
+      "receivingHelp": "How much more or less than ordered a receipt may take.",
+      "overReceipt": "Over-receipt tolerance",
+      "overReceiptHint": "Above it, receiving needs the \"receive above the tolerance\" permission.",
+      "underReceipt": "Under-receipt tolerance",
+      "underReceiptHint": "A receipt short by no more than this closes the rest of the line.",
+      "lateGrace": "Late after",
+      "lateGraceHint": "Days after the expected date before an order counts as late.",
+      "match": "Three-way match",
+      "matchHelp": "A bill whose quantity or price is above the order and the receipt by more than these is held from payment.",
+      "matchQuantity": "Quantity tolerance",
+      "matchPrice": "Price tolerance",
+      "matchAmount": "Amount tolerance",
+      "matchAmountHint": "Differences below this amount in {currency} never hold a bill.",
+      "billFx": "Exchange difference on bills",
+      "billFxHint": "When a bill's rate differs from the receipt's.",
+      "fx": {
+        "Inventory": "Into the cost of the goods",
+        "FxGainLoss": "To the realised exchange gain or loss"
+      },
+      "billDueAlert": "Bill due alert",
+      "billDueAlertHint": "Days before the due date.",
+      "duties": "Segregation of duties",
+      "dutiesHelp": "Whoever created a purchase order should not pay its vendor.",
+      "creatorPayment": "When the order's creator pays the vendor",
+      "creator": {
+        "Warn": "Warn and record it",
+        "Refuse": "Refuse the payment"
+      },
+      "weights": "RFQ comparison",
+      "weightsHelp": "The default weights of price, lead time and payment terms.",
+      "weightsShare": "Shares: price {price}, lead time {lead}, payment terms {terms}.",
+      "elsewhere": "Set elsewhere",
+      "elsewhereHelp": "Purchasing documents follow these shared settings.",
+      "approvalRules": "Approval rules",
+      "approvalRulesHint": "The threshold above which purchase orders, requests and bills need approval.",
+      "numberSeries": "Number series",
+      "numberSeriesHint": "How requests, orders, receipts and bills are numbered (PR, PO, GRN, BILL…)."
+    },
+    "reports": {
+      "title": "Purchasing reports",
+      "hint": "Orders, purchases, prices, goods not invoiced, holds and vendors.",
+      "code": "Code",
+      "line": "Line",
+      "closed": "Closed",
+      "daysLate": "Days late",
+      "remainingAmount": "Remaining amount",
+      "remainingBase": "Remaining (base)",
+      "netBase": "Net (base)",
+      "taxBase": "Tax (base)",
+      "documents": "Documents",
+      "document": "Document",
+      "documentType": "Type",
+      "unitCostBase": "Unit cost (base)",
+      "openOrders": {
+        "title": "Open and late orders",
+        "hint": "Order lines still expecting goods, and how late they are.",
+        "lateOnly": "Late lines",
+        "lateOnlyHint": "Late lines only",
+        "orders": {
+          "one": "{count} open order",
+          "other": "{count} open orders"
+        },
+        "lateLines": {
+          "one": "{count} late line",
+          "other": "{count} late lines"
+        }
+      },
+      "purchases": {
+        "title": "Purchases by vendor and item",
+        "hint": "Quantity, net and tax over a period.",
+        "groupBy": "By",
+        "byVendor": "Vendor",
+        "byItem": "Item",
+        "total": "Total"
+      },
+      "priceHistory": {
+        "title": "Purchase price history",
+        "hint": "An item's receipt and bill prices over time, and each vendor's last price.",
+        "lastPrices": "Last purchase price per vendor",
+        "noVendors": "The item has no approved vendors yet.",
+        "preferred": "Preferred",
+        "pickTitle": "Choose an item",
+        "pickMessage": "The history shows every price the item was received and billed at."
+      },
+      "grni": {
+        "title": "Goods received not invoiced",
+        "hint": "Received but not billed yet, reconciled with the accounts.",
+        "received": "Received",
+        "billed": "Billed",
+        "returned": "Returned",
+        "debitNotes": "Debit notes",
+        "open": "Not invoiced",
+        "total": "Total",
+        "ledger": "In the accounts",
+        "difference": "Difference",
+        "reconciled": "Reconciled",
+        "notReconciled": "Not reconciled"
+      },
+      "holds": {
+        "title": "Bills on payment hold",
+        "hint": "Bills held by the three-way match, to review and release.",
+        "show": "Show",
+        "includeReleased": "Released and resolved holds too",
+        "reason": "Reason",
+        "exceptions": "Differences",
+        "placedAt": "Held on",
+        "releasedAt": "Released on",
+        "releaseReason": "Release reason"
+      },
+      "vendorRating": {
+        "title": "Vendor rating",
+        "hint": "On-time delivery, returns and price variance per vendor.",
+        "deliveries": "Deliveries",
+        "received": "Received",
+        "returned": "Returned"
+      },
+      "payablesAging": {
+        "title": "Vendor payables by age",
+        "hint": "What is owed to vendors, by age (the partners aging report)."
+      }
+    },
+    "errors": {
+      "PU_VENDOR_NOT_FOUND": "That vendor was not found.",
+      "PU_NOT_A_VENDOR": "{vendor} is not a vendor. Give the partner the vendor role first.",
+      "PU_VENDOR_INACTIVE": "Vendor {vendor} is inactive.",
+      "PU_ITEM_NOT_FOUND": "That item was not found.",
+      "PU_ITEM_BLOCKED": "Item {item} is blocked for purchasing.",
+      "PU_UNIT_NOT_ALLOWED": "That unit is not one of the item's units.",
+      "PU_LINES_REQUIRED": "Add at least one line.",
+      "PU_LINE_NOT_FOUND": "A line was not found on its source document. Reload and try again.",
+      "PU_WAREHOUSE_REQUIRED": "Choose a warehouse for the stock lines.",
+      "PU_WAREHOUSE_NOT_FOUND": "That warehouse was not found in the company.",
+      "PU_ACCOUNT_REQUIRED": "A line without an item needs an expense account.",
+      "PU_INVALID_ACCOUNT": "That account cannot take purchases (choose a postable expense or asset account).",
+      "PU_CURRENCY_MISMATCH": "These documents are in different currencies: a bill takes receipts of one currency.",
+      "PU_COMPANY_MISMATCH": "Warehouse {warehouse} belongs to another company.",
+      "PU_VENDOR_MISMATCH": "These documents belong to different vendors.",
+      "PU_INVALID_TOLERANCE": "Tolerances are percents from 0 to 100, and an override needs a vendor or an item.",
+      "PU_INVALID_WEIGHTS": "The comparison weights cannot all be zero or negative.",
+      "PU_INVALID_PRICE": "Enter a price of zero or more.",
+      "PU_DUPLICATE_PRICE": "This vendor already has a price for the item from that minimum quantity in an overlapping period.",
+      "PU_SOURCE_NOT_RELEASED": "{number} is not released yet ({status}): post it first.",
+      "PU_NOTHING_REMAINING": "Nothing remains to copy: everything was already taken.",
+      "PU_ORDER_CLOSED": "The order is closed.",
+      "PU_ORDER_SUPERSEDED": "{order} was replaced by a newer revision. Open the current one.",
+      "PU_REVISION_PENDING": "A revision of this order is already a draft. Finish or delete it first.",
+      "PU_ORDER_HAS_RECEIPTS": "Line {line} was already received or billed. Cancel the receipts and bills first, or close the order short.",
+      "PU_RFQ_VENDORS_REQUIRED": "Add at least one vendor.",
+      "PU_RFQ_VENDOR_NOT_FOUND": "That vendor is not on this RFQ.",
+      "PU_RFQ_NO_EMAIL": "Vendor {vendor} has no email address. Add one to the vendor, or print its PDF.",
+      "PU_QUOTE_NOT_FOUND": "No quote was found for that line and vendor.",
+      "PU_QUOTE_EXPIRED": "The quote for line {line} expired on {valid}.",
+      "PU_ALREADY_AWARDED": "Orders were already made from this RFQ for these lines. Cancel them first.",
+      "PU_OVER_TOLERANCE": "Line {line}: receiving {receiving} is above what the order allows ({allowed} left with the {tolerance}% tolerance). Receiving more needs the \"receive above the tolerance\" permission.",
+      "PU_RECEIPT_IN_WAREHOUSE_FLOW": "This warehouse receives in several steps: send the receipt to the warehouse instead of posting it.",
+      "PU_FLOW_STARTED": "The receipt is already in the warehouse: cancel its flow first.",
+      "PU_NOT_MULTI_STEP": "This warehouse receives in one step: post the receipt.",
+      "PU_RECEIPT_BILLED": "A bill was made from this receipt: cancel the bill first.",
+      "PU_RECEIPT_RETURNED": "Goods of this receipt were returned: cancel the return first.",
+      "PU_LOTS_MISMATCH": "Line {line}: the batches add up to {lots}, not {quantity}.",
+      "PU_DUPLICATE_VENDOR_INVOICE": "Vendor invoice {vendorInvoiceNumber} is already on another bill of this vendor.",
+      "PU_BILL_ON_HOLD": "Bill {bill} is on payment hold: release the hold or resolve it with a debit note first.",
+      "PU_NOT_ON_HOLD": "This bill is not on hold.",
+      "PU_BILL_PAID": "The bill is already paid.",
+      "PU_NOTHING_TO_PAY": "Nothing is left to pay on bill {bill}.",
+      "PU_CREATOR_CANNOT_PAY": "Whoever created the purchase order does not pay its vendor. Ask a colleague to make the payment.",
+      "PU_NOTHING_TO_APPLY": "The vendor has no unapplied advance in this currency.",
+      "PU_RETURN_EXCEEDS_RECEIVED": "Line {line}: at most {returnable} can be returned.",
+      "PU_DEBIT_NOTE_EXCEEDS_BILL": "Line {line}: the debit note exceeds the bill line.",
+      "PU_TARGETS_REQUIRED": "Add at least one receipt line.",
+      "PU_ALLOCATION_INVALID": "The manual amounts add up to {given}, not {total}.",
+      "PU_ALLOCATION_BASIS_ZERO": "The lines have nothing to spread by {method} (no weight or volume?). Choose another basis.",
+      "INV_SCAN_NOT_FOUND": "No item has that barcode or code.",
+      "INV_SCAN_NOT_IN_TASK": "{item} is not on receipt {receipt}.",
+      "BP_ITEM_ON_HOLD": "That bill is on payment hold and cannot be paid yet."
+    }
   }
 }
