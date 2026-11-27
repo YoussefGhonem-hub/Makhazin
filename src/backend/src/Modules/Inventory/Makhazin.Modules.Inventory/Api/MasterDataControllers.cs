@@ -124,6 +124,15 @@ public sealed record ItemVendorDto(Guid PartnerId, string? VendorItemCode, bool 
 
 public sealed record SetItemVendorsRequest(IReadOnlyList<ItemVendorRequest> Vendors);
 
+/// <summary>The items to read at once.</summary>
+public sealed record ItemIdsRequest(IReadOnlyList<Guid> Ids)
+{
+    public const int Max = 1000;
+}
+
+/// <summary>The batches FEFO would issue a quantity from, and what they leave short.</summary>
+public sealed record FefoDto(IReadOnlyList<BatchAllocation> Allocations, decimal Short);
+
 public sealed record ItemLookupDto(ItemDto Item, ItemUnitInfo Unit, string Code, ScaleBarcodeReading? Scale, decimal? BaseQuantity);
 
 /// <summary>Items (SPEC §5.1): units, barcodes, variants, tax data, weighed items, image and approved vendors.</summary>
@@ -282,6 +291,20 @@ public sealed class ItemsController(
         return new ItemLookupDto(await ToDtoAsync(await LoadAsync(found.Item.Id, tracking: false, ct), ct, details: false), found.Unit, found.Code, found.Scale, found.BaseQuantity);
     }
 
+    /// <summary>Many items at once (the lines of a count, a flow or a transfer): codes, names, tracking and units, without stock or costs. At most 1000.</summary>
+    [HttpPost("by-ids")]
+    [HasPermission(InventoryModule.Items, PermissionAction.View)]
+    public async Task<IReadOnlyList<ItemInfo>> ByIds(ItemIdsRequest request, CancellationToken ct)
+    {
+        var ids = (request.Ids ?? []).Distinct().ToList();
+        if (ids.Count > ItemIdsRequest.Max)
+        {
+            throw ApiException.Validation("ids", "TOO_MANY");
+        }
+
+        return (await catalog.FindManyAsync(ids, ct)).Values.OrderBy(i => i.Code, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
     [HttpGet("{id:guid}/vendors")]
     [HasPermission(InventoryModule.Items, PermissionAction.View)]
     public async Task<IReadOnlyList<ItemVendorDto>> Vendors(Guid id, CancellationToken ct)
@@ -337,12 +360,12 @@ public sealed class ItemsController(
     /// <summary>FEFO: the batches to issue a base quantity from (nearest expiry first, expired ones skipped).</summary>
     [HttpGet("{id:guid}/fefo")]
     [HasPermission(InventoryModule.Stock, PermissionAction.View)]
-    public async Task<object> Fefo(Guid id, [FromQuery] Guid warehouseId, [FromQuery] decimal quantity, [FromQuery] DateOnly? date, CancellationToken ct)
+    public async Task<FefoDto> Fefo(Guid id, [FromQuery] Guid warehouseId, [FromQuery] decimal quantity, [FromQuery] DateOnly? date, CancellationToken ct)
     {
         var warehouse = await access.RequireVisibleAsync(warehouseId, ct);
         await LoadAsync(id, tracking: false, ct);
         var (allocations, shortQuantity) = await stock.SuggestBatchesAsync(id, warehouse.Id, quantity, date ?? DateOnly.FromDateTime(DateTime.UtcNow), ct: ct);
-        return new { allocations, @short = shortQuantity };
+        return new FefoDto(allocations, shortQuantity);
     }
 
     private async Task<Item> LoadAsync(Guid id, bool tracking, CancellationToken ct)
@@ -686,7 +709,11 @@ public sealed class SaveScaleFormatRequestValidator : AbstractValidator<SaveScal
 
 public sealed record ParseScaleBarcodeRequest(string Barcode);
 
-public sealed record SettingsDto(Guid CompanyId, CostingMethod CostingMethod, bool AllowNegativeStock, int ExpiryAlertDays, bool ScrapRequiresApproval);
+/// <summary>What a scale label reads as, and the item it belongs to (null when no item has its code).</summary>
+public sealed record ScaleParseDto(ScaleBarcodeReading Reading, Guid? ItemId, decimal? BaseQuantity);
+
+public sealed record SettingsDto(Guid CompanyId, CostingMethod CostingMethod, bool AllowNegativeStock, int ExpiryAlertDays, bool ScrapRequiresApproval,
+    TransitShortageMode TransitShortage);
 
 /// <summary>Inventory settings per company and the scale-barcode formats (§5.8).</summary>
 [ApiController]
@@ -746,7 +773,7 @@ public sealed class InventorySetupController(InventoryDbContext db, InventorySet
     /// <summary>Reads a scale label with the tenant's formats and finds its item (what the POS does offline with <see cref="ScaleBarcodes"/>).</summary>
     [HttpPost("scale-formats/parse")]
     [HasPermission(InventoryModule.Items, PermissionAction.View)]
-    public async Task<object> Parse(ParseScaleBarcodeRequest r, CancellationToken ct)
+    public async Task<ScaleParseDto> Parse(ParseScaleBarcodeRequest r, CancellationToken ct)
     {
         var found = await catalog.FindByBarcodeAsync(r.Barcode, ct);
         if (found?.Scale is null)
@@ -757,10 +784,10 @@ public sealed class InventorySetupController(InventoryDbContext db, InventorySet
                 throw ApiException.BadRequest(InventoryErrorCodes.InvalidScaleFormat);
             }
 
-            return new { reading, itemId = (Guid?)null, baseQuantity = (decimal?)null };
+            return new ScaleParseDto(reading!, null, null);
         }
 
-        return new { reading = found.Scale, itemId = (Guid?)found.Item.Id, baseQuantity = found.BaseQuantity };
+        return new ScaleParseDto(found.Scale, found.Item.Id, found.BaseQuantity);
     }
 
     private async Task ApplyAsync(ScaleBarcodeFormat f, SaveScaleFormatRequest r, CancellationToken ct)
@@ -812,5 +839,6 @@ public sealed class InventorySetupController(InventoryDbContext db, InventorySet
         f.IsActive = info.IsActive;
     }
 
-    private static SettingsDto ToDto(InventorySettings s) => new(s.CompanyId, s.CostingMethod, s.AllowNegativeStock, s.ExpiryAlertDays, s.ScrapRequiresApproval);
+    private static SettingsDto ToDto(InventorySettings s) => new(s.CompanyId, s.CostingMethod, s.AllowNegativeStock, s.ExpiryAlertDays, s.ScrapRequiresApproval,
+        s.TransitShortage);
 }

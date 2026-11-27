@@ -306,6 +306,7 @@ public sealed class ReorderRuleRow
     public Guid ItemId { get; set; }
     public string ItemCode { get; set; } = "";
     public string ItemName { get; set; } = "";
+    public string ItemNameEn { get; set; } = "";
     public decimal MinQuantity { get; set; }
     public decimal? MaxQuantity { get; set; }
     public decimal? ReorderPoint { get; set; }
@@ -331,6 +332,7 @@ internal sealed class ReorderRulesList : ListSource<ReorderRuleRow>
         new("itemId", "الصنف", "Item", ListFieldType.Id, Hidden: true),
         new("itemCode", "كود الصنف", "Item code", ListFieldType.Text, Searchable: true),
         new("itemName", "الصنف", "Item", ListFieldType.Text, Searchable: true),
+        new("itemNameEn", "الصنف بالإنجليزي", "Item (English)", ListFieldType.Text, Searchable: true, Hidden: true),
         new("minQuantity", "الحد الأدنى", "Minimum", ListFieldType.Number),
         new("maxQuantity", "الحد الأقصى", "Maximum", ListFieldType.Number),
         new("reorderPoint", "حد إعادة الطلب", "Reorder point", ListFieldType.Number),
@@ -350,7 +352,7 @@ internal sealed class ReorderRulesList : ListSource<ReorderRuleRow>
                join i in db.Items.AsNoTracking().IgnoreQueryFilters([QueryFilters.SoftDelete]) on r.ItemId equals i.Id
                select new ReorderRuleRow
                {
-                   Id = r.Id, CompanyId = r.CompanyId, WarehouseId = r.WarehouseId, WarehouseCode = w.Code, ItemId = r.ItemId, ItemCode = i.Code, ItemName = i.NameAr,
+                   Id = r.Id, CompanyId = r.CompanyId, WarehouseId = r.WarehouseId, WarehouseCode = w.Code, ItemId = r.ItemId, ItemCode = i.Code, ItemName = i.NameAr, ItemNameEn = i.NameEn,
                    MinQuantity = r.MinQuantity, MaxQuantity = r.MaxQuantity, ReorderPoint = r.ReorderPoint, OrderMultiple = r.OrderMultiple, SourceWarehouseId = r.SourceWarehouseId,
                    SourceWarehouseCode = db.Warehouses.Where(x => x.Id == r.SourceWarehouseId).Select(x => x.Code).FirstOrDefault(), IsActive = r.IsActive, IsBelow = r.IsBelow,
                };
@@ -366,6 +368,7 @@ public sealed class SuggestionRow
     public Guid ItemId { get; set; }
     public string ItemCode { get; set; } = "";
     public string ItemName { get; set; } = "";
+    public string ItemNameEn { get; set; } = "";
     public ReplenishmentMethod Method { get; set; }
     public string? SourceWarehouseCode { get; set; }
     public decimal OnHand { get; set; }
@@ -395,6 +398,7 @@ internal sealed class SuggestionsList : ListSource<SuggestionRow>
         new("itemId", "الصنف", "Item", ListFieldType.Id, Hidden: true),
         new("itemCode", "كود الصنف", "Item code", ListFieldType.Text, Searchable: true),
         new("itemName", "الصنف", "Item", ListFieldType.Text, Searchable: true),
+        new("itemNameEn", "الصنف بالإنجليزي", "Item (English)", ListFieldType.Text, Searchable: true, Hidden: true),
         new("method", "الطريقة", "Method", ListFieldType.Enum, Groupable: true, Options: OperationsListOptions.Methods),
         new("sourceWarehouseCode", "يحول من", "Transfer from", ListFieldType.Text, Groupable: true),
         new("onHand", "الرصيد", "On hand", ListFieldType.Number),
@@ -419,7 +423,7 @@ internal sealed class SuggestionsList : ListSource<SuggestionRow>
                join i in db.Items.AsNoTracking().IgnoreQueryFilters([QueryFilters.SoftDelete]) on s.ItemId equals i.Id
                select new SuggestionRow
                {
-                   Id = s.Id, RuleId = s.RuleId, WarehouseId = s.WarehouseId, WarehouseCode = w.Code, ItemId = s.ItemId, ItemCode = i.Code, ItemName = i.NameAr, Method = s.Method,
+                   Id = s.Id, RuleId = s.RuleId, WarehouseId = s.WarehouseId, WarehouseCode = w.Code, ItemId = s.ItemId, ItemCode = i.Code, ItemName = i.NameAr, ItemNameEn = i.NameEn, Method = s.Method,
                    SourceWarehouseCode = db.Warehouses.Where(x => x.Id == s.SourceWarehouseId).Select(x => x.Code).FirstOrDefault(), OnHand = s.OnHand, Reserved = s.Reserved,
                    Incoming = s.Incoming, Available = s.Available, ReorderPoint = s.ReorderPoint, Target = s.Target, SuggestedQuantity = s.SuggestedQuantity, Status = s.Status,
                    TargetNumber = s.TargetNumber, CalculatedAt = s.CalculatedAt,

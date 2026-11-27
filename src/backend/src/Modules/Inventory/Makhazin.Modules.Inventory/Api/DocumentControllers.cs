@@ -186,7 +186,8 @@ public sealed class InventoryDocumentsController(
         var d = await FindAsync(type, id, tracking: false, ct);
         var posted = d.Status is DocumentStatus.Posted or DocumentStatus.Cancelled;
         var entries = posted ? await stock.EntriesForSourceAsync(d.TypeKey, d.Id, ct) : [];
-        var journal = posted ? await ledger.EntriesForSourceAsync(d.TypeKey, d.Id, ct) : [];
+        // A journal entry's total is the document's cost: only for users who may see costs.
+        var journal = posted && await access.SeesCostAsync(ct) ? await ledger.EntriesForSourceAsync(d.TypeKey, d.Id, ct) : [];
         var lineCosts = await DocumentCosts.ByLineAsync(db, d, ct);
         return new DocumentDto(d.Id, d.TypeKey, d.Number, d.DraftReference, d.Status, d.DocumentDate, d.CompanyId, d.BranchId, d.WarehouseId, d.CurrencyCode, d.Description,
             d.Reference, d.Notes, d.ScrapMode, d.Reason, d.IssueKind, d.CostCenterId, d.ExpenseAccountId, d.ProjectId, d.RecipientName, d.TotalQuantity, d.TotalCost,

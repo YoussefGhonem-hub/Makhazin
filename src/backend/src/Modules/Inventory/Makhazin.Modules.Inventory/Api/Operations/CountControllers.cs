@@ -78,6 +78,7 @@ public sealed class CountsController(
 {
     [HttpPost]
     [HasPermission(InventoryModule.Counts, PermissionAction.Create)]
+    [ProducesResponseType<CountDto>(200)]
     public async Task<object> Create(SaveCountRequest request, CancellationToken ct)
     {
         var doc = await database.InTransactionAsync(async () =>
@@ -95,10 +96,12 @@ public sealed class CountsController(
     /// <summary>The count: a blind count shows its counters what to count, never the book quantity.</summary>
     [HttpGet("{id:guid}")]
     [HasPermission(InventoryModule.Counts, PermissionAction.View)]
+    [ProducesResponseType<CountDto>(200)]
     public Task<object> Get(Guid id, CancellationToken ct) => ViewAsync(id, ct);
 
     [HttpPut("{id:guid}")]
     [HasPermission(InventoryModule.Counts, PermissionAction.Edit)]
+    [ProducesResponseType<CountDto>(200)]
     public async Task<object> Update(Guid id, SaveCountRequest request, CancellationToken ct)
     {
         await database.InTransactionAsync(async () =>
@@ -119,6 +122,7 @@ public sealed class CountsController(
     /// <summary>Freezes the book quantity of the scope and opens counting.</summary>
     [HttpPost("{id:guid}/start")]
     [HasPermission(InventoryModule.Counts, PermissionAction.Edit)]
+    [ProducesResponseType<CountDto>(200)]
     public async Task<object> Start(Guid id, CancellationToken ct)
     {
         await counts.StartAsync(id, ct);
@@ -147,6 +151,7 @@ public sealed class CountsController(
     /// <summary>Ends counting and computes the variances (counted − the snapshot and the movements posted before each line was counted).</summary>
     [HttpPost("{id:guid}/close")]
     [HasPermission(InventoryModule.Counts, PermissionAction.Edit)]
+    [ProducesResponseType<CountDto>(200)]
     public async Task<object> Close(Guid id, CancellationToken ct)
     {
         await counts.CloseAsync(id, ct);
@@ -155,6 +160,7 @@ public sealed class CountsController(
 
     [HttpPost("{id:guid}/reopen")]
     [HasPermission(InventoryModule.Counts, PermissionAction.Edit)]
+    [ProducesResponseType<CountDto>(200)]
     public async Task<object> Reopen(Guid id, CancellationToken ct)
     {
         await counts.ReopenAsync(id, ct);
@@ -261,7 +267,7 @@ public sealed class CountsController(
 
         var posted = d.Status is DocumentStatus.Posted or DocumentStatus.Cancelled;
         var entries = posted ? await stock.EntriesForSourceAsync(d.TypeKey, d.Id, ct) : [];
-        var journal = posted ? await ledger.EntriesForSourceAsync(d.TypeKey, d.Id, ct) : [];
+        var journal = posted && await access.SeesCostAsync(ct) ? await ledger.EntriesForSourceAsync(d.TypeKey, d.Id, ct) : [];
         var closed = d.Stage == CountStage.Counted;
         return new CountDto(d.Id, d.Number, d.DraftReference, d.Status, d.Stage, d.DocumentDate, d.CompanyId, d.BranchId, d.WarehouseId, d.Scope, d.ScopeIdList, d.IsBlind,
             d.UncountedAsZero, d.SnapshotAt, d.ClosedAt, d.Description, d.Lines.Count, counted.Count(c => c.Value.Counted is not null), d.ShortageQuantity, d.SurplusQuantity,

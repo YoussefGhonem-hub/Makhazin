@@ -33,7 +33,30 @@ export const INVENTORY = {
 export const INVENTORY_SENSITIVE = {
   viewCost: 'sensitive.viewCost',
   sellNegativeStock: 'sensitive.sellNegativeStock',
+  /** Issue another batch or serial than the issue rule (FEFO, FIFO) picks. */
+  overrideIssueRule: 'sensitive.overrideIssueRule',
 } as const;
 
 /** Who may open the module's home: any of these. */
-export const INVENTORY_HOME: readonly string[] = ['inv.items.view', 'inv.stock.view', 'inv.transfers.view', 'inv.counts.view'];
+export const INVENTORY_HOME: readonly string[] = [
+  'inv.items.view',
+  'inv.stock.view',
+  'inv.flows.view',
+  'inv.transfers.view',
+  'inv.transferRequests.view',
+  'inv.counts.view',
+  'inv.opening.view',
+  'inv.scrap.view',
+  'inv.internalIssue.view',
+  'inv.replenishment.view',
+  'inv.labels.print',
+];
+
+/** Who may open the module's documents (opening stock, scrap, internal issue): any of these. */
+export const INVENTORY_DOCUMENTS: readonly string[] = ['inv.opening.view', 'inv.scrap.view', 'inv.internalIssue.view'];
+
+/** Who may open the reports hub: the reports, or the stock (the negative stock view). */
+export const INVENTORY_REPORTS_ACCESS: readonly string[] = ['inv.reports.view', 'inv.stock.view'];
+
+/** Who may open the module's settings hub: any of these. */
+export const INVENTORY_SETUP: readonly string[] = ['inv.setup.view', 'inv.warehouses.view', 'inv.units.view', 'inv.categories.view', 'inv.labels.view'];

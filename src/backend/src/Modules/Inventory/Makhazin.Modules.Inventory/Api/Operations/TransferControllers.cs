@@ -199,7 +199,7 @@ public sealed class TransfersController(
         var positions = posted && d.UseInTransit ? await posting.InTransitAsync(d, ct) : [];
         var visible = (await (await access.VisibleIdsAsync(ct)).ToListAsync(ct)).ToHashSet();
         var entries = posted ? (await stock.EntriesForSourceAsync(d.TypeKey, d.Id, ct)).Where(e => visible.Contains(e.WarehouseId)).ToList() : [];
-        var journal = posted ? await ledger.EntriesForSourceAsync(d.TypeKey, d.Id, ct) : [];
+        var journal = posted && await access.SeesCostAsync(ct) ? await ledger.EntriesForSourceAsync(d.TypeKey, d.Id, ct) : [];
         var received = receipts.SelectMany(r => r.Lines).GroupBy(l => l.TransferLineId).ToDictionary(g => g.Key, g => (g.Sum(l => l.BaseQuantity), g.Sum(l => l.ShortBaseQuantity)));
         return new TransferDto(d.Id, d.Number, d.DraftReference, d.Status, d.DocumentDate, d.CompanyId, d.BranchId, d.ToBranchId, d.FromWarehouseId, d.ToWarehouseId, d.UseInTransit,
             d.TransferRequestId, d.Description, d.Reference, d.Notes, d.TotalQuantity, d.TotalCost, d.Status == DocumentStatus.Posted && (!d.UseInTransit || receipts.Any(r => r.ClosesTransfer)),
@@ -215,6 +215,9 @@ public sealed class TransfersController(
             journal, Convert.ToBase64String(d.RowVersion));
     }
 }
+
+/// <summary>The transfer draft made from a request.</summary>
+public sealed record CreatedTransferDto(Guid Id, string DraftReference, int Lines);
 
 public sealed record TransferRequestLineDto(Guid Id, int LineNo, Guid ItemId, Guid UnitId, decimal Quantity, decimal BaseQuantity, Guid? SuggestionId, string? Description,
     decimal Transferred, decimal Remaining);
@@ -284,7 +287,7 @@ public sealed class TransferRequestsController(
     /// <summary>A transfer draft of the supplying warehouse from a released request (Copy From), up to what remains of each line.</summary>
     [HttpPost("{id:guid}/transfer")]
     [HasPermission(InventoryModule.Transfers, PermissionAction.Create)]
-    public async Task<object> Transfer(Guid id, CreateTransferFromRequest request, CancellationToken ct)
+    public async Task<CreatedTransferDto> Transfer(Guid id, CreateTransferFromRequest request, CancellationToken ct)
     {
         var source = await FindAsync(id, ct);
         var transfer = await database.InTransactionAsync(async () =>
@@ -294,7 +297,7 @@ public sealed class TransferRequestsController(
             await links.SaveChangesAsync(ct);
             return t;
         }, ct: ct);
-        return new { id = transfer.Id, draftReference = transfer.DraftReference, lines = transfer.Lines.Count };
+        return new CreatedTransferDto(transfer.Id, transfer.DraftReference, transfer.Lines.Count);
     }
 
     private async Task<TransferRequest> FindAsync(Guid id, CancellationToken ct)

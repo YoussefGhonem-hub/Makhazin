@@ -81,6 +81,15 @@ public sealed class StockController(InventoryDbContext db, InventoryAccess acces
         return (await query.OrderBy(s => s.Number).Take(500).ToListAsync(ct)).Select(s => s.ToInfo()).ToList();
     }
 
+    [HttpGet("serials/{id:guid}")]
+    [HasPermission(InventoryModule.Stock, PermissionAction.View)]
+    public async Task<SerialInfo> Serial(Guid id, CancellationToken ct)
+    {
+        var visible = await access.VisibleIdsAsync(ct);
+        var serial = await db.Serials.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id && s.WarehouseId != null && visible.Contains(s.WarehouseId.Value), ct);
+        return serial?.ToInfo() ?? throw ApiException.NotFound(InventoryErrorCodes.SerialNotInStock);
+    }
+
     /// <summary>The stock entries a document wrote (its "stock movements" smart button). Costs need <c>sensitive.viewCost</c>.</summary>
     [HttpGet("entries")]
     [HasPermission(InventoryModule.Stock, PermissionAction.View)]
@@ -182,6 +191,9 @@ public sealed class InventoryReportsController(InventoryReports reports, Invento
     private static string Format(string format) => format is "xlsx" or "pdf" ? format : throw ApiException.Validation("format", "UNSUPPORTED_FORMAT");
 }
 
+/// <summary>How many items a rebuild recomputed, and what the check still finds after it.</summary>
+public sealed record RebuildDto(int Items, IReadOnlyList<IntegrityIssue> Issues);
+
 /// <summary>The derived tables against the ledger: the integrity check and the rebuild (ADR 0010 §2).</summary>
 [ApiController]
 [Route("api/inventory/maintenance")]
@@ -193,9 +205,9 @@ public sealed class InventoryMaintenanceController(StockIntegrity integrity, Ten
 
     [HttpPost("rebuild")]
     [HasPermission(InventoryModule.Setup, PermissionAction.Edit)]
-    public async Task<object> Rebuild(CancellationToken ct)
+    public async Task<RebuildDto> Rebuild(CancellationToken ct)
     {
         var items = await database.InTransactionAsync(() => integrity.RebuildAsync(ct), ct: ct);
-        return new { items, issues = await integrity.CheckAsync(ct) };
+        return new RebuildDto(items, await integrity.CheckAsync(ct));
     }
 }

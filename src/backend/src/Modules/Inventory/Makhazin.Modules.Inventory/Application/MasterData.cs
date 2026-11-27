@@ -656,7 +656,9 @@ public sealed class WarehouseService(InventoryDbContext db, IOrganizationDirecto
     }
 }
 
-public sealed record SaveSettingsRequest(CostingMethod CostingMethod, bool AllowNegativeStock, int ExpiryAlertDays, bool ScrapRequiresApproval);
+/// <param name="TransitShortage">P10: what a transfer's closing receipt does with what never arrived; null keeps the stored choice.</param>
+public sealed record SaveSettingsRequest(CostingMethod CostingMethod, bool AllowNegativeStock, int ExpiryAlertDays, bool ScrapRequiresApproval,
+    TransitShortageMode? TransitShortage = null);
 
 public sealed record ItemVendorRequest(Guid PartnerId, string? VendorItemCode = null, bool IsPreferred = false, int? LeadTimeDays = null, decimal? LastPurchasePrice = null,
     string? LastPurchaseCurrency = null);
@@ -695,6 +697,7 @@ public sealed class InventorySetupService(InventoryDbContext db, IPartnerDirecto
         settings.AllowNegativeStock = r.AllowNegativeStock;
         settings.ExpiryAlertDays = r.ExpiryAlertDays;
         settings.ScrapRequiresApproval = r.ScrapRequiresApproval;
+        settings.TransitShortage = r.TransitShortage ?? settings.TransitShortage;
         await db.SaveChangesAsync(ct);
         return settings;
     }

@@ -41,10 +41,14 @@ public sealed record WarehouseDto(Guid Id, string Code, string NameAr, string Na
     string? Address, string? Notes, int ReceiptSteps, int DeliverySteps, bool TransitTransfers, IssuePolicy? IssuePolicy, IReadOnlyList<LocationInfo> Locations,
     string RowVersion);
 
+/// <summary>A warehouse goods can be transferred to or asked from: <see cref="InScope"/> is false for one of another branch than the user's.</summary>
+public sealed record TransferWarehouseDto(Guid Id, string Code, string NameAr, string NameEn, Guid CompanyId, Guid BranchId, bool TransitTransfers, bool InScope);
+
 /// <summary>Warehouses of the user's branches (data scope) and their locations (SPEC §5.2).</summary>
 [ApiController]
 [Route("api/inventory")]
-public sealed class WarehousesController(InventoryDbContext db, InventoryAccess access, WarehouseService service, TenantDatabase database) : ControllerBase
+public sealed class WarehousesController(InventoryDbContext db, InventoryAccess access, WarehouseService service, IPermissionChecker permissions, TenantDatabase database)
+    : ControllerBase
 {
     [HttpGet("warehouses")]
     [HasPermission(InventoryModule.Warehouses, PermissionAction.View)]
@@ -70,6 +74,26 @@ public sealed class WarehousesController(InventoryDbContext db, InventoryAccess 
         var ids = warehouses.Select(w => w.Id).ToList();
         var locations = (await db.Locations.AsNoTracking().Where(l => ids.Contains(l.WarehouseId)).OrderBy(l => l.Kind).ThenBy(l => l.Code).ToListAsync(ct)).ToLookup(l => l.WarehouseId);
         return warehouses.Select(w => ToDto(w, locations[w.Id])).ToList();
+    }
+
+    /// <summary>
+    /// The names of every active warehouse of the tenant (no stock, no locations), for the other end of a transfer or a transfer request: a
+    /// storekeeper sends to and asks from warehouses of branches they do not see. Needs <c>inv.transfers.view</c> or <c>inv.transferRequests.view</c>
+    /// besides <c>inv.warehouses.view</c>.
+    /// </summary>
+    [HttpGet("transfer-warehouses")]
+    [HasPermission(InventoryModule.Warehouses, PermissionAction.View)]
+    public async Task<IReadOnlyList<TransferWarehouseDto>> ForTransfers([FromQuery] Guid? companyId, CancellationToken ct)
+    {
+        if (!await permissions.HasAsync(Permissions.Key(InventoryModule.Transfers, PermissionAction.View), ct)
+            && !await permissions.HasAsync(Permissions.Key(InventoryModule.TransferRequests, PermissionAction.View), ct))
+        {
+            throw ApiException.Forbidden(ErrorCodes.PermissionDenied);
+        }
+
+        var visible = (await (await access.VisibleIdsAsync(ct)).ToListAsync(ct)).ToHashSet();
+        return (await db.Warehouses.AsNoTracking().Where(w => w.IsActive && (companyId == null || w.CompanyId == companyId)).OrderBy(w => w.Code).Take(1000).ToListAsync(ct))
+            .Select(w => new TransferWarehouseDto(w.Id, w.Code, w.NameAr, w.NameEn, w.CompanyId, w.BranchId, w.TransitTransfers, visible.Contains(w.Id))).ToList();
     }
 
     [HttpGet("warehouses/{id:guid}")]

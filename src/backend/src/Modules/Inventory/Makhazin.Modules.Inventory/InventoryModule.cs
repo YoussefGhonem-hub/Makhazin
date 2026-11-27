@@ -256,6 +256,13 @@ public sealed class InventoryModule : IModule
         services.AddListSource<FlowsList>();
         services.AddListSource<ReorderRulesList>();
         services.AddListSource<SuggestionsList>();
+        services.AddListSource<AvailabilityList>();
+        services.AddListSource<CommitmentsList>();
+        services.AddListSource<CostAdjustmentsList>();
+        services.AddListSource<UnitsList>();
+        services.AddListSource<CategoriesList>();
+        services.AddListSource<GroupsList>();
+        services.AddListSource<BrandsList>();
         services.AddSearchProvider<TransferSearch>();
         services.AddSearchProvider<TransferRequestSearch>();
         services.AddSearchProvider<CountSearch>();
