@@ -1,6 +1,7 @@
 import { Component, signal, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { I18n } from '../../core/i18n/i18n.service';
 import { BranchContext } from '../../core/session/branch-context.service';
 import { Lookups } from '../lookups/lookups';
 import { ItemPicker, UnitPicker, type ItemScan } from './item-picker';
@@ -102,7 +103,14 @@ describe('pickers (shared/pickers)', () => {
     trigger('acc').click();
     await settle();
     // Code, name, then the detail (the type, or 'control account').
-    expect(options().map((o) => o.textContent!.replace(/\s+/g, ''))).toEqual(['1101Cashonhandpickers.accountType.Asset', '1103Receivablespickers.account.control', '2101Payablespickers.account.control']);
+    // The detail goes through I18n, which another spec in the same worker may already have loaded: expect what it answers.
+    const i18n = TestBed.inject(I18n);
+    const flat = (key: string) => i18n.t(key).replace(/\s+/g, '');
+    expect(options().map((o) => o.textContent!.replace(/\s+/g, ''))).toEqual([
+      `1101Cashonhand${flat('pickers.accountType.Asset')}`,
+      `1103Receivables${flat('pickers.account.control')}`,
+      `2101Payables${flat('pickers.account.control')}`,
+    ]);
     expect(options()[1].getAttribute('aria-disabled')).toBe('true');
     options()[0].click();
     await settle();
